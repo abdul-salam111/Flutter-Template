@@ -5,48 +5,10 @@ import 'package:mason/mason.dart';
 Future<void> run(HookContext context) async {
   final logger = context.logger;
 
-  // Show numbered options
-  logger.info('''
-🔧 Select your project architecture:
-1️⃣  Simple MVVM
-2️⃣  Clean Architecture (with Bloc)
-3️⃣  Clean Architecture (with MVVM)
-''');
+  logger.info('🔧 Setting up Clean Architecture with Bloc...');
 
-  // Read numeric choice
-  stdout.write('Enter your choice (1-3): ');
-  final input = stdin.readLineSync();
-
-  final choice = int.tryParse(input ?? '');
-  if (choice == null || choice < 1 || choice > 3) {
-    logger.err('❌ Invalid selection. Please enter a number between 1 and 3.');
-    exit(1);
-  }
-
-  String architecture;
-  bool useBloc = false;
-
-  switch (choice) {
-    case 1:
-      architecture = 'simple_mvvm';
-      break;
-    case 2:
-      architecture = 'clean_bloc';
-      useBloc = true;
-      break;
-    case 3:
-      architecture = 'clean_mvvm';
-      break;
-    default:
-      architecture = 'simple_mvvm';
-  }
-
-  logger.info('Setting up $architecture architecture...');
-
-  // Install Bloc packages if selected
-  if (useBloc) {
-    await _installBlocDependencies(logger);
-  }
+  // Install Bloc packages
+  await _installBlocDependencies(logger);
 
   final currentDir = Directory.current;
   final libDir = Directory('${currentDir.path}/lib');
@@ -54,23 +16,12 @@ Future<void> run(HookContext context) async {
     libDir.createSync(recursive: true);
   }
 
-  switch (architecture) {
-    case 'simple_mvvm':
-      _createSimpleMVVM(libDir, logger);
-      break;
-    case 'clean_bloc':
-      _createCleanFeature(libDir, logger, useBloc: true);
-      break;
-    case 'clean_mvvm':
-      _createCleanFeature(libDir, logger, useBloc: false);
-      break;
-  }
+  _createCleanFeature(libDir, logger);
 
-  logger.success('✅ $architecture architecture setup complete!');
+  logger.success('✅ Clean Architecture with Bloc setup complete!');
 
   // Show next steps
-  if (useBloc) {
-    logger.info('''
+  logger.info('''
 📦 Bloc packages have been added to your pubspec.yaml.
 
 Next steps:
@@ -79,18 +30,10 @@ Next steps:
 3. Check lib/routes/ for navigation setup
 4. Check lib/core/app_dependencies.dart for dependency injection setup
 ''');
-  } else {
-    logger.info('''
-Next steps:
-1. Start implementing your views and viewmodels
-2. Check lib/routes/ for navigation setup
-3. Add any additional dependencies to pubspec.yaml as needed
-''');
-  }
 }
 
 // ------------------------------------------------------------------
-// 🧩 Install Bloc Dependencies (Simpler & More Reliable)
+// 🧩 Install Bloc Dependencies
 // ------------------------------------------------------------------
 Future<void> _installBlocDependencies(Logger logger) async {
   logger.info('📦 Installing Bloc packages...');
@@ -113,19 +56,23 @@ Future<void> _installBlocDependencies(Logger logger) async {
   // Look specifically in the dependencies section
   final lines = content.split('\n');
   bool inDependenciesSection = false;
-  
+
   for (int i = 0; i < lines.length; i++) {
     final line = lines[i].trim();
-    
+
     if (line == 'dependencies:') {
       inDependenciesSection = true;
       continue;
     }
-    
-    if (line == 'dev_dependencies:' || (line.isNotEmpty && !lines[i].startsWith('  ') && !lines[i].startsWith('\t') && inDependenciesSection)) {
+
+    if (line == 'dev_dependencies:' ||
+        (line.isNotEmpty &&
+            !lines[i].startsWith('  ') &&
+            !lines[i].startsWith('\t') &&
+            inDependenciesSection)) {
       inDependenciesSection = false;
     }
-    
+
     if (inDependenciesSection) {
       if (line.contains('flutter_bloc:')) hasFlutterBloc = true;
       if (line.contains('bloc:')) hasBloc = true;
@@ -159,26 +106,28 @@ Future<void> _installBlocDependencies(Logger logger) async {
   final updatedLines = <String>[];
   inDependenciesSection = false;
   bool packagesAdded = false;
-  
+
   for (int i = 0; i < lines.length; i++) {
     final line = lines[i];
     updatedLines.add(line);
-    
+
     final trimmedLine = line.trim();
-    
+
     if (trimmedLine == 'dependencies:') {
       inDependenciesSection = true;
       continue;
     }
-    
+
     if (inDependenciesSection && !packagesAdded) {
       // Check if next line is dev_dependencies or another section
       if (i + 1 < lines.length) {
         final nextLine = lines[i + 1];
         final trimmedNextLine = nextLine.trim();
-        
-        if (trimmedNextLine == 'dev_dependencies:' || 
-            (trimmedNextLine.isNotEmpty && !nextLine.startsWith('  ') && !nextLine.startsWith('\t'))) {
+
+        if (trimmedNextLine == 'dev_dependencies:' ||
+            (trimmedNextLine.isNotEmpty &&
+                !nextLine.startsWith('  ') &&
+                !nextLine.startsWith('\t'))) {
           // Add packages before this line
           for (final package in packagesToAdd) {
             updatedLines.add(package);
@@ -207,8 +156,9 @@ Future<void> _installBlocDependencies(Logger logger) async {
   // Run flutter pub get
   logger.info('\n🔄 Running flutter pub get...');
   try {
-    final process = await Process.start('flutter', ['pub', 'get'], runInShell: true);
-    
+    final process =
+        await Process.start('flutter', ['pub', 'get'], runInShell: true);
+
     // Stream output in real-time
     process.stdout.transform(utf8.decoder).listen((data) {
       final output = data.trim();
@@ -216,14 +166,14 @@ Future<void> _installBlocDependencies(Logger logger) async {
         logger.info(output);
       }
     });
-    
+
     process.stderr.transform(utf8.decoder).listen((data) {
       final output = data.trim();
       if (output.isNotEmpty) {
         logger.err(output);
       }
     });
-    
+
     final exitCode = await process.exitCode;
     if (exitCode == 0) {
       logger.success('✅ Dependencies installed successfully');
@@ -245,81 +195,11 @@ Future<void> _installBlocDependencies(Logger logger) async {
   }
 }
 
-
-
-
 // ------------------------------------------------------------------
-// 🧩 SIMPLE MVVM
+// 🧩 CLEAN FEATURE-BASED (with Bloc)
 // ------------------------------------------------------------------
-void _createSimpleMVVM(Directory libDir, Logger logger) {
-  final folders = [
-    'models',
-    'models/request_models',
-    'models/response_models',
-    'views',
-    'viewmodels',
-    'routes',
-    'repositories'
-  ];
-  for (var folder in folders) {
-    Directory('${libDir.path}/$folder').createSync(recursive: true);
-    logger.success('📁 Created: lib/$folder');
-  }
-
-  // 🧱 HomeView
-  File('${libDir.path}/views/home_view.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:flutter/material.dart';
-import '../viewmodels/home_viewmodel.dart';
-
-class HomeView extends StatelessWidget {
-  final viewModel = HomeViewModel();
-
-  HomeView({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
-      body: Center(
-        child: ElevatedButton(
-          onPressed: viewModel.onButtonPressed,
-          child: const Text('Tap Me'),
-        ),
-      ),
-    );
-  }
-}
-''');
-  logger.success('🧱 Created: lib/views/home_view.dart');
-
-  // 🧱 ViewModel
-  File('${libDir.path}/viewmodels/home_viewmodel.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:flutter/material.dart';
-
-class HomeViewModel {
-  void onButtonPressed() {
-    debugPrint('HomeViewModel: Button pressed!');
-  }
-  
-  void dispose() {
-    // Clean up resources
-  }
-}
-''');
-  logger.success('🧱 Created: lib/viewmodels/home_viewmodel.dart');
-
-  // 🧱 Create separate route files
-  _createSeparateRouteFiles(libDir, 'home', 'Home', 'views', logger);
-}
-
-// ------------------------------------------------------------------
-// 🧩 CLEAN FEATURE-BASED (with Bloc or MVVM)
-// ------------------------------------------------------------------
-void _createCleanFeature(Directory libDir, Logger logger,
-    {bool useBloc = true}) {
-  final featureName = useBloc ? 'signin' : 'home';
+void _createCleanFeature(Directory libDir, Logger logger) {
+  final featureName = 'signin';
   final featureDir = Directory('${libDir.path}/features/$featureName');
   final dataFolders = [
     'datasources',
@@ -329,9 +209,7 @@ void _createCleanFeature(Directory libDir, Logger logger,
     'models/response_models'
   ];
   final domainFolders = ['repositories', 'usecases', 'entities'];
-  final presentationFolders = useBloc
-      ? ['views', 'widgets', 'blocs']
-      : ['views', 'widgets', 'viewmodels'];
+  final presentationFolders = ['views', 'widgets', 'blocs'];
 
   // ✅ Create root structure
   for (var folder in [
@@ -365,22 +243,16 @@ void _createCleanFeature(Directory libDir, Logger logger,
         .success('📁 Created: lib/features/$featureName/presentation/$folder');
   }
 
-  if (useBloc) {
-    _createBlocFiles(featureDir, logger);
-  } else {
-    _createMVVMFiles(featureDir, logger);
-  }
+  _createBlocFiles(featureDir, logger);
 
   // ✅ Create separate route files
-  final className = useBloc ? 'SignIn' : 'Home';
-  final fileName = useBloc ? 'signIn' : 'home';
+  final className = 'SignIn';
+  final fileName = 'signIn';
   _createSeparateRouteFiles(libDir, fileName, className,
       'features/$featureName/presentation/views', logger);
 
-  // ✅ Update dependency injection file (only for Bloc)
-  if (useBloc) {
-    _updateDependencyInjection(libDir, logger);
-  }
+  // ✅ Update dependency injection file
+  _updateDependencyInjection(libDir, logger);
 }
 
 // ------------------------------------------------------------------
@@ -605,135 +477,10 @@ class SignInRepositoryImpl implements SignInRepository {
 }
 
 // ------------------------------------------------------------------
-// 🧩 Create MVVM-specific files
-// ------------------------------------------------------------------
-void _createMVVMFiles(Directory featureDir, Logger logger) {
-  // ✅ Example View File
-  File('${featureDir.path}/presentation/views/home_view.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:flutter/material.dart';
-import '../viewmodels/home_viewmodel.dart';
-
-class HomeView extends StatelessWidget {
-  final viewModel = HomeViewModel();
-
-  HomeView({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
-      body: Center(
-        child: ElevatedButton(
-          onPressed: viewModel.onButtonPressed,
-          child: const Text('Tap Me'),
-        ),
-      ),
-    );
-  }
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/home/presentation/views/home_view.dart');
-
-  // ✅ ViewModel
-  File('${featureDir.path}/presentation/viewmodels/home_viewmodel.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:flutter/material.dart';
-
-class HomeViewModel {
-  void onButtonPressed() {
-    debugPrint('HomeViewModel: Button pressed!');
-  }
-  
-  void dispose() {
-    // Clean up resources
-  }
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/home/presentation/viewmodels/home_viewmodel.dart');
-
-  // ✅ DataSource with Interface + Implementation
-  File('${featureDir.path}/data/datasources/remote_home_datasource.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''
-/// Abstract data source defines the contract for remote home operations.
-abstract interface class IRemoteHomeDataSource {
-  Future<String> fetchData();
-}
-
-/// Concrete implementation of the remote home data source.
-class RemoteHomeDataSourceImpl implements IRemoteHomeDataSource {
-  @override
-  Future<String> fetchData() async {
-    try {
-      await Future.delayed(const Duration(seconds: 1));
-      return 'Data fetched successfully';
-    } catch (error) {
-      throw Exception('Fetch error: \${error.toString()}');
-    }
-  }
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/home/data/datasources/remote_home_datasource.dart');
-
-  // ✅ Example Entity
-  File('${featureDir.path}/domain/entities/home_entity.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''class HomeEntity {
-  final String id;
-  final String title;
-
-  HomeEntity({required this.id, required this.title});
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/home/domain/entities/home_entity.dart');
-
-  // ✅ Example Repository Interface
-  File('${featureDir.path}/domain/repositories/home_repository.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''abstract interface class HomeRepository {
-  Future<String> getData();
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/home/domain/repositories/home_repository.dart');
-
-  // ✅ Example Repository Implementation
-  File('${featureDir.path}/data/repository_impl/home_repository_impl.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync(
-        '''import '../../domain/repositories/home_repository.dart';
-import '../datasources/remote_home_datasource.dart';
-
-class HomeRepositoryImpl implements HomeRepository {
-  final IRemoteHomeDataSource dataSource;
-
-  HomeRepositoryImpl(this.dataSource);
-
-  @override
-  Future<String> getData() {
-    return dataSource.fetchData();
-  }
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/home/data/repository_impl/home_repository_impl.dart');
-}
-
-// ------------------------------------------------------------------
 // 🧩 SHARED: Create Separate Route Files (Paths, Names, Routes)
 // ------------------------------------------------------------------
-void _createSeparateRouteFiles(
-  Directory libDir,
-  String fileName,
-  String className,
-  String viewPath,
-  Logger logger,
-) {
+void _createSeparateRouteFiles(Directory libDir, String fileName,
+    String className, String viewPath, Logger logger) {
   final routesDir = Directory('${libDir.path}/routes');
   if (!routesDir.existsSync()) {
     routesDir.createSync(recursive: true);
@@ -755,8 +502,9 @@ void _createSeparateRouteFiles(
 ''');
   logger.success('🧭 Created: lib/routes/route_names.dart');
 
-  // ✅ 3. Create routes.dart
+  // ✅ 3. Create routes.dart (GoRouter based)
   final routesFile = File('${routesDir.path}/routes.dart');
+
   routesFile.writeAsStringSync('''import 'package:go_router/go_router.dart';
 import 'route_paths.dart';
 import 'route_names.dart';
@@ -775,11 +523,12 @@ class AppRoutes {
   );
 }
 ''');
+
   logger.success('🧭 Created: lib/routes/routes.dart');
 }
 
 // ------------------------------------------------------------------
-// 🧩 Update Dependency Injection (GetIt)
+// 🧩 Update Dependency Injection (GetIt for Bloc)
 // ------------------------------------------------------------------
 void _updateDependencyInjection(Directory libDir, Logger logger) {
   // Create core directory if it doesn't exist

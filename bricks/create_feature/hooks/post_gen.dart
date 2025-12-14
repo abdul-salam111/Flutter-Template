@@ -5,7 +5,8 @@ Future<void> run(HookContext context) async {
   final logger = context.logger;
 
   // 🧠 Step 1: Ask for feature or page name
-  final pageName = context.vars['page_name'] ?? logger.prompt('Enter feature/page name:');
+  final pageName =
+      context.vars['page_name'] ?? logger.prompt('Enter feature/page name:');
   final className = _toPascalCase(pageName);
   final fileName = _toSnakeCase(pageName);
 
@@ -14,9 +15,10 @@ Future<void> run(HookContext context) async {
 
   // 🧠 Step 2: Auto-detect architecture type
   final architecture = _detectArchitecture(libDir);
-  
+
   if (architecture == 'Unknown') {
-    logger.err('❌ Could not detect architecture. Please run setup_architecture first.');
+    logger.err(
+        '❌ Could not detect architecture. Please run setup_architecture first.');
     exit(1);
   }
 
@@ -24,15 +26,7 @@ Future<void> run(HookContext context) async {
   logger.info('Creating feature/page: $pageName\n');
 
   // 🧱 Step 3: Create structure based on architecture
-  if (architecture == 'SimpleMVVM') {
-    _createView(currentDir, className, fileName, logger);
-    _createViewModel(currentDir, className, fileName, logger);
-    _addRouteToExisting(currentDir, className, fileName, 'views', logger);
-  } else if (architecture == 'CleanBloc') {
-    _createCleanFeature(libDir, className, fileName, logger, useBloc: true);
-  } else if (architecture == 'CleanMVVM') {
-    _createCleanFeature(libDir, className, fileName, logger, useBloc: false);
-  }
+  _createCleanFeature(libDir, className, fileName, logger);
 
   logger.success('\n✅ $className ($architecture) setup complete!');
 }
@@ -48,33 +42,27 @@ String _detectArchitecture(Directory libDir) {
         if (Directory('${firstFeature.path}/data').existsSync() &&
             Directory('${firstFeature.path}/domain').existsSync() &&
             Directory('${firstFeature.path}/presentation').existsSync()) {
-          
-          // Check if it uses Bloc or MVVM
-          if (Directory('${firstFeature.path}/presentation/blocs').existsSync()) {
+          // Check if it uses Bloc
+          if (Directory('${firstFeature.path}/presentation/blocs')
+              .existsSync()) {
             return 'CleanBloc';
-          } else if (Directory('${firstFeature.path}/presentation/viewmodels').existsSync()) {
-            return 'CleanMVVM';
           }
-          
-          // Default to CleanBloc if presentation layer exists but no specific pattern detected
+
+          // Default to CleanBloc if presentation layer exists
           return 'CleanBloc';
         }
       }
     }
-    // Features folder exists but empty, default to CleanBloc
+    // Features folder exists, default to CleanBloc
     return 'CleanBloc';
   }
-  
-  // Check for simple MVVM (viewmodels in root)
-  if (Directory('${libDir.path}/viewmodels').existsSync()) {
-    return 'SimpleMVVM';
-  }
-  
+
+  // No architecture detected
   return 'Unknown';
 }
 
 /// ---------------------------------------------------------------------------
-/// 🧩 CLEAN FEATURE-BASED ARCHITECTURE (Bloc or MVVM)
+/// 🧩 CLEAN FEATURE-BASED ARCHITECTURE (Bloc)
 /// ---------------------------------------------------------------------------
 
 void _createCleanFeature(
@@ -82,15 +70,12 @@ void _createCleanFeature(
   String className,
   String fileName,
   Logger logger,
-  {bool useBloc = true}
 ) {
   final featureDir = Directory('${libDir.path}/features/$fileName');
 
   final dataFolders = ['datasources', 'repository_impl', 'models'];
   final domainFolders = ['repositories', 'usecases', 'entities'];
-  final presentationFolders = useBloc 
-      ? ['views', 'widgets', 'blocs']
-      : ['views', 'widgets', 'viewmodels'];
+  final presentationFolders = ['views', 'widgets', 'blocs'];
 
   // ✅ Create base structure
   for (final folder in [
@@ -112,14 +97,14 @@ void _createCleanFeature(
     Directory('${featureDir.path}/domain/$folder').createSync(recursive: true);
   }
   for (final folder in presentationFolders) {
-    Directory('${featureDir.path}/presentation/$folder').createSync(recursive: true);
+    Directory('${featureDir.path}/presentation/$folder')
+        .createSync(recursive: true);
   }
 
   // ✅ View
   File('${featureDir.path}/presentation/views/${fileName}_view.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync(useBloc 
-        ? '''import 'package:flutter/material.dart';
+    ..writeAsStringSync('''import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../blocs/${fileName}_bloc.dart';
 import '../blocs/${fileName}_event.dart';
@@ -163,49 +148,17 @@ class ${className}View extends StatelessWidget {
     );
   }
 }
-'''
-        : '''import 'package:flutter/material.dart';
-
-class ${className}View extends StatelessWidget {
-  const ${className}View({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('$className')),
-      body: const Center(child: Text('$className View')),
-    );
-  }
-}
 ''');
   logger.success('🧱 View created.');
 
-  // ✅ ViewModel (if MVVM)
-  if (!useBloc) {
-    File('${featureDir.path}/presentation/viewmodels/${fileName}_viewmodel.dart')
-      ..createSync(recursive: true)
-      ..writeAsStringSync('''import 'package:flutter/material.dart';
-
-class ${className}ViewModel {
-  void onActionPressed() {
-    debugPrint('$className ViewModel Action');
-  }
-  
-  void dispose() {
-    // Clean up resources
-  }
-}
-''');
-    logger.success('🧱 ViewModel created.');
-  } else {
-    // Create Bloc files
-    _createBlocFiles(featureDir, className, fileName, logger);
-  }
+  // Create Bloc files
+  _createBlocFiles(featureDir, className, fileName, logger);
 
   // ✅ Datasource Interface & Implementation
   File('${featureDir.path}/data/datasources/${fileName}_remote_datasource.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''abstract interface class I${className}RemoteDataSource {
+    ..writeAsStringSync(
+        '''abstract interface class I${className}RemoteDataSource {
   Future<bool> performAction(String param1, String param2);
 }
 
@@ -241,9 +194,11 @@ class ${className}RemoteDataSourceImpl implements I${className}RemoteDataSource 
   logger.success('🧱 Repository interface created.');
 
   // ✅ Repository Implementation
-  File('${featureDir.path}/data/repository_impl/${fileName}_repository_impl.dart')
+  File(
+      '${featureDir.path}/data/repository_impl/${fileName}_repository_impl.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../domain/repositories/${fileName}_repository.dart';
+    ..writeAsStringSync(
+        '''import '../../domain/repositories/${fileName}_repository.dart';
 import '../datasources/${fileName}_remote_datasource.dart';
 
 class ${className}RepositoryImpl implements ${className}Repository {
@@ -267,11 +222,9 @@ class ${className}RepositoryImpl implements ${className}Repository {
     'features/$fileName/presentation/views',
     logger,
   );
-  
-  // ✅ Update dependency injection file (only for Bloc)
-  if (useBloc) {
-    _updateDependencyInjection(libDir, className, fileName, logger);
-  }
+
+  // ✅ Update dependency injection file
+  _updateDependencyInjection(libDir, className, fileName, logger);
 }
 
 /// ---------------------------------------------------------------------------
@@ -348,44 +301,6 @@ class ${className}Error extends ${className}State {
 }
 
 /// ---------------------------------------------------------------------------
-/// 🧩 SIMPLE MVVM HELPERS
-/// ---------------------------------------------------------------------------
-
-void _createView(
-    Directory currentDir, String className, String fileName, Logger logger) {
-  final file = File('${currentDir.path}/lib/views/${fileName}_view.dart');
-  file.createSync(recursive: true);
-  file.writeAsStringSync('''import 'package:flutter/material.dart';
-import '../viewmodels/${fileName}_viewmodel.dart';
-
-class ${className}View extends StatelessWidget {
-  const ${className}View({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('$className')),
-      body: const Center(child: Text('$className View')),
-    );
-  }
-}
-''');
-  logger.success('🧱 Created: lib/views/${fileName}_view.dart');
-}
-
-void _createViewModel(
-    Directory currentDir, String className, String fileName, Logger logger) {
-  final file = File('${currentDir.path}/lib/viewmodels/${fileName}_viewmodel.dart');
-  file.createSync(recursive: true);
-  file.writeAsStringSync('''import 'package:flutter/foundation.dart';
-
-class ${className}ViewModel extends ChangeNotifier {
-  void onActionPressed() => debugPrint('$className ViewModel Action');
-}
-''');
-  logger.success('🧱 ViewModel created.');
-}
-
-/// ---------------------------------------------------------------------------
 /// 🧩 SMART ROUTE APPENDING WITH SEPARATE FILES
 /// ---------------------------------------------------------------------------
 
@@ -437,7 +352,9 @@ void _updateRoutePaths(File pathsFile, String fileName, Logger logger) {
   // Add new path before the closing brace
   final closingBrace = content.lastIndexOf('}');
   final newPath = "  static const String $fileName = '/$fileName';\n";
-  content = content.substring(0, closingBrace) + newPath + content.substring(closingBrace);
+  content = content.substring(0, closingBrace) +
+      newPath +
+      content.substring(closingBrace);
 
   pathsFile.writeAsStringSync(content);
   logger.success('🧭 Added $fileName path to route_paths.dart');
@@ -465,7 +382,9 @@ void _updateRouteNames(File namesFile, String fileName, Logger logger) {
   // Add new name before the closing brace
   final closingBrace = content.lastIndexOf('}');
   final newName = "  static const String $fileName = '$fileName';\n";
-  content = content.substring(0, closingBrace) + newName + content.substring(closingBrace);
+  content = content.substring(0, closingBrace) +
+      newName +
+      content.substring(closingBrace);
 
   namesFile.writeAsStringSync(content);
   logger.success('🧭 Added $fileName name to route_names.dart');
@@ -505,7 +424,8 @@ class AppRoutes {
   String content = routesFile.readAsStringSync();
 
   // Check if route already exists
-  if (content.contains('RoutePaths.$fileName') || content.contains('${className}View()')) {
+  if (content.contains('RoutePaths.$fileName') ||
+      content.contains('${className}View()')) {
     logger.warn('⚠️  Route for $fileName already exists in routes.dart');
     return;
   }
@@ -534,7 +454,7 @@ class AppRoutes {
     final routesStart = routesMatch.end;
     final routesEnd = content.indexOf(']', routesStart);
     final beforeClosing = content.lastIndexOf(')', routesEnd);
-    
+
     if (beforeClosing != -1) {
       final insertPosition = content.indexOf(',', beforeClosing) + 1;
       content = content.substring(0, insertPosition) +
@@ -576,7 +496,7 @@ void _updateDependencyInjection(
   Logger logger,
 ) {
   final depFile = File('${libDir.path}/core/app_dependencies.dart');
-  
+
   if (!depFile.existsSync()) {
     logger.warn('⚠️  app_dependencies.dart not found. Skipping DI setup.');
     return;
@@ -585,8 +505,10 @@ void _updateDependencyInjection(
   String content = depFile.readAsStringSync();
 
   // Check if dependencies are already registered
-  if (content.contains('${className}Bloc') || content.contains('${className}Repository')) {
-    logger.warn('⚠️  $className dependencies already registered in app_dependencies.dart');
+  if (content.contains('${className}Bloc') ||
+      content.contains('${className}Repository')) {
+    logger.warn(
+        '⚠️  $className dependencies already registered in app_dependencies.dart');
     return;
   }
 
@@ -599,14 +521,16 @@ import '../features/$fileName/data/datasources/${fileName}_remote_datasource.dar
 import '../features/$fileName/data/repository_impl/${fileName}_repository_impl.dart';
 import '../features/$fileName/domain/repositories/${fileName}_repository.dart';
 import '../features/$fileName/presentation/blocs/${fileName}_bloc.dart';''';
-    
+
     content = content.substring(0, endOfLastImport) +
         newImports +
         content.substring(endOfLastImport);
   }
 
   // Find the setupLocator function and add registrations
-  final setupFunctionMatch = RegExp(r'Future<void>\s+setupLocator\s*\(\s*\)\s+async\s*\{').firstMatch(content);
+  final setupFunctionMatch =
+      RegExp(r'Future<void>\s+setupLocator\s*\(\s*\)\s+async\s*\{')
+          .firstMatch(content);
   if (setupFunctionMatch != null) {
     final functionStart = setupFunctionMatch.end;
     final registrations = '''
@@ -624,12 +548,13 @@ import '../features/$fileName/presentation/blocs/${fileName}_bloc.dart';''';
     () => ${className}Bloc(sl()),
   );
 ''';
-    
+
     content = content.substring(0, functionStart) +
         registrations +
         content.substring(functionStart);
   }
 
   depFile.writeAsStringSync(content);
-  logger.success('🔧 Updated: lib/core/app_dependencies.dart with $className dependencies');
+  logger.success(
+      '🔧 Updated: lib/core/app_dependencies.dart with $className dependencies');
 }
