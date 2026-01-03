@@ -406,22 +406,28 @@ class SignInError extends SignInState {
   File('${featureDir.path}/data/datasources/remote_signin_datasource.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''
-/// Abstract data source defines the contract for remote sign-in operations.
-abstract interface class IRemoteSignInDataSource {
-  Future<bool> login(String email, String password);
+import '../../../../app_exports.dart';
+
+abstract interface class IRemoteSigninDataSource {
+  Future<UserToken> loginUserById({required LoginUserById loginUserById});
 }
 
-/// Concrete implementation of the remote sign-in data source.
-class RemoteSignInDataSourceImpl implements IRemoteSignInDataSource {
+class RemoteSigninDataSourceImpl extends BaseRemoteDatasource
+    implements IRemoteSigninDataSource {
+  RemoteSigninDataSourceImpl({required super.dioHelper});
+
   @override
-  Future<bool> login(String email, String password) async {
-    try {
-        return true;
-    } catch (error) {
-      throw Exception('Login error: \${error.toString()}');
-    }
+  Future<UserToken> loginUserById({
+    required LoginUserById loginUserById,
+  }) async {
+    return post(
+      url: ApiEndPoints.loginByUid,
+      parser: (json) => UserToken.fromJson(json),
+      body: loginUserById.toJson(),
+    );
   }
 }
+
 ''');
   logger.success(
       '🧱 Created: lib/features/signin/data/datasources/remote_signin_datasource.dart');
@@ -447,8 +453,13 @@ class UserEntity extends Equatable {
   // ✅ Example Repository Interface
   File('${featureDir.path}/domain/repositories/signin_repository.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''abstract interface class SignInRepository {
-  Future<bool> signIn(String email, String password);
+    ..writeAsStringSync('''
+import '../../../../app_exports.dart';
+
+abstract interface class ISigninRepository {
+  Future<Either<AppException, UserToken>> signinUserById({
+    required LoginUserById loginUserById,
+  });
 }
 ''');
   logger.success(
@@ -457,18 +468,20 @@ class UserEntity extends Equatable {
   // ✅ Example Repository Implementation
   File('${featureDir.path}/data/repository_impl/signin_repository_impl.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync(
-        '''import '../../domain/repositories/signin_repository.dart';
-import '../datasources/remote_signin_datasource.dart';
+    ..writeAsStringSync('''import '../../../../app_exports.dart';
 
-class SignInRepositoryImpl implements SignInRepository {
-  final IRemoteSignInDataSource dataSource;
+class SigninRepositoryImpl extends BaseRepository implements ISigninRepository {
+  final IRemoteSigninDataSource dataSource;
 
-  SignInRepositoryImpl(this.dataSource);
+  SigninRepositoryImpl({required this.dataSource});
 
   @override
-  Future<bool> signIn(String email, String password) {
-    return dataSource.login(email, password);
+  Future<Either<AppException, UserToken>> signinUserById({
+    required LoginUserById loginUserById,
+  }) {
+    return execute(
+      call: () => dataSource.loginUserById(loginUserById: loginUserById),
+    );
   }
 }
 ''');
