@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get_utils/get_utils.dart';
-import '../../../../app_exports.dart';
+import '../../../../../app_exports.dart';
 
 class SignInView extends StatefulWidget {
   const SignInView({super.key});

@@ -1,4 +1,5 @@
-import '../../../../app_exports.dart';
+import '../../../../../app_exports.dart';
+
 abstract class SignInEvent extends Equatable {
   const SignInEvent();
 
@@ -17,4 +18,3 @@ class PasswordChangedEvent extends SignInEvent {
 }
 
 class SignInSubmitted extends SignInEvent {}
-

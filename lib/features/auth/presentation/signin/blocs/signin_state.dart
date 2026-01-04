@@ -1,4 +1,4 @@
-import '../../../../app_exports.dart';
+import '../../../../../app_exports.dart';
 
 class SignInState extends Equatable {
   final UserToken? userToken;
@@ -35,4 +35,3 @@ class SignInState extends Equatable {
   @override
   List<Object?> get props => [userToken, message, apiStatus, email, password];
 }
-
