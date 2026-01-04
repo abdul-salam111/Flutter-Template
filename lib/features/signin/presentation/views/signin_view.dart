@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get_utils/get_utils.dart';
 import '../../../../app_exports.dart';
 
 class SignInView extends StatefulWidget {
@@ -32,70 +33,67 @@ class _SignInViewState extends State<SignInView> {
             },
             builder: (context, state) {
               return Center(
-                child: Padding(
-                  padding: .all(12),
-                  child: Form(
-                    key: _formKey,
-                    child: ListView(
-                      children: [
-                        const AppLogo(),
-                        heightBox(context.screenHeight * 0.1),
-                        BlocBuilder<SignInBloc, SignInState>(
-                          buildWhen: (p, n) => p.email != n.email,
-                          builder: (context, state) {
-                            return CustomTextFormField(
-                              prefixIcon: Iconsax.sms,
-                              label: "Email",
-                              keyboardType: TextInputType.emailAddress,
-                              hintText: "Enter your email",
-                              onChanged: (email) {
+                child: Form(
+                  key: _formKey,
+                  child: ListView(
+                    children: [
+                      const AppLogo(),
+                      heightBox(context.screenHeight * 0.1),
+                      BlocBuilder<SignInBloc, SignInState>(
+                        buildWhen: (p, n) => p.email != n.email,
+                        builder: (context, state) {
+                          return CustomTextFormField(
+                            prefixIcon: Iconsax.sms,
+                            label: "Email",
+                            keyboardType: TextInputType.emailAddress,
+                            hintText: "Enter your email",
+                            onChanged: (email) {
+                              context.read<SignInBloc>().add(
+                                EmailChangedEvent(email),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      BlocBuilder<SignInBloc, SignInState>(
+                        buildWhen: (p, n) => p.password != n.password,
+                        builder: (context, state) {
+                          return CustomTextFormField(
+                            onChanged: (password) {
+                              context.read<SignInBloc>().add(
+                                PasswordChangedEvent(password),
+                              );
+                            },
+                            obscureText: true,
+                            prefixIcon: Iconsax.lock,
+                            label: 'Password',
+                            hintText: "Enter your password",
+                            keyboardType: TextInputType.visiblePassword,
+                          );
+                        },
+                      ),
+                      heightBox(context.screenHeight * 0.05),
+                      BlocBuilder<SignInBloc, SignInState>(
+                        buildWhen: (p, n) => p.apiStatus != n.apiStatus,
+                        builder: (context, state) {
+                          return CustomButton(
+                            isLoading: state.apiStatus == ApiStatus.loading,
+                            text: "SignIn",
+                            onPressed: () {
+                              if (_formKey.currentState!.validate()) {
                                 context.read<SignInBloc>().add(
-                                  EmailChangedEvent(email),
+                                  SignInSubmitted(),
                                 );
-                              },
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        BlocBuilder<SignInBloc, SignInState>(
-                          buildWhen: (p, n) => p.password != n.password,
-                          builder: (context, state) {
-                            return CustomTextFormField(
-                              onChanged: (password) {
-                                context.read<SignInBloc>().add(
-                                  PasswordChangedEvent(password),
-                                );
-                              },
-                              obscureText: true,
-                              prefixIcon: Iconsax.lock,
-                              label: 'Password',
-                              hintText: "Enter your password",
-                              keyboardType: TextInputType.visiblePassword,
-                            );
-                          },
-                        ),
-                        heightBox(context.screenHeight * 0.05),
-                        BlocBuilder<SignInBloc, SignInState>(
-                          buildWhen: (p, n) => p.apiStatus != n.apiStatus,
-                          builder: (context, state) {
-                            return CustomButton(
-                              isLoading: state.apiStatus == ApiStatus.loading,
-                              text: "SignIn",
-                              onPressed: () {
-                                if (_formKey.currentState!.validate()) {
-                                  context.read<SignInBloc>().add(
-                                    SignInSubmitted(),
-                                  );
-                                }
-                              },
-                              radius: 10,
-                            );
-                          },
-                        ),
-                      ],
-                    ),
+                              }
+                            },
+                            radius: 10,
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                ),
+                ).paddingAll(12),
               );
             },
           ),
@@ -104,4 +102,3 @@ class _SignInViewState extends State<SignInView> {
     );
   }
 }
-
