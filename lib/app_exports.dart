@@ -9,6 +9,7 @@ export 'package:get_it/get_it.dart';
 export 'package:google_fonts/google_fonts.dart';
 export 'package:iconsax/iconsax.dart';
 export 'package:fpdart/fpdart.dart' hide State;
+export 'package:go_router/go_router.dart';
 
 // Project files
 export 'core/app_dependencies.dart';
@@ -40,6 +41,7 @@ export 'core/utils/apptoast_utils.dart';
 export 'core/utils/currency_utils.dart';
 export 'core/utils/date_utils.dart';
 export 'core/utils/extensions.dart';
+export 'core/utils/file_picker.dart';
 export 'core/utils/math_utils.dart';
 export 'core/utils/type_conversion.dart';
 export 'core/utils/validators.dart';
@@ -64,6 +66,7 @@ export 'features/signin/presentation/blocs/signin_bloc.dart';
 export 'features/signin/presentation/blocs/signin_event.dart';
 export 'features/signin/presentation/blocs/signin_state.dart';
 export 'features/signin/presentation/views/signin_view.dart';
+export 'features/splash/splash_view.dart';
 export 'main.dart';
 export 'routes/route_names.dart';
 export 'routes/route_paths.dart';

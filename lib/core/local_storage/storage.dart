@@ -31,13 +31,8 @@ class StorageKeys {
   static const String loggedIn = 'loggedIn';
   static const String token = "token";
   static const String userId = 'userId';
-  static const String isDatasynced = "isDatasynced";
   static const String userDetails = 'userDetails';
-   static const String selectedSector = 'selected_sector';
-  static const String selectedTown = 'selected_town';
-  static const String salesmanInfo = 'salesmanInfo';
 }
-
 
 extension LocalStorageGetters on LocalStorage {
   Future<String?> get userId async {
