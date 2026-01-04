@@ -1,9 +1,9 @@
 name: create_feature
-description: Create a new feature with MVC/MVVM/Clean architecture
+description: Create a new feature with Clean architecture
 version: 0.1.0+1
 
 vars:
-  page_name:
+  feature_name: 
     type: string
     description: What is the name of your feature?
     default: signin

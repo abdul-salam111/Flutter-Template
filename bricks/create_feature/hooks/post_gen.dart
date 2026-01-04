@@ -5,8 +5,7 @@ Future<void> run(HookContext context) async {
   final logger = context.logger;
 
   // 🧠 Step 1: Get feature name from user
-  final featureName = context.vars['feature_name'] ??
-      logger.prompt('Enter feature name (e.g., signin, profile, dashboard):');
+  final featureName = context.vars['feature_name'] as String;
 
   final className = _toPascalCase(featureName);
   final fileName = _toSnakeCase(featureName);
