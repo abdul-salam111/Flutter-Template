@@ -32,7 +32,5 @@ Future<void> signinDependencies() async {
   );
 
   // Bloc
-  sl.registerFactory<SignInBloc>(
-    () => SignInBloc(signinUsecase: sl()),
-  );
+  sl.registerFactory<SignInBloc>(() => SignInBloc(signinUsecase: sl()));
 }
