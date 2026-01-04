@@ -6,7 +6,7 @@ final sl = GetIt.instance;
 Future<void> setupLocator() async {
   await coreDependencies();
 
-  await signinDependencies();
+  await authDependencies();
 }
 
 Future<void> coreDependencies() async {
@@ -15,15 +15,15 @@ Future<void> coreDependencies() async {
 }
 
 /// SignIn Feature Dependencies
-Future<void> signinDependencies() async {
+Future<void> authDependencies() async {
   // DataSource
-  sl.registerLazySingleton<IRemoteSigninDataSource>(
-    () => RemoteSigninDataSourceImpl(dioHelper: sl()),
+  sl.registerLazySingleton<IAuthRemoteDatasource>(
+    () => IAuthRemoteDatasourceImpl(dioHelper: sl()),
   );
 
   // Repository
-  sl.registerLazySingleton<ISigninRepository>(
-    () => SigninRepositoryImpl(dataSource: sl()),
+  sl.registerLazySingleton<IAuthRepostiory>(
+    () => AuthRepositoryImpl(dataSource: sl()),
   );
 
   // UseCase
