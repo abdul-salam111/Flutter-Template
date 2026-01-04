@@ -20,7 +20,6 @@ export 'core/constants/app_icons.dart';
 export 'core/constants/app_images.dart';
 export 'core/local_storage/storage.dart';
 export 'core/networks/exceptions/app_exceptions.dart';
-export 'core/networks/exceptions/failure.dart';
 export 'core/networks/network_manager/dio_helper.dart';
 export 'core/networks/network_manager/injection_container.dart';
 export 'core/networks/network_manager/prints.dart';
