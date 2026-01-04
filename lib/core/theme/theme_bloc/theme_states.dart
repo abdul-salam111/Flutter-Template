@@ -1,4 +1,3 @@
-// lib/core/theme/bloc/theme_state.dart
 import 'package:flutter/material.dart';
 
 class ThemeState {

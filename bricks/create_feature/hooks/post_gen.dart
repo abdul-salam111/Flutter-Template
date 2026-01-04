@@ -436,9 +436,8 @@ class AppRoutes {
     final lastImportIndex = content.lastIndexOf("import '");
     if (lastImportIndex != -1) {
       final endOfLastImport = content.indexOf(';', lastImportIndex) + 1;
-      content = content.substring(0, endOfLastImport) +
-          '\n$importStatement' +
-          content.substring(endOfLastImport);
+      content =
+          '${content.substring(0, endOfLastImport)}\n$importStatement${content.substring(endOfLastImport)}';
     }
   }
 
@@ -457,9 +456,8 @@ class AppRoutes {
 
     if (beforeClosing != -1) {
       final insertPosition = content.indexOf(',', beforeClosing) + 1;
-      content = content.substring(0, insertPosition) +
-          '\n$newRoute' +
-          content.substring(insertPosition);
+      content =
+          '${content.substring(0, insertPosition)}\n$newRoute${content.substring(insertPosition)}';
     }
   }
 

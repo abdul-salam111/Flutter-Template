@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../app_exports.dart' hide State;
+import '../../app_exports.dart';
 
 class CustomTextFormField extends StatefulWidget {
   final String? hintText;

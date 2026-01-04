@@ -23,12 +23,6 @@ Future<void> run(HookContext context) async {
   // Show next steps
   logger.info('''
 📦 Bloc packages have been added to your pubspec.yaml.
-
-Next steps:
-1. Run 'flutter pub get' to install dependencies (if not already done)
-2. Start implementing your features in lib/features/
-3. Check lib/routes/ for navigation setup
-4. Check lib/core/app_dependencies.dart for dependency injection setup
 ''');
 }
 
@@ -247,7 +241,7 @@ void _createCleanFeature(Directory libDir, Logger logger) {
 
   // ✅ Create separate route files
   final className = 'SignIn';
-  final fileName = 'signIn';
+  final fileName = 'signin';
   _createSeparateRouteFiles(libDir, fileName, className,
       'features/$featureName/presentation/views', logger);
 
@@ -263,51 +257,112 @@ void _createBlocFiles(Directory featureDir, Logger logger) {
   File('${featureDir.path}/presentation/views/signin_view.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import '../blocs/signin_bloc.dart';
-import '../blocs/signin_event.dart';
-import '../blocs/signin_state.dart';
-import '../../../../core/app_dependencies.dart';
+import '../../../../app_exports.dart';
 
-class SignInView extends StatelessWidget {
+class SignInView extends StatefulWidget {
   const SignInView({super.key});
 
+  @override
+  State<SignInView> createState() => _SignInViewState();
+}
+
+class _SignInViewState extends State<SignInView> {
+  final _formKey = GlobalKey<FormState>();
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => sl<SignInBloc>(),
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Sign In')),
-        body: BlocBuilder<SignInBloc, SignInState>(
-          builder: (context, state) {
-            if (state is SignInLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            
-            if (state is SignInSuccess) {
-              return const Center(child: Text('Sign In Successful!'));
-            }
-            
-            if (state is SignInError) {
-              return Center(child: Text('Error: \${state.message}'));
-            }
-            
-            return Center(
-              child: ElevatedButton(
-                onPressed: () {
-                  context.read<SignInBloc>().add(
-                    SignInSubmitted(email: 'test@example.com', password: 'password'),
-                  );
-                },
-                child: const Text('Login'),
-              ),
-            );
-          },
+      child: UnfocusWrapper(
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Sign In')),
+          body: BlocConsumer<SignInBloc, SignInState>(
+            listener: (context, state) {
+              if (state.apiStatus == ApiStatus.success) {
+                AppToastsUtils.showSuccessTop(
+                  context,
+                  "You have loggedin successfully!",
+                );
+              }
+
+              if (state.apiStatus == ApiStatus.failure) {
+                AppToastsUtils.showErrorTop(context, state.message.toString());
+              }
+            },
+            builder: (context, state) {
+              return Center(
+                child: Padding(
+                  padding: .all(12),
+                  child: Form(
+                    key: _formKey,
+                    child: ListView(
+                      children: [
+                        const AppLogo(),
+                        heightBox(context.screenHeight * 0.1),
+                        BlocBuilder<SignInBloc, SignInState>(
+                          buildWhen: (p, n) => p.email != n.email,
+                          builder: (context, state) {
+                            return CustomTextFormField(
+                              prefixIcon: Iconsax.sms,
+                              label: "Email",
+                              keyboardType: TextInputType.emailAddress,
+                              hintText: "Enter your email",
+                              onChanged: (email) {
+                                context.read<SignInBloc>().add(
+                                  EmailChangedEvent(email),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        BlocBuilder<SignInBloc, SignInState>(
+                          buildWhen: (p, n) => p.password != n.password,
+                          builder: (context, state) {
+                            return CustomTextFormField(
+                              onChanged: (password) {
+                                context.read<SignInBloc>().add(
+                                  PasswordChangedEvent(password),
+                                );
+                              },
+                              obscureText: true,
+                              prefixIcon: Iconsax.lock,
+                              label: 'Password',
+                              hintText: "Enter your password",
+                              keyboardType: TextInputType.visiblePassword,
+                            );
+                          },
+                        ),
+                        heightBox(context.screenHeight * 0.05),
+                        BlocBuilder<SignInBloc, SignInState>(
+                          buildWhen: (p, n) => p.apiStatus != n.apiStatus,
+                          builder: (context, state) {
+                            return CustomButton(
+                              isLoading: state.apiStatus == ApiStatus.loading,
+                              text: "SignIn",
+                              onPressed: () {
+                                if (_formKey.currentState!.validate()) {
+                                  context.read<SignInBloc>().add(
+                                    SignInSubmitted(),
+                                  );
+                                }
+                              },
+                              radius: 10,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
+
 ''');
   logger.success(
       '🧱 Created: lib/features/signin/presentation/views/signin_view.dart');
@@ -315,35 +370,38 @@ class SignInView extends StatelessWidget {
   // ✅ Create Bloc
   File('${featureDir.path}/presentation/blocs/signin_bloc.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../domain/repositories/signin_repository.dart';
-import 'signin_event.dart';
-import 'signin_state.dart';
+    ..writeAsStringSync('''import '../../../../app_exports.dart';
+class SignInBloc extends Bloc<SignInEvent, SignInState>
+    with UsecaseExecuterMixin {
+  final SignInUsecase signinUsecase;
 
-class SignInBloc extends Bloc<SignInEvent, SignInState> {
-  final SignInRepository repository;
-
-  SignInBloc(this.repository) : super(SignInInitial()) {
+  SignInBloc({required this.signinUsecase}) : super(SignInState()) {
     on<SignInSubmitted>(_onSignInSubmitted);
+    on<EmailChangedEvent>(
+      (event, emit) => emit(state.copyWith(email: event.email)),
+    );
+    on<PasswordChangedEvent>(
+      (event, emit) => emit(state.copyWith(password: event.password)),
+    );
   }
 
   Future<void> _onSignInSubmitted(
     SignInSubmitted event,
     Emitter<SignInState> emit,
   ) async {
-    emit(SignInLoading());
-    try {
-      final result = await repository.signIn(event.email, event.password);
-      if (result) {
-        emit(SignInSuccess());
-      } else {
-        emit(SignInError('Sign in failed'));
-      }
-    } catch (e) {
-      emit(SignInError(e.toString()));
-    }
+    await executeUsecase(
+      emit: emit,
+      currentState: state,
+      usecase: () => signinUsecase.call(
+        LoginUserById(uid: state.email, password: state.password),
+      ),
+      stateBuilder: (status, {data, error}) =>
+          state.copyWith(apiStatus: status, userToken: data, message: error),
+    );
   }
 }
+
+
 ''');
   logger.success(
       '🧱 Created: lib/features/signin/presentation/blocs/signin_bloc.dart');
@@ -351,8 +409,7 @@ class SignInBloc extends Bloc<SignInEvent, SignInState> {
   // ✅ Create Bloc Events
   File('${featureDir.path}/presentation/blocs/signin_event.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:equatable/equatable.dart';
-
+    ..writeAsStringSync('''import '../../../../app_exports.dart';
 abstract class SignInEvent extends Equatable {
   const SignInEvent();
 
@@ -360,15 +417,18 @@ abstract class SignInEvent extends Equatable {
   List<Object> get props => [];
 }
 
-class SignInSubmitted extends SignInEvent {
+class EmailChangedEvent extends SignInEvent {
   final String email;
-  final String password;
-
-  const SignInSubmitted({required this.email, required this.password});
-
-  @override
-  List<Object> get props => [email, password];
+  const EmailChangedEvent(this.email);
 }
+
+class PasswordChangedEvent extends SignInEvent {
+  final String password;
+  const PasswordChangedEvent(this.password);
+}
+
+class SignInSubmitted extends SignInEvent {}
+
 ''');
   logger.success(
       '🧱 Created: lib/features/signin/presentation/blocs/signin_event.dart');
@@ -376,28 +436,44 @@ class SignInSubmitted extends SignInEvent {
   // ✅ Create Bloc States
   File('${featureDir.path}/presentation/blocs/signin_state.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:equatable/equatable.dart';
+    ..writeAsStringSync('''import '../../../../app_exports.dart';
 
-abstract class SignInState extends Equatable {
-  const SignInState();
+class SignInState extends Equatable {
+  final UserToken? userToken;
+  final String? message;
+  final ApiStatus apiStatus;
+
+  final String email;
+  final String password;
+  const SignInState({
+    this.userToken,
+    this.message,
+    this.apiStatus = ApiStatus.initial,
+    this.email = "",
+    this.password = "",
+  });
+
+  //copy with method
+  SignInState copyWith({
+    UserToken? userToken,
+    String? message,
+    ApiStatus? apiStatus,
+    String? email,
+    String? password,
+  }) {
+    return SignInState(
+      userToken: userToken ?? this.userToken,
+      message: message ?? this.message,
+      apiStatus: apiStatus ?? this.apiStatus,
+      email: email ?? this.email,
+      password: password ?? this.password,
+    );
+  }
 
   @override
-  List<Object> get props => [];
+  List<Object?> get props => [userToken, message, apiStatus, email, password];
 }
 
-class SignInInitial extends SignInState {}
-
-class SignInLoading extends SignInState {}
-
-class SignInSuccess extends SignInState {}
-
-class SignInError extends SignInState {
-  final String message;
-  const SignInError(this.message);
-
-  @override
-  List<Object> get props => [message];
-}
 ''');
   logger.success(
       '🧱 Created: lib/features/signin/presentation/blocs/signin_state.dart');
@@ -405,8 +481,7 @@ class SignInError extends SignInState {
   // ✅ DataSource with Interface + Implementation
   File('${featureDir.path}/data/datasources/remote_signin_datasource.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''
-import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../app_exports.dart';
 
 abstract interface class IRemoteSigninDataSource {
   Future<UserToken> loginUserById({required LoginUserById loginUserById});
@@ -427,34 +502,51 @@ class RemoteSigninDataSourceImpl extends BaseRemoteDatasource
     );
   }
 }
-
 ''');
   logger.success(
       '🧱 Created: lib/features/signin/data/datasources/remote_signin_datasource.dart');
 
   // ✅ Example Entity
-  File('${featureDir.path}/domain/entities/user_entity.dart')
+  File('${featureDir.path}/domain/entities/signin_entity.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:equatable/equatable.dart';
+    ..writeAsStringSync('''import '../../../../app_exports.dart';
 
-class UserEntity extends Equatable {
-  final String email;
-  final String password;
+class SigninEntity extends Equatable {
+  final String id;
+  final String token;
 
-  const UserEntity({required this.email, required this.password});
+  const SigninEntity({required this.id, required this.token});
 
   @override
-  List<Object> get props => [email, password];
+  List<Object> get props => [id, token];
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/domain/entities/user_entity.dart');
+      '🧱 Created: lib/features/signin/domain/entities/signin_entity.dart');
+
+  // ✅ UseCase
+  File('${featureDir.path}/domain/usecases/signin_usecase.dart')
+    ..createSync(recursive: true)
+    ..writeAsStringSync('''import '../../../../app_exports.dart';
+
+class SignInUsecase implements Usecase<UserToken, LoginUserById> {
+  final ISigninRepository repository;
+
+  SignInUsecase({required this.repository});
+
+  @override
+  Future<Either<AppException, UserToken>> call(LoginUserById loginUserById) {
+    return repository.signinUserById(loginUserById: loginUserById);
+  }
+}
+''');
+  logger.success(
+      '🧱 Created: lib/features/signin/domain/usecases/signin_usecase.dart');
 
   // ✅ Example Repository Interface
   File('${featureDir.path}/domain/repositories/signin_repository.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''
-import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../app_exports.dart';
 
 abstract interface class ISigninRepository {
   Future<Either<AppException, UserToken>> signinUserById({
@@ -530,7 +622,7 @@ class AppRoutes {
       GoRoute(
         path: RoutePaths.$fileName,
         name: RouteNames.$fileName,
-        builder: (context, state) => ${className}View(),
+        builder: (context, state) => const ${className}View(),
       ),
     ],
   );
@@ -541,7 +633,7 @@ class AppRoutes {
 }
 
 // ------------------------------------------------------------------
-// 🧩 Update Dependency Injection (GetIt for Bloc)
+// 🧩 Update Dependency Injection (GetIt for Bloc) - Clean Structure
 // ------------------------------------------------------------------
 void _updateDependencyInjection(Directory libDir, Logger logger) {
   // Create core directory if it doesn't exist
@@ -553,71 +645,107 @@ void _updateDependencyInjection(Directory libDir, Logger logger) {
 
   final depFile = File('${libDir.path}/core/app_dependencies.dart');
 
-  // If file doesn't exist, create it with basic setup
+  // If file doesn't exist, create it with clean structure
   if (!depFile.existsSync()) {
     depFile.createSync(recursive: true);
-    depFile.writeAsStringSync('''import 'package:get_it/get_it.dart';
+    depFile.writeAsStringSync('''import '../app_exports.dart';
 
 final GetIt sl = GetIt.instance;
 
 Future<void> setupLocator() async {
-  // Register dependencies here
+  await coreDependencies();
+  await signinDependencies();
+}
+
+/// Core Dependencies (DioHelper, SharedPreferences, etc.)
+Future<void> coreDependencies() async {
+  // Register core dependencies here
+  // Example:
+  // sl.registerLazySingleton<DioHelper>(() => DioHelper());
+}
+
+/// SignIn Feature Dependencies
+Future<void> signinDependencies() async {
+  // DataSource
+  sl.registerLazySingleton<IRemoteSigninDataSource>(
+    () => RemoteSigninDataSourceImpl(dioHelper: sl()),
+  );
+
+  // Repository
+  sl.registerLazySingleton<ISigninRepository>(
+    () => SigninRepositoryImpl(dataSource: sl()),
+  );
+
+  // UseCase
+  sl.registerLazySingleton<SignInUsecase>(
+    () => SignInUsecase(repository: sl()),
+  );
+
+  // Bloc
+  sl.registerFactory<SignInBloc>(
+    () => SignInBloc(signinUsecase: sl()),
+  );
 }
 ''');
     logger.success('🧩 Created: lib/core/app_dependencies.dart');
+    return;
   }
 
   String content = depFile.readAsStringSync();
 
   // Check if SignIn dependencies are already registered
-  if (content.contains('SignInBloc') || content.contains('SignInRepository')) {
+  if (content.contains('signinDependencies')) {
     logger.warn(
         '⚠️  SignIn dependencies already registered in app_dependencies.dart');
     return;
   }
 
-  // Add imports at the top (after existing imports)
-  final lastImportIndex = content.lastIndexOf("import '");
-  if (lastImportIndex != -1) {
-    final endOfLastImport = content.indexOf(';', lastImportIndex) + 1;
-    final newImports = '''
-
-import '../features/signin/data/datasources/remote_signin_datasource.dart';
-import '../features/signin/data/repository_impl/signin_repository_impl.dart';
-import '../features/signin/domain/repositories/signin_repository.dart';
-import '../features/signin/presentation/blocs/signin_bloc.dart';''';
-
-    content = content.substring(0, endOfLastImport) +
-        newImports +
-        content.substring(endOfLastImport);
-  }
-
-  // Find the setupLocator function and add registrations
+  // Find setupLocator function and add signin call
   final setupFunctionMatch =
       RegExp(r'Future<void>\s+setupLocator\s*\(\s*\)\s+async\s*\{')
           .firstMatch(content);
+
   if (setupFunctionMatch != null) {
     final functionStart = setupFunctionMatch.end;
-    final registrations = '''
+    final signinCall = '\n  await signinDependencies();';
 
-  // SignIn Feature Dependencies
-  sl.registerLazySingleton<IRemoteSignInDataSource>(
-    () => RemoteSignInDataSourceImpl(),
+    // Insert the call before the closing brace
+    final closingBrace = content.indexOf('}', functionStart);
+    if (closingBrace != -1) {
+      content =
+          '${content.substring(0, closingBrace)}$signinCall\n${content.substring(closingBrace)}';
+    }
+  }
+
+  // Add signinDependencies function at the end
+  final signinDependenciesFunction = '''
+
+/// SignIn Feature Dependencies
+Future<void> signinDependencies() async {
+  // DataSource
+  sl.registerLazySingleton<IRemoteSigninDataSource>(
+    () => RemoteSigninDataSourceImpl(dioHelper: sl()),
   );
-  
-  sl.registerLazySingleton<SignInRepository>(
-    () => SignInRepositoryImpl(sl()),
+
+  // Repository
+  sl.registerLazySingleton<ISigninRepository>(
+    () => SigninRepositoryImpl(dataSource: sl()),
   );
-  
+
+  // UseCase
+  sl.registerLazySingleton<SignInUsecase>(
+    () => SignInUsecase(repository: sl()),
+  );
+
+  // Bloc
   sl.registerFactory<SignInBloc>(
-    () => SignInBloc(sl()),
+    () => SignInBloc(signinUsecase: sl()),
   );
+}
 ''';
 
-    content = content.substring(0, functionStart) +
-        registrations +
-        content.substring(functionStart);
-  }
+  // Add at the end of file
+  content = content + signinDependenciesFunction;
 
   depFile.writeAsStringSync(content);
   logger.success(
