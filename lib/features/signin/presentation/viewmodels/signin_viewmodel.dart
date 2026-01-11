@@ -6,17 +6,18 @@ class SigninViewModel extends ChangeNotifier with UseCaseExecutor {
   SigninViewModel({required SigninUsecase signinUsecase})
     : _signinUsecase = signinUsecase;
 
-  UserToken? _userToken;
-  UserToken? get userToken => _userToken;
+  UserModel? _userModel;
+  UserModel? get userModel => _userModel;
 
   Future<void> signin(String userId, String password) async {
     await execute(
-      call: () =>
-          _signinUsecase(LoginUserById(uid: userId, password: password)),
-      onSuccess: (token) {
-        _userToken = token;
+      call: () => _signinUsecase(LoginUser(email: userId, password: password)),
+      onSuccess: (user) async {
+        _userModel = user;
+        await SessionController.instance.saveUserInStorage(user);
+        await SessionController.instance.getUserfromSharedpref();
+        AppNavigator.goNamed(RouteNames.signin);
       },
     );
   }
 }
-

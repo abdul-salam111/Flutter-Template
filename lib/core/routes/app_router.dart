@@ -3,7 +3,35 @@ import '../../app_exports.dart';
 class AppNavigator {
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
-  static BuildContext? get context => navigatorKey.currentContext;
+
+  // Safe navigation methods
+  static void goNamed(String name, {Object? extra}) {
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      context.goNamed(name, extra: extra);
+    }
+  }
+
+  static void pushNamed(String name, {Object? extra}) {
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      context.pushNamed(name, extra: extra);
+    }
+  }
+
+  static void replaceTo(String name, {Object? extra}) {
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      context.replaceNamed(name, extra: extra);
+    }
+  }
+
+  static void pop() {
+    final context = navigatorKey.currentContext;
+    if (context != null && context.canPop()) {
+      context.pop();
+    }
+  }
 }
 
 class AppRoutes {
