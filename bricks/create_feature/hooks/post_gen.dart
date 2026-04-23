@@ -145,7 +145,7 @@ class _${className}ViewState extends State<${className}View> {
             builder: (context, state) {
               return Center(
                 child: Padding(
-                  padding: .all(12),
+                  padding: const EdgeInsets.all(12),
                   child: Form(
                     key: _formKey,
                     child: ListView(
@@ -195,7 +195,7 @@ class ${className}Bloc extends Bloc<${className}Event, ${className}State>
     with UsecaseExecuterMixin {
   final ${className}Usecase ${_toLowerCamelCase(className)}Usecase;
 
-  ${className}Bloc({required this.${_toLowerCamelCase(className)}Usecase}) : super(${className}State()) {
+  ${className}Bloc({required this.${_toLowerCamelCase(className)}Usecase}) : super(const ${className}State()) {
     on<${className}Submitted>(_on${className}Submitted);
   }
 
@@ -324,7 +324,7 @@ void _createRepositoryFiles(
 
 abstract interface class I${className}Repository {
   // TODO: Define your repository methods here
-  Future<Either<AppException, dynamic>> performAction();
+  Future<Either<Failure, dynamic>> performAction();
 }
 ''');
   logger.success(
@@ -342,7 +342,7 @@ class ${className}RepositoryImpl extends BaseRepository implements I${className}
   ${className}RepositoryImpl({required this.dataSource});
 
   @override
-  Future<Either<AppException, dynamic>> performAction() {
+  Future<Either<Failure, dynamic>> performAction() {
     return execute(
       call: () => dataSource.performAction(),
     );
@@ -372,7 +372,7 @@ class ${className}Usecase implements Usecase<dynamic, NoParams> {
   ${className}Usecase({required this.repository});
 
   @override
-  Future<Either<AppException, dynamic>> call(NoParams params) {
+  Future<Either<Failure, dynamic>> call(NoParams params) {
     return repository.performAction();
   }
 }

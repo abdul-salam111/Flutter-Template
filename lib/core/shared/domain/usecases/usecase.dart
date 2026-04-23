@@ -1,8 +1,8 @@
 import 'package:fpdart/fpdart.dart';
-import '../../../networks/exceptions/app_exceptions.dart';
+import '../failures/failure.dart';
 
 abstract interface class Usecase<SuccessType, Params> {
-  Future<Either<AppException, SuccessType>> call(Params params);
+  Future<Either<Failure, SuccessType>> call(Params params);
 }
 
 class NoParams {}

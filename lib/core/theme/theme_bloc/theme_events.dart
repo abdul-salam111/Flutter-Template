@@ -1,12 +1,24 @@
-// lib/core/theme/bloc/theme_event.dart
-abstract class ThemeEvent {}
+import 'package:equatable/equatable.dart';
 
-class LoadTheme extends ThemeEvent {}
+abstract class ThemeEvent extends Equatable {
+  const ThemeEvent();
 
-class ToggleTheme extends ThemeEvent {}
+  @override
+  List<Object> get props => [];
+}
+
+class LoadTheme extends ThemeEvent {
+  const LoadTheme();
+}
+
+class ToggleTheme extends ThemeEvent {
+  const ToggleTheme();
+}
 
 class SetTheme extends ThemeEvent {
   final bool isDark;
+  const SetTheme(this.isDark);
 
-  SetTheme(this.isDark);
+  @override
+  List<Object> get props => [isDark];
 }

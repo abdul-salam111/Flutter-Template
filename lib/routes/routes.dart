@@ -12,7 +12,10 @@ class AppRoutes {
       GoRoute(
         path: RoutePaths.splash,
         name: RouteNames.splash,
-        builder: (context, state) => const SplashView(),
+        builder: (context, state) => BlocProvider(
+          create: (_) => sl<SplashCubit>(),
+          child: const SplashView(),
+        ),
       ),
     ],
   );

@@ -4,9 +4,9 @@ abstract interface class IAuthRemoteDatasource {
   Future<UserToken> loginUserById({required LoginUserById loginUserById});
 }
 
-class IAuthRemoteDatasourceImpl extends BaseRemoteDatasource
+class AuthRemoteDatasourceImpl extends BaseRemoteDatasource
     implements IAuthRemoteDatasource {
-  IAuthRemoteDatasourceImpl({required super.dioHelper});
+  AuthRemoteDatasourceImpl({required super.dioHelper});
 
   @override
   Future<UserToken> loginUserById({

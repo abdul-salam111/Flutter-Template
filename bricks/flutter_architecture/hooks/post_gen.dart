@@ -291,7 +291,7 @@ class _SignInViewState extends State<SignInView> {
             builder: (context, state) {
               return Center(
                 child: Padding(
-                  padding: .all(12),
+                  padding: const EdgeInsets.all(12),
                   child: Form(
                     key: _formKey,
                     child: ListView(
@@ -375,7 +375,7 @@ class SignInBloc extends Bloc<SignInEvent, SignInState>
     with UsecaseExecuterMixin {
   final SignInUsecase signinUsecase;
 
-  SignInBloc({required this.signinUsecase}) : super(SignInState()) {
+  SignInBloc({required this.signinUsecase}) : super(const SignInState()) {
     on<SignInSubmitted>(_onSignInSubmitted);
     on<EmailChangedEvent>(
       (event, emit) => emit(state.copyWith(email: event.email)),
@@ -396,7 +396,7 @@ class SignInBloc extends Bloc<SignInEvent, SignInState>
         LoginUserById(uid: state.email, password: state.password),
       ),
       stateBuilder: (status, {data, error}) =>
-          state.copyWith(apiStatus: status, userToken: data, message: error),
+          state.copyWith(apiStatus: status, signinEntity: data, message: error),
     );
   }
 }
@@ -439,30 +439,29 @@ class SignInSubmitted extends SignInEvent {}
     ..writeAsStringSync('''import '../../../../app_exports.dart';
 
 class SignInState extends Equatable {
-  final UserToken? userToken;
+  final SigninEntity? signinEntity;
   final String? message;
   final ApiStatus apiStatus;
 
   final String email;
   final String password;
   const SignInState({
-    this.userToken,
+    this.signinEntity,
     this.message,
     this.apiStatus = ApiStatus.initial,
-    this.email = "",
-    this.password = "",
+    this.email = '',
+    this.password = '',
   });
 
-  //copy with method
   SignInState copyWith({
-    UserToken? userToken,
+    SigninEntity? signinEntity,
     String? message,
     ApiStatus? apiStatus,
     String? email,
     String? password,
   }) {
     return SignInState(
-      userToken: userToken ?? this.userToken,
+      signinEntity: signinEntity ?? this.signinEntity,
       message: message ?? this.message,
       apiStatus: apiStatus ?? this.apiStatus,
       email: email ?? this.email,
@@ -471,7 +470,7 @@ class SignInState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [userToken, message, apiStatus, email, password];
+  List<Object?> get props => [signinEntity, message, apiStatus, email, password];
 }
 
 ''');
@@ -512,13 +511,18 @@ class RemoteSigninDataSourceImpl extends BaseRemoteDatasource
     ..writeAsStringSync('''import '../../../../app_exports.dart';
 
 class SigninEntity extends Equatable {
-  final String id;
-  final String token;
+  final String accessToken;
+  final String? refreshToken;
+  final String? tokenType;
 
-  const SigninEntity({required this.id, required this.token});
+  const SigninEntity({
+    required this.accessToken,
+    this.refreshToken,
+    this.tokenType,
+  });
 
   @override
-  List<Object> get props => [id, token];
+  List<Object?> get props => [accessToken, refreshToken, tokenType];
 }
 ''');
   logger.success(
@@ -529,14 +533,14 @@ class SigninEntity extends Equatable {
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../app_exports.dart';
 
-class SignInUsecase implements Usecase<UserToken, LoginUserById> {
+class SignInUsecase implements Usecase<SigninEntity, LoginUserById> {
   final ISigninRepository repository;
 
   SignInUsecase({required this.repository});
 
   @override
-  Future<Either<AppException, UserToken>> call(LoginUserById loginUserById) {
-    return repository.signinUserById(loginUserById: loginUserById);
+  Future<Either<Failure, SigninEntity>> call(LoginUserById params) {
+    return repository.signInById(loginUserById: params);
   }
 }
 ''');
@@ -549,7 +553,7 @@ class SignInUsecase implements Usecase<UserToken, LoginUserById> {
     ..writeAsStringSync('''import '../../../../app_exports.dart';
 
 abstract interface class ISigninRepository {
-  Future<Either<AppException, UserToken>> signinUserById({
+  Future<Either<Failure, SigninEntity>> signInById({
     required LoginUserById loginUserById,
   });
 }
@@ -568,11 +572,20 @@ class SigninRepositoryImpl extends BaseRepository implements ISigninRepository {
   SigninRepositoryImpl({required this.dataSource});
 
   @override
-  Future<Either<AppException, UserToken>> signinUserById({
+  Future<Either<Failure, SigninEntity>> signInById({
     required LoginUserById loginUserById,
   }) {
     return execute(
-      call: () => dataSource.loginUserById(loginUserById: loginUserById),
+      call: () async {
+        final userToken = await dataSource.loginUserById(
+          loginUserById: loginUserById,
+        );
+        return SigninEntity(
+          accessToken: userToken.accessToken ?? '',
+          refreshToken: userToken.refreshToken,
+          tokenType: userToken.tokenType,
+        );
+      },
     );
   }
 }

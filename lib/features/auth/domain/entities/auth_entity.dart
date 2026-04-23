@@ -1,11 +1,16 @@
 import '../../../../app_exports.dart';
 
 class SigninEntity extends Equatable {
-  final String id;
-  final String token;
+  final String accessToken;
+  final String? refreshToken;
+  final String? tokenType;
 
-  const SigninEntity({required this.id, required this.token});
+  const SigninEntity({
+    required this.accessToken,
+    this.refreshToken,
+    this.tokenType,
+  });
 
   @override
-  List<Object> get props => [id, token];
+  List<Object?> get props => [accessToken, refreshToken, tokenType];
 }

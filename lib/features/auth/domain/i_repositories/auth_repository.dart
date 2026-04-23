@@ -1,7 +1,7 @@
 import '../../../../../app_exports.dart';
 
-abstract interface class IAuthRepostiory {
-  Future<Either<AppException, UserToken>> signinUserById({
+abstract interface class IAuthRepository {
+  Future<Either<Failure, SigninEntity>> signInById({
     required LoginUserById loginUserById,
   });
 }

@@ -1,20 +1,17 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class LocalStorage {
-  // Make the class a singleton
-  static final LocalStorage _instance = LocalStorage._internal();
-  factory LocalStorage() => _instance;
+  final FlutterSecureStorage _storage;
 
-  LocalStorage._internal();
-
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  const LocalStorage({FlutterSecureStorage storage = const FlutterSecureStorage()})
+      : _storage = storage;
 
   Future<bool> setValues(String key, String value) async {
     await _storage.write(key: key, value: value);
     return true;
   }
 
-  readValues(String key) {
+  Future<String?> readValues(String key) {
     return _storage.read(key: key);
   }
 
@@ -24,22 +21,20 @@ class LocalStorage {
   }
 }
 
-// Global getter
-final LocalStorage storage = LocalStorage();
-
 class StorageKeys {
   static const String loggedIn = 'loggedIn';
-  static const String token = "token";
+  static const String token = 'token';
   static const String userId = 'userId';
   static const String userDetails = 'userDetails';
+  static const String isDarkMode = 'isDarkMode';
 }
 
 extension LocalStorageGetters on LocalStorage {
   Future<String?> get userId async {
-    return await readValues(StorageKeys.userId);
+    return readValues(StorageKeys.userId);
   }
 
   Future<String?> get userToken async {
-    return await readValues(StorageKeys.token);
+    return readValues(StorageKeys.token);
   }
 }

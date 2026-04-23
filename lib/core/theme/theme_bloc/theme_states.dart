@@ -1,13 +1,17 @@
+import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 
-class ThemeState {
+class ThemeState extends Equatable {
   final bool isDarkMode;
-  final ThemeMode themeMode;
 
-  ThemeState({required this.isDarkMode})
-    : themeMode = isDarkMode ? ThemeMode.dark : ThemeMode.light;
+  const ThemeState({required this.isDarkMode});
+
+  ThemeMode get themeMode => isDarkMode ? ThemeMode.dark : ThemeMode.light;
 
   ThemeState copyWith({bool? isDarkMode}) {
     return ThemeState(isDarkMode: isDarkMode ?? this.isDarkMode);
   }
+
+  @override
+  List<Object> get props => [isDarkMode];
 }

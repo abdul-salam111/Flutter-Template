@@ -1,79 +1,55 @@
 class AppException implements Exception {
-  final String? _message;
-  final String? _prefix;
-
-  AppException([this._message, this._prefix]);
+  final String message;
+  const AppException([this.message = 'An unexpected error occurred']);
 
   @override
-  String toString() {
-    return "$_prefix$_message";
-  }
+  String toString() => message;
 }
 
-// No Internet Exception
 class NoInternetException extends AppException {
-  NoInternetException([String? message])
-      : super(message, "No Internet Connection: ");
+  const NoInternetException([super.message = 'No internet connection']);
 }
 
-// Unauthorized Exception
 class UnauthorizedException extends AppException {
-  UnauthorizedException([String? message])
-      : super(message, "Unauthorized Request: ");
+  const UnauthorizedException([super.message = 'Unauthorized request']);
 }
 
-// Request Timeout Exception
 class RequestTimeoutException extends AppException {
-  RequestTimeoutException([String? message])
-      : super(message, "");
+  const RequestTimeoutException([super.message = 'Request timed out']);
 }
 
-// Fetch Data Exception
 class FetchDataException extends AppException {
-  FetchDataException([String? message])
-      : super(message, "Error Fetching Data: ");
+  const FetchDataException([super.message = 'Error fetching data']);
 }
 
-// Bad Request Exception
 class BadRequestException extends AppException {
-  BadRequestException([String? message]) : super(message, "Invalid Request: ");
+  const BadRequestException([super.message = 'Invalid request']);
 }
 
-// Resource Not Found Exception
 class NotFoundException extends AppException {
-  NotFoundException([String? message]) : super(message, "Resource Not Found: ");
+  const NotFoundException([super.message = 'Resource not found']);
 }
 
-// Internal Server Error Exception
 class InternalServerErrorException extends AppException {
-  InternalServerErrorException([String? message])
-      : super(message, "Internal Server Error: ");
+  const InternalServerErrorException([super.message = 'Internal server error']);
 }
 
-// Service Unavailable Exception
 class ServiceUnavailableException extends AppException {
-  ServiceUnavailableException([String? message])
-      : super(message, "Service Unavailable: ");
+  const ServiceUnavailableException([super.message = 'Service unavailable']);
 }
 
-// Invalid Input Exception
 class InvalidInputException extends AppException {
-  InvalidInputException([String? message]) : super(message, "");
+  const InvalidInputException([super.message = 'Invalid input']);
 }
 
-// Forbidden Exception
 class ForbiddenException extends AppException {
-  ForbiddenException([String? message]) : super(message, "Forbidden Access: ");
+  const ForbiddenException([super.message = 'Access forbidden']);
 }
 
-// Too Many Requests Exception
 class TooManyRequestsException extends AppException {
-  TooManyRequestsException([String? message])
-      : super(message, "Too Many Requests: ");
+  const TooManyRequestsException([super.message = 'Too many requests']);
 }
 
-// Method Not Allowed Exception
 class MethodNotAllowedException extends AppException {
-  MethodNotAllowedException([String? message])
-      : super(message, "Method Not Allowed: ");
+  const MethodNotAllowedException([super.message = 'Method not allowed']);
 }

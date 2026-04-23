@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-
 import '../../app_exports.dart';
+import 'cubit/splash_cubit.dart';
+import 'cubit/splash_state.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -10,16 +11,23 @@ class SplashView extends StatefulWidget {
 }
 
 class _SplashViewState extends State<SplashView> {
-  late final SplashServices splashServices;
   @override
   void initState() {
     super.initState();
-    splashServices = SplashServices();
-    splashServices.isLoggedIn(context);
+    context.read<SplashCubit>().checkAuthStatus();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(body: Center(child: AppLogo()));
+    return BlocListener<SplashCubit, SplashState>(
+      listener: (context, state) {
+        if (state is SplashAuthenticated) {
+          context.goNamed(RouteNames.signin); // Replace with home route when added
+        } else if (state is SplashUnauthenticated) {
+          context.goNamed(RouteNames.signin);
+        }
+      },
+      child: const Scaffold(body: Center(child: AppLogo())),
+    );
   }
 }

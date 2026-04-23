@@ -4,7 +4,7 @@ class SignInBloc extends Bloc<SignInEvent, SignInState>
     with UsecaseExecuterMixin {
   final SignInUsecase signinUsecase;
 
-  SignInBloc({required this.signinUsecase}) : super(SignInState()) {
+  SignInBloc({required this.signinUsecase}) : super(const SignInState()) {
     on<SignInSubmitted>(_onSignInSubmitted);
     on<EmailChangedEvent>(
       (event, emit) => emit(state.copyWith(email: event.email)),
@@ -25,7 +25,7 @@ class SignInBloc extends Bloc<SignInEvent, SignInState>
         LoginUserById(uid: state.email, password: state.password),
       ),
       stateBuilder: (status, {data, error}) =>
-          state.copyWith(apiStatus: status, userToken: data, message: error),
+          state.copyWith(apiStatus: status, signinEntity: data, message: error),
     );
   }
 }

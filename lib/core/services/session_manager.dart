@@ -3,37 +3,40 @@ import 'dart:convert';
 import '../../app_exports.dart';
 
 class SessionController {
-  UserToken getUserDetails = UserToken();
+  final LocalStorage _localStorage;
 
-  static final SessionController _session = SessionController._internal();
-  bool islogin = false;
+  SessionController({required LocalStorage localStorage})
+      : _localStorage = localStorage;
+
+  UserToken getUserDetails = const UserToken();
+  bool isLoggedIn = false;
   String? userId;
-  SessionController._internal();
-
-  static SessionController get instance => _session;
-
-  factory SessionController() {
-    return _session;
-  }
 
   Future<void> saveUserInStorage(UserToken user) async {
-    await storage.setValues(StorageKeys.userDetails, jsonEncode(user));
-    await storage.setValues(StorageKeys.loggedIn, 'true');
-    await storage.setValues(StorageKeys.token, user.accessToken.toString());
+    await _localStorage.setValues(StorageKeys.userDetails, jsonEncode(user));
+    await _localStorage.setValues(StorageKeys.loggedIn, 'true');
+    await _localStorage.setValues(StorageKeys.token, user.accessToken ?? '');
   }
 
-  Future<void> getUserfromSharedpref() async {
+  Future<void> getUserFromStorage() async {
     try {
-      final userData = await storage.readValues(StorageKeys.userDetails);
+      final userData = await _localStorage.readValues(StorageKeys.userDetails);
       if (userData != null) {
-        SessionController().getUserDetails = UserToken.fromJson(
-          jsonDecode(userData),
-        );
+        getUserDetails = UserToken.fromJson(jsonDecode(userData));
       }
-      final isLoggedIn = await storage.readValues(StorageKeys.loggedIn);
-      SessionController().islogin = (isLoggedIn == 'true' ? true : false);
-    } catch (e) {
-      throw Exception(e);
+      final loggedIn = await _localStorage.readValues(StorageKeys.loggedIn);
+      isLoggedIn = loggedIn == 'true';
+    } catch (_) {
+      rethrow;
     }
+  }
+
+  Future<void> clearSession() async {
+    await _localStorage.clearValues(StorageKeys.userDetails);
+    await _localStorage.clearValues(StorageKeys.loggedIn);
+    await _localStorage.clearValues(StorageKeys.token);
+    getUserDetails = const UserToken();
+    isLoggedIn = false;
+    userId = null;
   }
 }

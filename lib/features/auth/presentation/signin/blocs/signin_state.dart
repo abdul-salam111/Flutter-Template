@@ -1,30 +1,29 @@
 import '../../../../../app_exports.dart';
 
 class SignInState extends Equatable {
-  final UserToken? userToken;
+  final SigninEntity? signinEntity;
   final String? message;
   final ApiStatus apiStatus;
-
   final String email;
   final String password;
+
   const SignInState({
-    this.userToken,
+    this.signinEntity,
     this.message,
     this.apiStatus = ApiStatus.initial,
-    this.email = "",
-    this.password = "",
+    this.email = '',
+    this.password = '',
   });
 
-  //copy with method
   SignInState copyWith({
-    UserToken? userToken,
+    SigninEntity? signinEntity,
     String? message,
     ApiStatus? apiStatus,
     String? email,
     String? password,
   }) {
     return SignInState(
-      userToken: userToken ?? this.userToken,
+      signinEntity: signinEntity ?? this.signinEntity,
       message: message ?? this.message,
       apiStatus: apiStatus ?? this.apiStatus,
       email: email ?? this.email,
@@ -33,5 +32,5 @@ class SignInState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [userToken, message, apiStatus, email, password];
+  List<Object?> get props => [signinEntity, message, apiStatus, email, password];
 }
