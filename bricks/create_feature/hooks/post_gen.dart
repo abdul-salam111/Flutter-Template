@@ -8,7 +8,8 @@ Future<void> run(HookContext context) async {
   final featureName = context.vars['feature_name'] as String;
   final rawScreenName = context.vars['initial_screen_name'] as String;
   // If the user left initial_screen_name blank, fall back to the feature name.
-  final screenName = rawScreenName.trim().isEmpty ? featureName : rawScreenName.trim();
+  final screenName =
+      rawScreenName.trim().isEmpty ? featureName : rawScreenName.trim();
 
   final featureClass = _toPascalCase(featureName);
   final featureFile = _toSnakeCase(featureName);
@@ -24,7 +25,8 @@ Future<void> run(HookContext context) async {
     libDir.createSync(recursive: true);
   }
 
-  _createCleanFeature(libDir, featureClass, featureFile, screenClass, screenFile, logger);
+  _createCleanFeature(
+      libDir, featureClass, featureFile, screenClass, screenFile, logger);
 
   logger.success('\n✅ $featureClass feature created successfully!');
   logger.info('\n📦 Next steps:');
@@ -76,16 +78,20 @@ void _createCleanFeature(
   }
 
   // ── Files ─────────────────────────────────────────────────────────────────
-  _createBlocFiles(featureDir, featureClass, featureFile, screenClass, screenFile, logger);
+  _createBlocFiles(
+      featureDir, featureClass, featureFile, screenClass, screenFile, logger);
   _createDataSourceFiles(featureDir, featureClass, featureFile, logger);
   _createRepositoryFiles(featureDir, featureClass, featureFile, logger);
-  _createUseCaseFiles(featureDir, featureClass, featureFile, screenClass, screenFile, logger);
+  _createUseCaseFiles(
+      featureDir, featureClass, featureFile, screenClass, screenFile, logger);
   _createEntityFiles(featureDir, featureClass, featureFile, logger);
 
   _updateRoutes(libDir, screenClass, screenFile, logger);
-  _createDiRegistration(libDir, featureClass, featureFile, screenClass, screenFile, logger);
+  _createDiRegistration(
+      libDir, featureClass, featureFile, screenClass, screenFile, logger);
   _updateApiEndpoints(libDir, featureFile, logger);
-  _createFeatureBarrel(libDir, featureDir, featureClass, featureFile, screenFile, logger);
+  _createFeatureBarrel(
+      libDir, featureDir, featureClass, featureFile, screenFile, logger);
 }
 
 // ---------------------------------------------------------------------------
@@ -107,16 +113,12 @@ void _createBlocFiles(
   final lc = _toLowerCamelCase(screenClass);
 
   // ── View ─────────────────────────────────────────────────────────────────
-  //
-  // Pattern: StatelessWidget shell (${screenClass}View) provides the BLoC.
-  //          Private _${screenClass}Body StatefulWidget owns GlobalKey<FormState>.
+
   File('$viewDir/${screenFile}_view.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import 'package:flutter/material.dart';
 import $nestedImport;
 
-/// Public entry point for the $screenClass screen.
-/// Provides [${screenClass}Bloc] to the subtree; delegates UI to [_${screenClass}Body].
 class ${screenClass}View extends StatelessWidget {
   const ${screenClass}View({super.key});
 
@@ -129,8 +131,6 @@ class ${screenClass}View extends StatelessWidget {
   }
 }
 
-/// Private body widget — owns the [GlobalKey<FormState>] which must survive
-/// rebuilds, hence [StatefulWidget] is appropriate here.
 class _${screenClass}Body extends StatefulWidget {
   const _${screenClass}Body();
 
@@ -298,7 +298,8 @@ void _createDataSourceFiles(
   String featureFile,
   Logger logger,
 ) {
-  File('${featureDir.path}/data/datasources/remote_${featureFile}_datasource.dart')
+  File(
+      '${featureDir.path}/data/datasources/remote_${featureFile}_datasource.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../app_exports.dart';
 
@@ -350,7 +351,8 @@ abstract interface class ${featureClass}Repository {
   );
 
   // Implementation
-  File('${featureDir.path}/data/repositories_impl/${featureFile}_repository_impl.dart')
+  File(
+      '${featureDir.path}/data/repositories_impl/${featureFile}_repository_impl.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../app_exports.dart';
 
@@ -444,9 +446,12 @@ void _updateRoutes(
   final routesDir = Directory('${libDir.path}/routes');
   if (!routesDir.existsSync()) routesDir.createSync(recursive: true);
 
-  _updateRoutePaths(File('${routesDir.path}/route_paths.dart'), screenFile, logger);
-  _updateRouteNames(File('${routesDir.path}/route_names.dart'), screenFile, logger);
-  _updateRoutesFile(File('${routesDir.path}/routes.dart'), screenClass, screenFile, logger);
+  _updateRoutePaths(
+      File('${routesDir.path}/route_paths.dart'), screenFile, logger);
+  _updateRouteNames(
+      File('${routesDir.path}/route_names.dart'), screenFile, logger);
+  _updateRoutesFile(
+      File('${routesDir.path}/routes.dart'), screenClass, screenFile, logger);
 }
 
 void _updateRoutePaths(File pathsFile, String screenFile, Logger logger) {
@@ -699,7 +704,8 @@ void _createFeatureBarrel(
 
   barrelFile
     ..createSync(recursive: true)
-    ..writeAsStringSync('''// $featureClass feature barrel — public API of this feature.
+    ..writeAsStringSync(
+        '''// $featureClass feature barrel — public API of this feature.
 // Import this from outside the feature instead of individual file paths.
 
 // Data layer
@@ -732,7 +738,8 @@ export 'presentation/$screenFile/views/${screenFile}_view.dart';
   }
 
   String content = exportsFile.readAsStringSync();
-  final exportLine = "export 'features/$featureFile/${featureFile}_exports.dart';";
+  final exportLine =
+      "export 'features/$featureFile/${featureFile}_exports.dart';";
 
   if (content.contains(exportLine)) {
     logger.warn('⚠️  $featureFile already registered in app_exports.dart');
@@ -741,8 +748,7 @@ export 'presentation/$screenFile/views/${screenFile}_view.dart';
 
   final featureMatches =
       RegExp(r"export 'features/[^']+';").allMatches(content);
-  final lastFeatureExport =
-      featureMatches.isEmpty ? null : featureMatches.last;
+  final lastFeatureExport = featureMatches.isEmpty ? null : featureMatches.last;
 
   if (lastFeatureExport != null) {
     content =

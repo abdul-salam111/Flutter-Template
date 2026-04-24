@@ -290,14 +290,11 @@ void _createViewFile(
   final stateType = '${screenClass}State';
 
   if (stateManagement == 'bloc') {
-    // StatelessWidget shell + StatefulWidget body (owns GlobalKey<FormState>)
+  
     File(viewPath)
       ..createSync(recursive: true)
       ..writeAsStringSync('''import 'package:flutter/material.dart';
 import $_import;
-
-/// Public entry point for the $screenClass screen.
-/// Provides [$controller] to the subtree; delegates UI to [_${screenClass}Body].
 class ${screenClass}View extends StatelessWidget {
   const ${screenClass}View({super.key});
 
@@ -310,7 +307,7 @@ class ${screenClass}View extends StatelessWidget {
   }
 }
 
-/// Private body — owns [GlobalKey<FormState>] which must survive rebuilds.
+
 class _${screenClass}Body extends StatefulWidget {
   const _${screenClass}Body();
 

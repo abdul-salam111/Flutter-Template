@@ -17,9 +17,6 @@ export 'presentation/signin/blocs/signin_bloc.dart';
 export 'presentation/signin/blocs/signin_event.dart';
 export 'presentation/signin/blocs/signin_state.dart';
 export 'presentation/signin/views/signin_view.dart';
-// Presentation — signup screen
-export 'presentation/signup/blocs/signup_bloc.dart';
-export 'presentation/signup/blocs/signup_event.dart';
-export 'presentation/signup/blocs/signup_state.dart';
-export 'presentation/signup/views/signup_view.dart';
+
+
 

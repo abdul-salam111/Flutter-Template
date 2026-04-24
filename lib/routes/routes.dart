@@ -16,12 +16,7 @@ class AppRoutes {
         name: RouteNames.splash,
         builder: (context, state) => const SplashView(),
       ),
-      GoRoute(
-        path: RoutePaths.signup,
-        name: RouteNames.signup,
-        builder: (context, state) => const SignupView(),
-      ),
-    
+
     
      
     ],
