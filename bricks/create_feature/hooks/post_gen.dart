@@ -95,6 +95,12 @@ void _createCleanFeature(
 
   // ✅ Update dependency injection
   _updateDependencyInjection(libDir, className, fileName, logger);
+
+  // ✅ Update API endpoints
+  _updateApiEndpoints(libDir, fileName, logger);
+
+  // ✅ Update app_exports.dart
+  _updateAppExports(libDir, fileName, logger);
 }
 
 // ------------------------------------------------------------------
@@ -644,6 +650,91 @@ Future<void> ${fileName}Dependencies() async {
   depFile.writeAsStringSync(content);
   logger.success(
       '🔧 Updated: lib/core/app_dependencies.dart with $className dependencies');
+}
+
+// ------------------------------------------------------------------
+// 🧩 Update API Endpoints
+// ------------------------------------------------------------------
+void _updateApiEndpoints(
+  Directory libDir,
+  String fileName,
+  Logger logger,
+) {
+  final endpointsFile =
+      File('${libDir.path}/core/constants/api_endpoints.dart');
+
+  if (!endpointsFile.existsSync()) {
+    logger.warn('⚠️  api_endpoints.dart not found. Skipping endpoint setup.');
+    return;
+  }
+
+  String content = endpointsFile.readAsStringSync();
+
+  if (content.contains("static const String $fileName")) {
+    logger.warn('⚠️  Endpoint for $fileName already exists in api_endpoints.dart');
+    return;
+  }
+
+  final closingBrace = content.lastIndexOf('}');
+  final newEndpoint =
+      "  static const String $fileName = '\${baseUrl}$fileName';\n";
+  content = content.substring(0, closingBrace) +
+      newEndpoint +
+      content.substring(closingBrace);
+
+  endpointsFile.writeAsStringSync(content);
+  logger.success('🔗 Added $fileName endpoint to api_endpoints.dart');
+}
+
+// ------------------------------------------------------------------
+// 🧩 Update App Exports
+// ------------------------------------------------------------------
+void _updateAppExports(
+  Directory libDir,
+  String fileName,
+  Logger logger,
+) {
+  final exportsFile = File('${libDir.path}/app_exports.dart');
+
+  if (!exportsFile.existsSync()) {
+    logger.warn('⚠️  app_exports.dart not found. Skipping exports update.');
+    return;
+  }
+
+  String content = exportsFile.readAsStringSync();
+
+  final newExports = [
+    "features/$fileName/data/datasources/remote_${fileName}_datasource.dart",
+    "features/$fileName/data/repository_impl/${fileName}_repository_impl.dart",
+    "features/$fileName/domain/entities/${fileName}_entity.dart",
+    "features/$fileName/domain/repositories/${fileName}_repository.dart",
+    "features/$fileName/domain/usecases/${fileName}_usecase.dart",
+    "features/$fileName/presentation/blocs/${fileName}_bloc.dart",
+    "features/$fileName/presentation/blocs/${fileName}_event.dart",
+    "features/$fileName/presentation/blocs/${fileName}_state.dart",
+    "features/$fileName/presentation/views/${fileName}_view.dart",
+  ];
+
+  final buffer = StringBuffer();
+  var addedCount = 0;
+
+  for (final exportPath in newExports) {
+    final exportLine = "export '$exportPath';";
+    if (!content.contains(exportLine)) {
+      buffer.writeln(exportLine);
+      addedCount++;
+    }
+  }
+
+  if (addedCount == 0) {
+    logger.warn('⚠️  All $fileName exports already exist in app_exports.dart');
+    return;
+  }
+
+  // Insert before the closing of project files section or at end
+  content = '${content.trimRight()}\n${buffer.toString()}';
+  exportsFile.writeAsStringSync(content);
+  logger.success('📦 Added $addedCount export(s) for $fileName to app_exports.dart');
 }
 
 // ------------------------------------------------------------------

@@ -1,5 +1,7 @@
 import '../app_exports.dart';
 
+
+
 class AppRoutes {
   static final GoRouter router = GoRouter(
     initialLocation: RoutePaths.splash,
@@ -17,6 +19,8 @@ class AppRoutes {
           child: const SplashView(),
         ),
       ),
+    
+     
     ],
   );
 }

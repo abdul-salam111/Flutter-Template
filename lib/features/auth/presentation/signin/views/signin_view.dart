@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get_utils/get_utils.dart';
+
 import '../../../../../app_exports.dart';
 
 class SignInView extends StatefulWidget {
@@ -93,7 +93,7 @@ class _SignInViewState extends State<SignInView> {
                       ),
                     ],
                   ),
-                ).paddingAll(12),
+                ),
               );
             },
           ),

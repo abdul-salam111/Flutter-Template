@@ -11,7 +11,7 @@ Future<void> setupLocator() async {
 Future<void> coreDependencies() async {
   sl.registerLazySingleton<Dio>(() => getDio());
   sl.registerLazySingleton(() => DioHelper(dio: sl()));
-  sl.registerLazySingleton(() => LocalStorage());
+  sl.registerLazySingleton(() => const LocalStorage());
   sl.registerLazySingleton(() => SessionController(localStorage: sl()));
   sl.registerLazySingleton(() => SplashServices(sessionController: sl()));
   sl.registerFactory(() => SplashCubit(splashServices: sl()));

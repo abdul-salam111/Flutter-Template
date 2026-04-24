@@ -72,3 +72,4 @@ export 'features/splash/splash_view.dart';
 export 'routes/route_names.dart';
 export 'routes/route_paths.dart';
 export 'routes/routes.dart';
+
