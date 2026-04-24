@@ -416,7 +416,6 @@ void _updateFeatureBarrel(
   String content = barrelFile.readAsStringSync();
 
   // Build the new export lines for this screen
-  final stateFolder = stateManagement == 'bloc' ? 'blocs' : 'cubit';
   final newExports = stateManagement == 'bloc'
       ? '''
 // Presentation — $screenFile screen
