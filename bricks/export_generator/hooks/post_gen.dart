@@ -1,135 +1,267 @@
 import 'dart:io';
 import 'package:mason/mason.dart';
-import 'package:path/path.dart' as path;
+import 'package:path/path.dart' as p;
+
+// ---------------------------------------------------------------------------
+// export_generator
+//
+// Updates the layered barrel export files to match the current file system:
+//
+//   core/core_exports.dart          ← all lib/core/** files
+//   features/<n>/<n>_exports.dart  ← all lib/features/<n>/** files
+//   app_exports.dart               ← feature barrel references only
+//
+// Files excluded from every barrel:
+//   • barrel files themselves  (*_exports.dart, app_exports.dart)
+//   • generated code           (*.g.dart, *.freezed.dart)
+//   • app entry point          (main.dart)
+//   • DI registration files    (core/di/register_*.dart — imported directly
+//                               by app_dependencies.dart, not via barrel)
+// ---------------------------------------------------------------------------
 
 void run(HookContext context) async {
-  final directory = context.vars['directory'] as String;
-  final exportFilePath = 'lib/app_exports.dart';
-
-  final progress = context.logger.progress('Scanning for Dart files');
+  final logger = context.logger;
+  final progress = context.logger.progress('Scanning lib/ for Dart files');
 
   try {
-    // Get all dart files in the specified directory
-    final libDir = Directory(directory);
+    final libDir = Directory('lib');
     if (!libDir.existsSync()) {
-      progress.fail('Directory $directory does not exist');
+      progress.fail('lib/ directory not found');
       return;
     }
 
-    final dartFiles = <String>[];
+    // ── 1. Collect and categorise all relevant dart files ─────────────────
+    final coreFiles = <String>[];
+    final featureFiles = <String, List<String>>{};
+
     await for (final entity in libDir.list(recursive: true)) {
-      if (entity is File &&
-          entity.path.endsWith('.dart') &&
-          !entity.path.endsWith('app_exports.dart') &&
-          !entity.path.contains('.g.dart') &&
-          !entity.path.contains('.freezed.dart')) {
-        // Get relative path from lib directory
-        var relativePath = path.relative(entity.path, from: directory);
-        // Convert Windows backslashes to forward slashes for Dart imports
-        relativePath = relativePath.replaceAll(r'\', '/');
-        dartFiles.add(relativePath);
-      }
-    }
+      if (entity is! File) continue;
+      final raw = entity.path.replaceAll(r'\', '/');
+      final rel = p.relative(raw, from: 'lib').replaceAll(r'\', '/');
 
-    // Sort files for consistent ordering
-    dartFiles.sort();
+      if (_isExcluded(rel)) continue;
 
-    // Read existing exports if file exists
-    final exportFile = File(exportFilePath);
-    final existingPackageExports = <String>[]; // External packages (full line)
-    final existingFileExports = <String>[]; // Project files
-
-    if (exportFile.existsSync()) {
-      final content = exportFile.readAsStringSync();
-      // Updated regex to capture entire export statement including hide/show
-      final exportPattern = RegExp(r"export\s+'([^']+)'[^;]*;");
-      final lines = content.split('\n');
-
-      for (final line in lines) {
-        final trimmedLine = line.trim();
-        if (trimmedLine.startsWith('export ')) {
-          final match = exportPattern.firstMatch(trimmedLine);
-          if (match != null) {
-            final exportPath = match.group(1)!;
-            if (exportPath.startsWith('package:')) {
-              // Store the entire export line for packages (preserve hide/show)
-              existingPackageExports.add(trimmedLine);
-            } else {
-              // Store just the path for project files
-              existingFileExports.add(exportPath);
-            }
-          }
+      if (rel.startsWith('core/')) {
+        coreFiles.add(rel);
+      } else if (rel.startsWith('features/')) {
+        // Extract feature name: features/<name>/...
+        final parts = rel.split('/');
+        if (parts.length >= 3) {
+          final featureName = parts[1];
+          featureFiles.putIfAbsent(featureName, () => []).add(rel);
         }
       }
+      // routes/ and root files stay in app_exports.dart (managed manually)
     }
 
-    // Find changes
-    final currentFiles = dartFiles.toSet();
-    final existingFiles = existingFileExports.toSet();
-    final newExports = currentFiles.difference(existingFiles).toList();
-    final removedExports = existingFiles.difference(currentFiles).toList();
+    coreFiles.sort();
+    for (final files in featureFiles.values) {
+      files.sort();
+    }
 
-    if (newExports.isEmpty &&
-        removedExports.isEmpty &&
-        exportFile.existsSync()) {
-      progress.complete('No changes detected');
-      context.logger.info('✓ app_exports.dart is up to date');
+    // ── 2. Update core/core_exports.dart ──────────────────────────────────
+    const coreBarrelPath = 'lib/core/core_exports.dart';
+    _updateBarrel(
+      filePath: coreBarrelPath,
+      newFiles: coreFiles,
+      header: '// Core barrel — auto-generated by export_generator.\n'
+          '// Do NOT export core/di/** files here (circular import risk).\n',
+      fromDir: 'lib',
+      logger: logger,
+    );
+
+    // ── 3. Update per-feature barrels ─────────────────────────────────────
+    for (final entry in featureFiles.entries) {
+      final featureName = entry.key;
+      final files = entry.value;
+      final barrelPath = 'lib/features/$featureName/${featureName}_exports.dart';
+
+      _updateBarrel(
+        filePath: barrelPath,
+        newFiles: files,
+        header: '// ${_toPascalCase(featureName)} feature barrel — '
+            'auto-generated by export_generator.\n',
+        fromDir: 'lib',
+        logger: logger,
+      );
+
+      // Ensure app_exports.dart references this feature barrel
+      _ensureAppExportsContains(
+        featureName: featureName,
+        logger: logger,
+      );
+    }
+
+    progress.complete('Barrels updated');
+    logger.success('export_generator finished successfully');
+  } catch (e) {
+    progress.fail('Error generating exports');
+    logger.err(e.toString());
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Update (or create) a barrel file with the given list of source files.
+// Preserves any manually added `export 'package:...'` lines at the top.
+// ---------------------------------------------------------------------------
+void _updateBarrel({
+  required String filePath,
+  required List<String> newFiles,
+  required String header,
+  required String fromDir,
+  required Logger logger,
+}) {
+  final barrelFile = File(filePath);
+  final existingPackageExports = <String>[];
+
+  if (barrelFile.existsSync()) {
+    final content = barrelFile.readAsStringSync();
+    for (final line in content.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.startsWith("export 'package:")) {
+        existingPackageExports.add(trimmed);
+      }
+    }
+
+    // Check for changes
+    final existingFileExports = <String>{};
+    final exportPattern = RegExp(r"export '([^']+)';");
+    for (final line in content.split('\n')) {
+      final match = exportPattern.firstMatch(line.trim());
+      if (match != null) {
+        final path = match.group(1)!;
+        if (!path.startsWith('package:')) existingFileExports.add(path);
+      }
+    }
+
+    final newSet = newFiles.toSet();
+    final added = newSet.difference(existingFileExports);
+    final removed = existingFileExports.difference(newSet);
+
+    if (added.isEmpty && removed.isEmpty) {
+      logger.info('✓ $filePath — no changes');
       return;
     }
 
-    // Generate export statements
-    final buffer = StringBuffer();
-    buffer.writeln('// Generated file - exports all library files');
-    buffer.writeln('// Run: mason make export_generator to update');
-    buffer.writeln();
-
-    // First add package exports (preserve entire line with hide/show)
-    if (existingPackageExports.isNotEmpty) {
-      buffer.writeln('// External packages');
-      for (final pkgLine in existingPackageExports) {
-        buffer.writeln(pkgLine);
-      }
-      buffer.writeln();
+    if (added.isNotEmpty) {
+      logger.info('  + ${added.length} file(s) added to $filePath');
     }
-
-    // Then add project file exports
-    if (dartFiles.isNotEmpty) {
-      buffer.writeln('// Project files');
-      for (final file in dartFiles) {
-        buffer.writeln("export '$file';");
-      }
+    if (removed.isNotEmpty) {
+      logger.info('  - ${removed.length} file(s) removed from $filePath');
     }
-
-    // Write to file
-    exportFile.writeAsStringSync(buffer.toString());
-
-    progress.complete('Export file updated');
-
-    // Show added files
-    if (newExports.isNotEmpty) {
-      context.logger.info('✓ Added ${newExports.length} new export(s):');
-      for (final file in newExports) {
-        context.logger.info('  + $file');
-      }
-    }
-
-    // Show removed files
-    if (removedExports.isNotEmpty) {
-      context.logger
-          .info('✓ Removed ${removedExports.length} deleted file(s):');
-      for (final file in removedExports) {
-        context.logger.info('  - $file');
-      }
-    }
-
-    context.logger.info(
-        '✓ Total exports: ${existingPackageExports.length + dartFiles.length}');
-    context.logger
-        .info('  - Package exports: ${existingPackageExports.length}');
-    context.logger.info('  - File exports: ${dartFiles.length}');
-    context.logger.success('app_exports.dart updated successfully');
-  } catch (e) {
-    progress.fail('Error generating exports');
-    context.logger.err(e.toString());
   }
+
+  // Rebuild the barrel
+  final buffer = StringBuffer();
+  buffer.write(header);
+
+  if (existingPackageExports.isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln('// External packages');
+    for (final pkg in existingPackageExports) {
+      buffer.writeln(pkg);
+    }
+  }
+
+  if (newFiles.isNotEmpty) {
+    buffer.writeln();
+    // Group by sub-folder for readability
+    String? lastPrefix;
+    for (final file in newFiles) {
+      // Use the path relative to the barrel's directory for the export string
+      final barrelDir = p.dirname(filePath.replaceAll(r'\', '/'));
+      final exportPath = p
+          .relative(
+            p.join(fromDir, file).replaceAll(r'\', '/'),
+            from: barrelDir,
+          )
+          .replaceAll(r'\', '/');
+
+      // Print a blank line between sub-folders
+      final parts = file.split('/');
+      final prefix = parts.length > 1 ? parts.sublist(0, 2).join('/') : '';
+      if (lastPrefix != null && prefix != lastPrefix) {
+        buffer.writeln();
+      }
+      lastPrefix = prefix;
+
+      buffer.writeln("export '$exportPath';");
+    }
+  }
+
+  barrelFile
+    ..createSync(recursive: true)
+    ..writeAsStringSync(buffer.toString());
+
+  logger.success('✓ Updated: $filePath');
+}
+
+// ---------------------------------------------------------------------------
+// Make sure app_exports.dart has a barrel export for the given feature.
+// ---------------------------------------------------------------------------
+void _ensureAppExportsContains({
+  required String featureName,
+  required Logger logger,
+}) {
+  final appExportsFile = File('lib/app_exports.dart');
+  if (!appExportsFile.existsSync()) return;
+
+  final exportLine =
+      "export 'features/$featureName/${featureName}_exports.dart';";
+  String content = appExportsFile.readAsStringSync();
+
+  if (content.contains(exportLine)) return;
+
+  // Insert after the last existing features/ export, or before routes section
+  final featureMatches =
+      RegExp(r"export 'features/[^']+';").allMatches(content);
+  final lastMatch = featureMatches.isEmpty ? null : featureMatches.last;
+
+  if (lastMatch != null) {
+    content =
+        '${content.substring(0, lastMatch.end)}\n$exportLine${content.substring(lastMatch.end)}';
+  } else {
+    final routeIdx = content.indexOf("export 'routes/");
+    if (routeIdx != -1) {
+      content =
+          '${content.substring(0, routeIdx)}$exportLine\n${content.substring(routeIdx)}';
+    } else {
+      content = '${content.trimRight()}\n$exportLine\n';
+    }
+  }
+
+  appExportsFile.writeAsStringSync(content);
+  logger.success(
+      '✓ Registered features/$featureName/${featureName}_exports.dart in app_exports.dart',
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/// Returns true for files that must never appear in any barrel.
+bool _isExcluded(String relativePath) {
+  // Barrel files themselves
+  if (relativePath.endsWith('_exports.dart')) return true;
+  if (relativePath == 'app_exports.dart') return true;
+  // App entry point
+  if (relativePath == 'main.dart') return true;
+  // Generated code
+  if (relativePath.contains('.g.dart')) return true;
+  if (relativePath.contains('.freezed.dart')) return true;
+  // DI registration files — imported directly by app_dependencies.dart
+  if (relativePath.startsWith('core/di/register_')) return true;
+  // The DI orchestrator itself is exported from app_exports.dart manually
+  if (relativePath == 'core/di/app_dependencies.dart') return true;
+  // Legacy redirect stub kept for mason-brick compatibility
+  if (relativePath == 'core/app_dependencies.dart') return true;
+  return false;
+}
+
+String _toPascalCase(String text) {
+  return text.split('_').map((word) {
+    if (word.isEmpty) return '';
+    return word[0].toUpperCase() + word.substring(1).toLowerCase();
+  }).join('');
 }

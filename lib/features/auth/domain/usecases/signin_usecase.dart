@@ -1,7 +1,7 @@
 import '../../../../app_exports.dart';
 
 class SignInUsecase implements Usecase<SigninEntity, LoginUserById> {
-  final IAuthRepository repository;
+  final AuthRepository repository;
 
   SignInUsecase({required this.repository});
 

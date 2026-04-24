@@ -1,6 +1,6 @@
 import '../../../../../app_exports.dart';
 
-class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
+class AuthRepositoryImpl extends BaseRepository implements AuthRepository {
   final IAuthRemoteDatasource dataSource;
 
   AuthRepositoryImpl({required this.dataSource});

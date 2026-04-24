@@ -14,11 +14,14 @@ class AppRoutes {
       GoRoute(
         path: RoutePaths.splash,
         name: RouteNames.splash,
-        builder: (context, state) => BlocProvider(
-          create: (_) => sl<SplashCubit>(),
-          child: const SplashView(),
-        ),
+        builder: (context, state) => const SplashView(),
       ),
+      GoRoute(
+        path: RoutePaths.signup,
+        name: RouteNames.signup,
+        builder: (context, state) => const SignupView(),
+      ),
+    
     
      
     ],

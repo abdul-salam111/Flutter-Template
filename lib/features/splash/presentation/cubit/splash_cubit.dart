@@ -1,5 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../core/services/splash_services.dart';
+import '../../../../core/services/splash_services.dart';
 import 'splash_state.dart';
 
 class SplashCubit extends Cubit<SplashState> {

@@ -1,6 +1,6 @@
-import '../../../../../app_exports.dart';
+import '../../../../app_exports.dart';
 
-abstract interface class IAuthRepository {
+abstract interface class AuthRepository {
   Future<Either<Failure, SigninEntity>> signInById({
     required LoginUserById loginUserById,
   });
