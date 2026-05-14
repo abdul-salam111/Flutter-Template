@@ -4,7 +4,9 @@
 /*                             Base Repository                                 */
 /* -------------------------------------------------------------------------- */
 
-import '../../../../app_exports.dart';
+import 'package:fpdart/fpdart.dart' hide State;
+import '../failures/failure.dart';
+import '../../../networks/exceptions/app_exceptions.dart';
 
 abstract class BaseRepository {
   /// Execute repository call with automatic error handling.

@@ -1,4 +1,6 @@
-import '../../../../../app_exports.dart';
+import 'package:equatable/equatable.dart';
+import '../../../../../core/constants/app_enums.dart';
+import '../../../domain/entities/auth_entity.dart';
 
 class SignInState extends Equatable {
   final SigninEntity? signinEntity;

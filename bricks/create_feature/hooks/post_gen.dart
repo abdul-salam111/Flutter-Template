@@ -26,7 +26,7 @@ Future<void> run(HookContext context) async {
   }
 
   _createCleanFeature(
-      libDir, featureClass, featureFile, screenClass, screenFile, logger);
+      libDir, featureClass, featureFile, screenClass, screenFile, logger,);
 
   logger.success('\n✅ $featureClass feature created successfully!');
   logger.info('\n📦 Next steps:');
@@ -79,27 +79,24 @@ void _createCleanFeature(
 
   // ── Files ─────────────────────────────────────────────────────────────────
   _createBlocFiles(
-      featureDir, featureClass, featureFile, screenClass, screenFile, logger);
+      featureDir, featureClass, featureFile, screenClass, screenFile, logger,);
   _createDataSourceFiles(featureDir, featureClass, featureFile, logger);
   _createRepositoryFiles(featureDir, featureClass, featureFile, logger);
   _createUseCaseFiles(
-      featureDir, featureClass, featureFile, screenClass, screenFile, logger);
+      featureDir, featureClass, featureFile, screenClass, screenFile, logger,);
   _createEntityFiles(featureDir, featureClass, featureFile, logger);
 
-  _updateRoutes(libDir, screenClass, screenFile, logger);
+  _updateRoutes(libDir, featureFile, screenClass, screenFile, logger);
   _createDiRegistration(
-      libDir, featureClass, featureFile, screenClass, screenFile, logger);
+      libDir, featureClass, featureFile, screenClass, screenFile, logger,);
   _updateApiEndpoints(libDir, featureFile, logger);
   _createFeatureBarrel(
-      libDir, featureDir, featureClass, featureFile, screenFile, logger);
+      libDir, featureDir, featureClass, featureFile, screenFile, logger,);
 }
 
 // ---------------------------------------------------------------------------
 // 🧩 Bloc Files  (nested at presentation/{screenFile}/blocs/)
 // ---------------------------------------------------------------------------
-// Import depth: lib/features/{feature}/presentation/{screen}/blocs/ → 5 levels up
-const nestedImport = "'../../../../../app_exports.dart'";
-
 void _createBlocFiles(
   Directory featureDir,
   String featureClass,
@@ -117,7 +114,11 @@ void _createBlocFiles(
   File('$viewDir/${screenFile}_view.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import 'package:flutter/material.dart';
-import $nestedImport;
+import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
+import '../../../../../core/di/di_exports.dart';
+import '../../../../../core/widgets/widgets_exports.dart';
+import '../../../../../core/utils/utils_exports.dart';
 
 class ${screenClass}View extends StatelessWidget {
   const ${screenClass}View({super.key});
@@ -202,7 +203,10 @@ class _${screenClass}BodyState extends State<_${screenClass}Body> {
   // ── BLoC ─────────────────────────────────────────────────────────────────
   File('$blocDir/${screenFile}_bloc.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import $nestedImport;
+    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
+import '${screenFile}_event.dart';
+import '${screenFile}_state.dart';
 
 class ${screenClass}Bloc extends Bloc<${screenClass}Event, ${screenClass}State>
     with UsecaseExecuterMixin {
@@ -237,7 +241,7 @@ class ${screenClass}Bloc extends Bloc<${screenClass}Event, ${screenClass}State>
   // ── Event ─────────────────────────────────────────────────────────────────
   File('$blocDir/${screenFile}_event.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import $nestedImport;
+    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
 
 abstract class ${screenClass}Event extends Equatable {
   const ${screenClass}Event();
@@ -255,7 +259,8 @@ class ${screenClass}Submitted extends ${screenClass}Event {}
   // ── State ─────────────────────────────────────────────────────────────────
   File('$blocDir/${screenFile}_state.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import $nestedImport;
+    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
 
 class ${screenClass}State extends Equatable {
   final dynamic data;
@@ -299,9 +304,10 @@ void _createDataSourceFiles(
   Logger logger,
 ) {
   File(
-      '${featureDir.path}/data/datasources/remote_${featureFile}_datasource.dart')
+      '${featureDir.path}/data/datasources/remote_${featureFile}_datasource.dart',)
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
+import '../../../../core/constants/const_exports.dart';
 
 abstract interface class IRemote${featureClass}DataSource {
   // TODO: Define your datasource methods here
@@ -339,7 +345,7 @@ void _createRepositoryFiles(
   // Abstract interface (Dart convention: no I-prefix)
   File('${featureDir.path}/domain/repositories/${featureFile}_repository.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
 
 abstract interface class ${featureClass}Repository {
   // TODO: Define your repository methods here
@@ -352,9 +358,11 @@ abstract interface class ${featureClass}Repository {
 
   // Implementation
   File(
-      '${featureDir.path}/data/repositories_impl/${featureFile}_repository_impl.dart')
+      '${featureDir.path}/data/repositories_impl/${featureFile}_repository_impl.dart',)
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
+import '../../domain/repositories/${featureFile}_repository.dart';
+import '../datasources/remote_${featureFile}_datasource.dart';
 
 class ${featureClass}RepositoryImpl extends BaseRepository
     implements ${featureClass}Repository {
@@ -388,7 +396,8 @@ void _createUseCaseFiles(
 ) {
   File('${featureDir.path}/domain/usecases/${screenFile}_usecase.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
+import '../repositories/${featureFile}_repository.dart';
 
 class ${screenClass}Usecase implements Usecase<dynamic, NoParams> {
   final ${featureClass}Repository repository;
@@ -417,7 +426,7 @@ void _createEntityFiles(
 ) {
   File('${featureDir.path}/domain/entities/${featureFile}_entity.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import 'package:equatable/equatable.dart';
 
 class ${featureClass}Entity extends Equatable {
   final String id;
@@ -439,6 +448,7 @@ class ${featureClass}Entity extends Equatable {
 // ---------------------------------------------------------------------------
 void _updateRoutes(
   Directory libDir,
+  String featureFile,
   String screenClass,
   String screenFile,
   Logger logger,
@@ -447,11 +457,11 @@ void _updateRoutes(
   if (!routesDir.existsSync()) routesDir.createSync(recursive: true);
 
   _updateRoutePaths(
-      File('${routesDir.path}/route_paths.dart'), screenFile, logger);
+      File('${routesDir.path}/route_paths.dart'), screenFile, logger,);
   _updateRouteNames(
-      File('${routesDir.path}/route_names.dart'), screenFile, logger);
+      File('${routesDir.path}/route_names.dart'), screenFile, logger,);
   _updateRoutesFile(
-      File('${routesDir.path}/routes.dart'), screenClass, screenFile, logger);
+      File('${routesDir.path}/routes.dart'), featureFile, screenClass, screenFile, logger,);
 }
 
 void _updateRoutePaths(File pathsFile, String screenFile, Logger logger) {
@@ -508,6 +518,7 @@ void _updateRouteNames(File namesFile, String screenFile, Logger logger) {
 
 void _updateRoutesFile(
   File routesFile,
+  String featureFile,
   String screenClass,
   String screenFile,
   Logger logger,
@@ -515,21 +526,25 @@ void _updateRoutesFile(
   if (!routesFile.existsSync()) {
     routesFile
       ..createSync(recursive: true)
-      ..writeAsStringSync('''import '../app_exports.dart';
-
-class AppRoutes {
-  static final GoRouter router = GoRouter(
-    initialLocation: RoutePaths.$screenFile,
-    routes: [
-      GoRoute(
-        path: RoutePaths.$screenFile,
-        name: RouteNames.$screenFile,
-        builder: (context, state) => const ${screenClass}View(),
-      ),
-    ],
-  );
-}
-''');
+      ..writeAsStringSync(
+        "import 'package:go_router/go_router.dart';\n"
+        "import 'route_names.dart';\n"
+        "import 'route_paths.dart';\n"
+        "import '../features/$featureFile/${featureFile}_exports.dart';\n"
+        '\n'
+        'class AppRoutes {\n'
+        '  static final GoRouter router = GoRouter(\n'
+        '    initialLocation: RoutePaths.$screenFile,\n'
+        '    routes: [\n'
+        '      GoRoute(\n'
+        '        path: RoutePaths.$screenFile,\n'
+        '        name: RouteNames.$screenFile,\n'
+        '        builder: (context, state) => const ${screenClass}View(),\n'
+        '      ),\n'
+        '    ],\n'
+        '  );\n'
+        '}\n',
+      );
     logger.success('🧭 Created: lib/routes/routes.dart');
     return;
   }
@@ -539,6 +554,18 @@ class AppRoutes {
       content.contains('${screenClass}View()')) {
     logger.warn('⚠️  Route for $screenFile already exists in routes.dart');
     return;
+  }
+
+  // Add feature import if not already present
+  final featureImport =
+      "import '../features/$featureFile/${featureFile}_exports.dart';";
+  if (!content.contains(featureImport)) {
+    final lastImport = content.lastIndexOf("import '");
+    if (lastImport != -1) {
+      final endOfImport = content.indexOf(';', lastImport) + 1;
+      content =
+          '${content.substring(0, endOfImport)}\n$featureImport${content.substring(endOfImport)}';
+    }
   }
 
   final newRoute = '''      GoRoute(
@@ -726,46 +753,9 @@ export 'presentation/$screenFile/views/${screenFile}_view.dart';
   logger.success(
     '📦 Created: lib/features/$featureFile/${featureFile}_exports.dart',
   );
-
-  // Register in app_exports.dart
-  final exportsFile = File('${libDir.path}/app_exports.dart');
-  if (!exportsFile.existsSync()) {
-    logger.warn(
-      '⚠️  app_exports.dart not found. Add manually:\n'
-      "  export 'features/$featureFile/${featureFile}_exports.dart';",
-    );
-    return;
-  }
-
-  String content = exportsFile.readAsStringSync();
-  final exportLine =
-      "export 'features/$featureFile/${featureFile}_exports.dart';";
-
-  if (content.contains(exportLine)) {
-    logger.warn('⚠️  $featureFile already registered in app_exports.dart');
-    return;
-  }
-
-  final featureMatches =
-      RegExp(r"export 'features/[^']+';").allMatches(content);
-  final lastFeatureExport = featureMatches.isEmpty ? null : featureMatches.last;
-
-  if (lastFeatureExport != null) {
-    content =
-        '${content.substring(0, lastFeatureExport.end)}\n$exportLine${content.substring(lastFeatureExport.end)}';
-  } else {
-    final routeExport = content.indexOf("export 'routes/");
-    if (routeExport != -1) {
-      content =
-          '${content.substring(0, routeExport)}$exportLine\n${content.substring(routeExport)}';
-    } else {
-      content = '${content.trimRight()}\n$exportLine\n';
-    }
-  }
-
-  exportsFile.writeAsStringSync(content);
-  logger.success(
-    '📦 Registered features/$featureFile/${featureFile}_exports.dart in app_exports.dart',
+  logger.info(
+    '   Import it where needed: '
+    "import '../features/$featureFile/${featureFile}_exports.dart';",
   );
 }
 

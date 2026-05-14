@@ -211,7 +211,7 @@ class DioHelper {
       case DioExceptionType.badResponse:
         return FetchDataException(error.message ?? 'Bad response from server');
       case DioExceptionType.cancel:
-        return FetchDataException('Request cancelled');
+        return const FetchDataException('Request cancelled');
       case DioExceptionType.connectionError:
         return NoInternetException(error.message ?? 'No internet connection');
       case DioExceptionType.badCertificate:

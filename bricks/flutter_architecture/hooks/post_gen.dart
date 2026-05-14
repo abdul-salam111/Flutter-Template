@@ -193,7 +193,7 @@ Future<void> _installBlocDependencies(Logger logger) async {
 // 🧩 CLEAN FEATURE-BASED (with Bloc)
 // ------------------------------------------------------------------
 void _createCleanFeature(Directory libDir, Logger logger) {
-  final featureName = 'signin';
+  const featureName = 'signin';
   final featureDir = Directory('${libDir.path}/features/$featureName');
   final dataFolders = [
     'datasources',
@@ -201,6 +201,7 @@ void _createCleanFeature(Directory libDir, Logger logger) {
     'models',
     'models/request_models',
     'models/response_models'
+  // ignore: require_trailing_commas
   ];
   final domainFolders = ['repositories', 'usecases', 'entities'];
   final presentationFolders = ['views', 'widgets', 'blocs'];
@@ -240,10 +241,10 @@ void _createCleanFeature(Directory libDir, Logger logger) {
   _createBlocFiles(featureDir, logger);
 
   // ✅ Create separate route files
-  final className = 'SignIn';
-  final fileName = 'signin';
+  const className = 'SignIn';
+  const fileName = 'signin';
   _createSeparateRouteFiles(libDir, fileName, className,
-      'features/$featureName/presentation/views', logger);
+      'features/$featureName/presentation/views', logger,);
 
   // ✅ Update dependency injection file
   _updateDependencyInjection(libDir, logger);
@@ -365,7 +366,7 @@ class _SignInViewState extends State<SignInView> {
 
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/presentation/views/signin_view.dart');
+      '🧱 Created: lib/features/signin/presentation/views/signin_view.dart',);
 
   // ✅ Create Bloc
   File('${featureDir.path}/presentation/blocs/signin_bloc.dart')
@@ -404,7 +405,7 @@ class SignInBloc extends Bloc<SignInEvent, SignInState>
 
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/presentation/blocs/signin_bloc.dart');
+      '🧱 Created: lib/features/signin/presentation/blocs/signin_bloc.dart',);
 
   // ✅ Create Bloc Events
   File('${featureDir.path}/presentation/blocs/signin_event.dart')
@@ -431,7 +432,7 @@ class SignInSubmitted extends SignInEvent {}
 
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/presentation/blocs/signin_event.dart');
+      '🧱 Created: lib/features/signin/presentation/blocs/signin_event.dart',);
 
   // ✅ Create Bloc States
   File('${featureDir.path}/presentation/blocs/signin_state.dart')
@@ -475,7 +476,7 @@ class SignInState extends Equatable {
 
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/presentation/blocs/signin_state.dart');
+      '🧱 Created: lib/features/signin/presentation/blocs/signin_state.dart',);
 
   // ✅ DataSource with Interface + Implementation
   File('${featureDir.path}/data/datasources/remote_signin_datasource.dart')
@@ -503,7 +504,7 @@ class RemoteSigninDataSourceImpl extends BaseRemoteDatasource
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/data/datasources/remote_signin_datasource.dart');
+      '🧱 Created: lib/features/signin/data/datasources/remote_signin_datasource.dart',);
 
   // ✅ Example Entity
   File('${featureDir.path}/domain/entities/signin_entity.dart')
@@ -526,7 +527,7 @@ class SigninEntity extends Equatable {
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/domain/entities/signin_entity.dart');
+      '🧱 Created: lib/features/signin/domain/entities/signin_entity.dart',);
 
   // ✅ UseCase
   File('${featureDir.path}/domain/usecases/signin_usecase.dart')
@@ -545,7 +546,7 @@ class SignInUsecase implements Usecase<SigninEntity, LoginUserById> {
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/domain/usecases/signin_usecase.dart');
+      '🧱 Created: lib/features/signin/domain/usecases/signin_usecase.dart',);
 
   // ✅ Example Repository Interface
   File('${featureDir.path}/domain/repositories/signin_repository.dart')
@@ -559,7 +560,7 @@ abstract interface class ISigninRepository {
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/domain/repositories/signin_repository.dart');
+      '🧱 Created: lib/features/signin/domain/repositories/signin_repository.dart',);
 
   // ✅ Example Repository Implementation
   File('${featureDir.path}/data/repository_impl/signin_repository_impl.dart')
@@ -591,14 +592,14 @@ class SigninRepositoryImpl extends BaseRepository implements ISigninRepository {
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/data/repository_impl/signin_repository_impl.dart');
+      '🧱 Created: lib/features/signin/data/repository_impl/signin_repository_impl.dart',);
 }
 
 // ------------------------------------------------------------------
 // 🧩 SHARED: Create Separate Route Files (Paths, Names, Routes)
 // ------------------------------------------------------------------
 void _createSeparateRouteFiles(Directory libDir, String fileName,
-    String className, String viewPath, Logger logger) {
+    String className, String viewPath, Logger logger,) {
   final routesDir = Directory('${libDir.path}/routes');
   if (!routesDir.existsSync()) {
     routesDir.createSync(recursive: true);
@@ -709,7 +710,7 @@ Future<void> signinDependencies() async {
   // Check if SignIn dependencies are already registered
   if (content.contains('signinDependencies')) {
     logger.warn(
-        '⚠️  SignIn dependencies already registered in app_dependencies.dart');
+        '⚠️  SignIn dependencies already registered in app_dependencies.dart',);
     return;
   }
 
@@ -720,7 +721,7 @@ Future<void> signinDependencies() async {
 
   if (setupFunctionMatch != null) {
     final functionStart = setupFunctionMatch.end;
-    final signinCall = '\n  await signinDependencies();';
+    const signinCall = '\n  await signinDependencies();';
 
     // Insert the call before the closing brace
     final closingBrace = content.indexOf('}', functionStart);
@@ -731,7 +732,7 @@ Future<void> signinDependencies() async {
   }
 
   // Add signinDependencies function at the end
-  final signinDependenciesFunction = '''
+  const signinDependenciesFunction = '''
 
 /// SignIn Feature Dependencies
 Future<void> signinDependencies() async {
@@ -762,5 +763,5 @@ Future<void> signinDependencies() async {
 
   depFile.writeAsStringSync(content);
   logger.success(
-      '🔧 Updated: lib/core/app_dependencies.dart with SignIn dependencies');
+      '🔧 Updated: lib/core/app_dependencies.dart with SignIn dependencies',);
 }

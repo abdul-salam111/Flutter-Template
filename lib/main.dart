@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import 'app_exports.dart';
+import 'core/di/di_exports.dart';
+import 'core/shared/shared_exports.dart';
+import 'core/theme/theme_exports.dart';
+import 'routes/routes_exports.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

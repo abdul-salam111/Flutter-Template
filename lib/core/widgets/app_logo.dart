@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_template/app_exports.dart';
+import '../constants/app_icons.dart';
 
 class AppLogo extends StatelessWidget {
   final double height;
@@ -12,7 +12,7 @@ class AppLogo extends StatelessWidget {
     return Container(
       height: height,
       width: width,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         image: DecorationImage(image: AssetImage(AppIcons.logo)),
       ),
     );

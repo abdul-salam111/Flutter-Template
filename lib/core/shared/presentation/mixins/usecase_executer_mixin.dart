@@ -1,4 +1,7 @@
-import 'package:flutter_template/app_exports.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:fpdart/fpdart.dart' hide State;
+import '../../domain/failures/failure.dart';
+import '../../../constants/app_enums.dart';
 
 /// A mixin for [Bloc] classes that simplifies executing a single use-case.
 ///

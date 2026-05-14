@@ -1,6 +1,6 @@
 import 'dart:convert';
-
-import '../../app_exports.dart';
+import '../local_storage/storage.dart';
+import '../../features/auth/data/models/response_models/user_token/user_token.dart';
 
 class SessionController {
   final LocalStorage _localStorage;

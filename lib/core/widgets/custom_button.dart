@@ -50,12 +50,12 @@ class CustomButton extends StatelessWidget {
         minimumSize: size,
       ),
       child: isLoading
-          ? LoadingIndicator(size: 30)
+          ? const LoadingIndicator(size: 30)
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) Icon(icon, size: iconSize, color: iconColor),
-                if (icon != null) SizedBox(width: 8),
+                if (icon != null) const SizedBox(width: 8),
                 Text(
                   text,
                   style: GoogleFonts.roboto(

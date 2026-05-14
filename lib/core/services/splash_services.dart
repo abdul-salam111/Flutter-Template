@@ -1,4 +1,4 @@
-import '../../app_exports.dart';
+import 'session_manager.dart';
 
 class SplashServices {
   final SessionController _sessionController;

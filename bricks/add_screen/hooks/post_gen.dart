@@ -20,8 +20,6 @@ import 'package:mason/mason.dart';
 //   lib/features/{f}/presentation/{s}/views/  → 5 levels → '../../../../../'
 // ---------------------------------------------------------------------------
 
-// Import string shared by all generated files inside the nested screen folders.
-const _import = "'../../../../../app_exports.dart'";
 
 Future<void> run(HookContext context) async {
   final logger = context.logger;
@@ -38,7 +36,7 @@ Future<void> run(HookContext context) async {
   logger.info('\n🚀 Adding screen "$screenName" to feature "$featureName"');
   logger.info('   State management: $stateManagement');
   logger.info(
-    '   Classes: ${screenClass}View · ${screenClass}${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}\n',
+    '   Classes: ${screenClass}View · $screenClass${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}\n',
   );
 
   // ── Guard: feature must already exist ─────────────────────────────────────
@@ -100,7 +98,7 @@ Future<void> run(HookContext context) async {
   logger.success('\n✅ $screenClass screen added to $featureClass!');
   logger.info('\n📦 Next steps:');
   logger.info('1. Wire any required usecases into the '
-      '${screenClass}${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'} '
+      '$screenClass${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'} '
       'constructor inside core/di/register_$featureFile.dart');
   logger.info('2. Build your UI in '
       'presentation/$screenFile/views/${screenFile}_view.dart');
@@ -123,7 +121,10 @@ void _createBlocFiles(
   // ── Bloc ──────────────────────────────────────────────────────────────────
   File('$dir/${screenFile}_bloc.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import $_import;
+    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
+import '${screenFile}_event.dart';
+import '${screenFile}_state.dart';
 
 class ${screenClass}Bloc extends Bloc<${screenClass}Event, ${screenClass}State>
     with UsecaseExecuterMixin {
@@ -156,7 +157,7 @@ class ${screenClass}Bloc extends Bloc<${screenClass}Event, ${screenClass}State>
   // ── Event ─────────────────────────────────────────────────────────────────
   File('$dir/${screenFile}_event.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import $_import;
+    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
 
 abstract class ${screenClass}Event extends Equatable {
   const ${screenClass}Event();
@@ -175,7 +176,8 @@ abstract class ${screenClass}Event extends Equatable {
   // ── State ─────────────────────────────────────────────────────────────────
   File('$dir/${screenFile}_state.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import $_import;
+    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
 
 class ${screenClass}State extends Equatable {
   final dynamic data;
@@ -224,7 +226,9 @@ void _createCubitFiles(
   // ── Cubit ─────────────────────────────────────────────────────────────────
   File('$dir/${screenFile}_cubit.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import $_import;
+    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
+import '${screenFile}_state.dart';
 
 class ${screenClass}Cubit extends Cubit<${screenClass}State> {
   // TODO: Inject required usecases here
@@ -241,7 +245,8 @@ class ${screenClass}Cubit extends Cubit<${screenClass}State> {
   // ── State ─────────────────────────────────────────────────────────────────
   File('$dir/${screenFile}_state.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import $_import;
+    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
 
 class ${screenClass}State extends Equatable {
   final ApiStatus apiStatus;
@@ -294,7 +299,12 @@ void _createViewFile(
     File(viewPath)
       ..createSync(recursive: true)
       ..writeAsStringSync('''import 'package:flutter/material.dart';
-import $_import;
+import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
+import '../../../../../core/di/di_exports.dart';
+import '../../../../../core/widgets/widgets_exports.dart';
+import '../../../../../core/utils/utils_exports.dart';
+
 class ${screenClass}View extends StatelessWidget {
   const ${screenClass}View({super.key});
 
@@ -306,7 +316,6 @@ class ${screenClass}View extends StatelessWidget {
     );
   }
 }
-
 
 class _${screenClass}Body extends StatefulWidget {
   const _${screenClass}Body();
@@ -351,7 +360,10 @@ class _${screenClass}BodyState extends State<_${screenClass}Body> {
     File(viewPath)
       ..createSync(recursive: true)
       ..writeAsStringSync('''import 'package:flutter/material.dart';
-import $_import;
+import '../../../../../core/shared/shared_exports.dart';
+import '../../../../../core/constants/const_exports.dart';
+import '../../../../../core/di/di_exports.dart';
+import '../../../../../core/widgets/widgets_exports.dart';
 
 /// Public entry point for the $screenClass screen.
 class ${screenClass}View extends StatelessWidget {
@@ -562,8 +574,8 @@ void _updateDiRegistration(
     logger.warn(
       '⚠️  core/di/register_$featureFile.dart not found.\n'
       '   Add the registration manually:\n'
-      '   sl.registerFactory<${screenClass}${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}>(\n'
-      '     () => ${screenClass}${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}(),\n'
+      '   sl.registerFactory<$screenClass${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}>(\n'
+      '     () => $screenClass${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}(),\n'
       '   );',
     );
     return;
@@ -572,9 +584,9 @@ void _updateDiRegistration(
   String content = registerFile.readAsStringSync();
 
   final controllerType =
-      '${screenClass}${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}';
+      '$screenClass${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}';
   final importPath =
-      "../../features/$featureFile/presentation/$screenFile/${stateManagement == 'bloc' ? 'blocs' : 'cubit'}/${screenFile}_${stateManagement}.dart";
+      "../../features/$featureFile/presentation/$screenFile/${stateManagement == 'bloc' ? 'blocs' : 'cubit'}/${screenFile}_$stateManagement.dart";
 
   // Guard: already registered?
   if (content.contains('registerFactory<$controllerType>')) {

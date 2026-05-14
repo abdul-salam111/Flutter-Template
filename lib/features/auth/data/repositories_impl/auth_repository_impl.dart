@@ -1,4 +1,8 @@
-import '../../../../../app_exports.dart';
+import '../../../../../core/shared/shared_exports.dart';
+import '../../domain/repositories/auth_repository.dart';
+import '../../domain/entities/auth_entity.dart';
+import '../datasources/auth_remote_datasource/auth_remote_datasource.dart';
+import '../models/request_models/login_user_by_id/login_user_by_id.dart';
 
 class AuthRepositoryImpl extends BaseRepository implements AuthRepository {
   final IAuthRemoteDatasource dataSource;

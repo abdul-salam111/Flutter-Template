@@ -2,7 +2,8 @@
 /*                         Base Remote Datasource                              */
 /* -------------------------------------------------------------------------- */
 
-import '../../../app_exports.dart';
+import '../../networks/network_manager/dio_helper.dart';
+import '../../networks/exceptions/app_exceptions.dart';
 
 abstract class BaseRemoteDatasource {
   final DioHelper dioHelper;

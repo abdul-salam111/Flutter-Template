@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import '../../app_exports.dart';
+import 'colors.dart';
 
 /// Extension to provide quick access to theme properties
 extension ThemeExtension on BuildContext {
