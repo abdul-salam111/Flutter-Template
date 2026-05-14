@@ -20,7 +20,7 @@ void showLoadingPopup(BuildContext context, {String message = "Please wait..."})
                 const SizedBox(height: 20),
                 Text(
                   message,
-                  style: const TextStyle(fontSize: 16),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ],
             ),

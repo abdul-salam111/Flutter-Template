@@ -3,6 +3,7 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter_template/core/theme/colors.dart';
 
 extension StringValidationExtensions on String {
   // ========================================================================
@@ -738,11 +739,11 @@ class PasswordStrengthIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final strength = password.passwordStrength;
     final colors = [
-      Colors.red,
-      Colors.orange,
-      Colors.yellow,
-      Colors.lightGreen,
-      Colors.green,
+      AppColors.error,
+      AppColors.warning,
+      AppColors.warningLight,
+      AppColors.successLight,
+      AppColors.success,
     ];
     final labels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'];
 
@@ -751,16 +752,15 @@ class PasswordStrengthIndicator extends StatelessWidget {
       children: [
         LinearProgressIndicator(
           value: strength / 4,
-          backgroundColor: Colors.grey.shade300,
+          backgroundColor: AppColors.grey300,
           color: colors[strength],
         ),
         const SizedBox(height: 4),
         Text(
           strength > 0 ? labels[strength - 1] : 'Enter password',
-          style: TextStyle(
-            fontSize: 12,
-            color: strength > 0 ? colors[strength] : Colors.grey,
-          ),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: strength > 0 ? colors[strength] : AppColors.grey400,
+              ),
         ),
       ],
     );

@@ -1,7 +1,6 @@
-// ignore_for_file: avoid_print
-
 import 'package:flutter/material.dart';
 import 'package:another_flushbar/flushbar.dart';
+import 'package:flutter_template/core/theme/colors.dart';
 
 // ============================================================================
 // TOAST POSITION ENUM 📍
@@ -74,11 +73,11 @@ class AppToastsUtils {
       title: title ?? config.title,
       message: message,
       backgroundColor: backgroundColor ?? config.backgroundColor,
-      messageColor: textColor ?? Colors.white,
-      titleColor: textColor ?? Colors.white,
+      messageColor: textColor ?? AppColors.white,
+      titleColor: textColor ?? AppColors.white,
       icon: icon != null
-          ? Icon(icon, color: iconColor ?? Colors.white)
-          : Icon(config.icon, color: iconColor ?? Colors.white),
+          ? Icon(icon, color: iconColor ?? AppColors.white)
+          : Icon(config.icon, color: iconColor ?? AppColors.white),
       duration: duration,
       flushbarPosition: positionConfig.flushbarPosition,
       margin: positionConfig.margin,
@@ -96,7 +95,7 @@ class AppToastsUtils {
       showProgressIndicator: showProgressIndicator,
       progressIndicatorBackgroundColor: Colors.white24,
       progressIndicatorValueColor: AlwaysStoppedAnimation<Color>(
-        textColor ?? Colors.white,
+        textColor ?? AppColors.white,
       ),
       maxWidth: maxWidth,
     )..show(context).then((_) => _currentFlushbar = null);
@@ -302,7 +301,7 @@ class AppToastsUtils {
           dismissCurrent();
           onActionPressed();
         },
-        child: Text(actionText, style: const TextStyle(color: Colors.white)),
+        child: Text(actionText, style: const TextStyle(color: AppColors.white)),
       ),
     );
   }
@@ -369,31 +368,31 @@ class AppToastsUtils {
       case ToastType.success:
         return _ToastConfig(
           title: 'Success',
-          backgroundColor: Colors.green,
+          backgroundColor: AppColors.success,
           icon: Icons.check_circle,
         );
       case ToastType.error:
         return _ToastConfig(
           title: 'Error',
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
           icon: Icons.error,
         );
       case ToastType.warning:
         return _ToastConfig(
           title: 'Warning',
-          backgroundColor: Colors.orange,
+          backgroundColor: AppColors.warning,
           icon: Icons.warning,
         );
       case ToastType.info:
         return _ToastConfig(
           title: 'Info',
-          backgroundColor: Colors.blue,
+          backgroundColor: AppColors.info,
           icon: Icons.info,
         );
       case ToastType.custom:
         return _ToastConfig(
           title: '',
-          backgroundColor: Colors.grey,
+          backgroundColor: AppColors.grey400,
           icon: Icons.notifications,
         );
     }
@@ -713,14 +712,12 @@ class ToastExamplesScreen extends StatelessWidget {
                 context,
                 message: 'Fully customized toast!',
                 title: 'Custom',
-                backgroundColor: Colors.purple,
+                backgroundColor: AppColors.tertiary,
                 icon: Icons.star,
-                iconColor: Colors.amber,
+                iconColor: AppColors.warning,
                 position: ToastPosition.bottom,
                 duration: const Duration(seconds: 4),
-                onTap: () {
-                  print('Toast tapped!');
-                },
+                onTap: () {},
               ),
               child: const Text('Custom Toast'),
             ),

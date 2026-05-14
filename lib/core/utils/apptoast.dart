@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:another_flushbar/flushbar.dart';
+import 'package:flutter_template/core/theme/colors.dart';
 
 class AppToasts {
   static Flushbar<dynamic>? _currentFlushbar;
@@ -19,9 +20,9 @@ class AppToasts {
     _currentFlushbar = Flushbar(
       title: "Success",
       message: message,
-      backgroundColor: Colors.green,
+      backgroundColor: AppColors.success,
       duration: const Duration(seconds: 3),
-      icon: const Icon(Icons.check_circle, color: Colors.white),
+      icon: const Icon(Icons.check_circle, color: AppColors.white),
       flushbarPosition: FlushbarPosition.TOP,
       margin: const EdgeInsets.all(8),
       borderRadius: BorderRadius.circular(8),
@@ -34,9 +35,9 @@ class AppToasts {
     _currentFlushbar = Flushbar(
       title: "Error",
       message: message,
-      backgroundColor: Colors.red,
+      backgroundColor: AppColors.error,
       duration: const Duration(seconds: 3),
-      icon: const Icon(Icons.error, color: Colors.white),
+      icon: const Icon(Icons.error, color: AppColors.white),
       flushbarPosition: FlushbarPosition.TOP,
       margin: const EdgeInsets.all(8),
       borderRadius: BorderRadius.circular(8),
@@ -49,9 +50,9 @@ class AppToasts {
     _currentFlushbar = Flushbar(
       title: "Info",
       message: message,
-      backgroundColor: Colors.orange,
+      backgroundColor: AppColors.warning,
       duration: const Duration(seconds: 3),
-      icon: const Icon(Icons.warning, color: Colors.white),
+      icon: const Icon(Icons.warning, color: AppColors.white),
       flushbarPosition: FlushbarPosition.TOP,
       margin: const EdgeInsets.all(8),
       borderRadius: BorderRadius.circular(8),
@@ -68,7 +69,7 @@ class AppToasts {
       barrierDismissible: false,
       builder: (_) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: Colors.black87,
+        backgroundColor: AppColors.grey900,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Row(
@@ -79,14 +80,14 @@ class AppToasts {
                 width: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Colors.white,
+                  color: AppColors.white,
                 ),
               ),
               const SizedBox(width: 16),
               Flexible(
                 child: Text(
                   message,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.white),
                 ),
               ),
             ],

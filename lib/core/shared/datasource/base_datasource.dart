@@ -28,7 +28,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 
@@ -50,7 +50,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 
@@ -72,7 +72,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 
@@ -94,7 +94,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 
@@ -116,7 +116,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 
@@ -138,7 +138,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 
@@ -160,7 +160,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 
@@ -182,7 +182,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 
@@ -204,7 +204,7 @@ abstract class BaseRemoteDatasource {
     } on AppException {
       rethrow;
     } catch (e) {
-      throw AppException(e.toString());
+      throw FetchDataException(e.toString());
     }
   }
 }
