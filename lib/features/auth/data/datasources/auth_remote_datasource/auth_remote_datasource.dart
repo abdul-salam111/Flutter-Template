@@ -19,7 +19,6 @@ class AuthRemoteDatasourceImpl extends BaseRemoteDatasource
       url: ApiEndPoints.loginByUid,
       parser: (json) => UserToken.fromJson(json as Map<String, dynamic>),
       body: loginUserById.toJson(),
-  
     );
   }
 }

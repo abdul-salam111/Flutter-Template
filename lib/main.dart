@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/di/di_exports.dart';
+import 'core/shared/presentation/bloc_observer/app_bloc_observer.dart';
 import 'core/shared/shared_exports.dart';
 import 'core/theme/theme_exports.dart';
 import 'routes/routes_exports.dart';
