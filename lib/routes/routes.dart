@@ -4,8 +4,6 @@ import 'route_paths.dart';
 import '../features/auth/auth_exports.dart';
 import '../features/splash/splash_exports.dart';
 
-
-
 class AppRoutes {
   static final GoRouter router = GoRouter(
     initialLocation: RoutePaths.splash,
@@ -20,9 +18,6 @@ class AppRoutes {
         name: RouteNames.splash,
         builder: (context, state) => const SplashView(),
       ),
-
-    
-     
     ],
   );
 }
