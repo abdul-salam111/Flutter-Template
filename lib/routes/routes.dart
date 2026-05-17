@@ -18,6 +18,7 @@ class AppRoutes {
         name: RouteNames.splash,
         builder: (context, state) => const SplashView(),
       ),
+     
     ],
   );
 }

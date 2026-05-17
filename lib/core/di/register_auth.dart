@@ -4,6 +4,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/signin_usecase.dart';
 import 'app_dependencies.dart';
 
+
 Future<void> registerAuth() async {
   // DataSource
   sl.registerLazySingleton<IAuthRemoteDatasource>(
@@ -21,4 +22,5 @@ Future<void> registerAuth() async {
   );
 
   
+
 }
