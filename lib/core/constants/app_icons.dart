@@ -3,7 +3,7 @@
 // To regenerate, run: mason make asset_generator
 
 /// Contains all icon asset paths used in the application.
-/// 
+///
 /// Usage:
 /// ```dart
 /// Image.asset(AppIcons.homeIcon)
@@ -11,9 +11,5 @@
 class AppIcons {
   AppIcons._();
 
-  
-
   static const String logo = 'assets/icons/logo.png';
-
-
 }

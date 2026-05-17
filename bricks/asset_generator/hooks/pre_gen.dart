@@ -26,7 +26,7 @@ void run(HookContext context) async {
           .where((file) => _isImageFile(file.path))
           .toList();
       
-      for (var file in imageFiles) {
+      for (final file in imageFiles) {
         final fileName = path.basenameWithoutExtension(file.path);
         final constName = _toConstName(fileName);
         final assetPath = 'assets/images/${path.basename(file.path)}';
@@ -50,7 +50,7 @@ void run(HookContext context) async {
           .where((file) => _isImageFile(file.path))
           .toList();
       
-      for (var file in iconFiles) {
+      for (final file in iconFiles) {
         final fileName = path.basenameWithoutExtension(file.path);
         final constName = _toConstName(fileName);
         final assetPath = 'assets/icons/${path.basename(file.path)}';

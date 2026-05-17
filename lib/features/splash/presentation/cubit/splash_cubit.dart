@@ -10,7 +10,7 @@ class SplashCubit extends Cubit<SplashState> {
         super(const SplashInitial());
 
   Future<void> checkAuthStatus() async {
-    await Future.delayed(const Duration(seconds: 2));
+    await Future<void>.delayed(const Duration(seconds: 2));
     final isLoggedIn = await _splashServices.checkLoginStatus();
     emit(isLoggedIn ? const SplashAuthenticated() : const SplashUnauthenticated());
   }

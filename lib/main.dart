@@ -6,6 +6,7 @@ import 'routes/routes_exports.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Bloc.observer = AppBlocObserver();
   await setupLocator();
   runApp(const MyApp());
 }

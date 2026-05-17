@@ -1,14 +1,11 @@
 // Auth feature barrel — exports the public API of the auth feature.
 // Import this from outside the feature instead of individual file paths.
-
-// Data layer
-export 'data/datasources/auth_remote_datasource/auth_remote_datasource.dart';
-export 'data/models/request_models/login_user_by_id/login_user_by_id.dart';
-export 'data/models/response_models/user_token/user_token.dart';
-export 'data/repositories_impl/auth_repository_impl.dart';
+// Data layer internals (DTOs, datasources, repository impls) are intentionally
+// excluded — they are implementation details consumed only by DI modules.
 
 // Domain layer
 export 'domain/entities/auth_entity.dart';
+export 'domain/entities/signin_params.dart';
 export 'domain/repositories/auth_repository.dart';
 export 'domain/usecases/signin_usecase.dart';
 
@@ -17,9 +14,3 @@ export 'presentation/signin/blocs/signin_bloc.dart';
 export 'presentation/signin/blocs/signin_event.dart';
 export 'presentation/signin/blocs/signin_state.dart';
 export 'presentation/signin/views/signin_view.dart';
-// Presentation — forget_password screen
-
-
-
-
-

@@ -1,6 +1,5 @@
-import 'dart:convert';
 import '../local_storage/storage.dart';
-import '../../features/auth/data/models/response_models/user_token/user_token.dart';
+import 'session_entity.dart';
 
 class SessionController {
   final LocalStorage _localStorage;
@@ -8,35 +7,33 @@ class SessionController {
   SessionController({required LocalStorage localStorage})
       : _localStorage = localStorage;
 
-  UserToken getUserDetails = const UserToken();
-  bool isLoggedIn = false;
-  String? userId;
+  SessionEntity _session = SessionEntity.empty;
+  bool get isLoggedIn => _session.isValid;
+  SessionEntity get session => _session;
 
-  Future<void> saveUserInStorage(UserToken user) async {
-    await _localStorage.setValues(StorageKeys.userDetails, jsonEncode(user));
+  Future<void> saveSession(SessionEntity session) async {
+    _session = session;
     await _localStorage.setValues(StorageKeys.loggedIn, 'true');
-    await _localStorage.setValues(StorageKeys.token, user.accessToken ?? '');
+    await _localStorage.setValues(StorageKeys.token, session.accessToken);
+    if (session.refreshToken != null) {
+      await _localStorage.setValues(StorageKeys.refreshToken, session.refreshToken!);
+    }
   }
 
-  Future<void> getUserFromStorage() async {
-    try {
-      final userData = await _localStorage.readValues(StorageKeys.userDetails);
-      if (userData != null) {
-        getUserDetails = UserToken.fromJson(jsonDecode(userData));
-      }
-      final loggedIn = await _localStorage.readValues(StorageKeys.loggedIn);
-      isLoggedIn = loggedIn == 'true';
-    } catch (_) {
-      rethrow;
+  Future<void> loadSession() async {
+    final token = await _localStorage.readValues(StorageKeys.token);
+    final refreshToken = await _localStorage.readValues(StorageKeys.refreshToken);
+    final loggedIn = await _localStorage.readValues(StorageKeys.loggedIn);
+    if (loggedIn == 'true' && token != null && token.isNotEmpty) {
+      _session = SessionEntity(accessToken: token, refreshToken: refreshToken);
     }
   }
 
   Future<void> clearSession() async {
-    await _localStorage.clearValues(StorageKeys.userDetails);
+    _session = SessionEntity.empty;
     await _localStorage.clearValues(StorageKeys.loggedIn);
     await _localStorage.clearValues(StorageKeys.token);
-    getUserDetails = const UserToken();
-    isLoggedIn = false;
-    userId = null;
+    await _localStorage.clearValues(StorageKeys.refreshToken);
+    await _localStorage.clearValues(StorageKeys.userDetails);
   }
 }

@@ -1,15 +1,14 @@
 import '../../../../core/shared/shared_exports.dart';
-import '../repositories/auth_repository.dart';
 import '../entities/auth_entity.dart';
-import '../../data/models/request_models/login_user_by_id/login_user_by_id.dart';
+import '../entities/signin_params.dart';
+import '../repositories/auth_repository.dart';
 
-class SignInUsecase implements Usecase<SigninEntity, LoginUserById> {
-  final AuthRepository repository;
+class SignInUsecase implements Usecase<SigninEntity, SignInParams> {
+  final AuthRepository _repository;
 
-  SignInUsecase({required this.repository});
+  SignInUsecase({required AuthRepository repository}) : _repository = repository;
 
   @override
-  Future<Either<Failure, SigninEntity>> call(LoginUserById params) {
-    return repository.signInById(loginUserById: params);
-  }
+  Future<Either<Failure, SigninEntity>> call(SignInParams params) =>
+      _repository.signInById(params);
 }

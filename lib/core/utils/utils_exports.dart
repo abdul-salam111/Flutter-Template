@@ -1,5 +1,4 @@
 // Utilities barrel — toast helpers, formatters, extensions, validators, etc.
-export 'apptoast.dart';
 export 'apptoast_utils.dart';
 export 'currency_utils.dart';
 export 'date_utils.dart';

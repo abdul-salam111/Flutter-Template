@@ -246,14 +246,34 @@ export 'presentation/...';
 ## 6. BLoC PATTERNS
 
 ### State template
+States use **Equatable** (not Freezed) — manual `copyWith` keeps things explicit and avoids code generation overhead for presentation layer classes.
+
 ```dart
-@freezed
-class ProductState with _$ProductState {
-  const factory ProductState({
+class ProductState extends Equatable {
+  final ProductEntity? product;
+  final ApiStatus status;
+  final String message;
+
+  const ProductState({
+    this.product,
+    this.status = ApiStatus.initial,
+    this.message = '',
+  });
+
+  ProductState copyWith({
     ProductEntity? product,
-    @Default(ApiStatus.initial) ApiStatus status,
-    @Default('') String message,
-  }) = _ProductState;
+    ApiStatus? status,
+    String? message,
+  }) {
+    return ProductState(
+      product: product ?? this.product,
+      status: status ?? this.status,
+      message: message ?? this.message,
+    );
+  }
+
+  @override
+  List<Object?> get props => [product, status, message];
 }
 ```
 

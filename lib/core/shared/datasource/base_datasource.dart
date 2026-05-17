@@ -1,28 +1,24 @@
-/* -------------------------------------------------------------------------- */
-/*                         Base Remote Datasource                              */
-/* -------------------------------------------------------------------------- */
-
-import '../../networks/network_manager/dio_helper.dart';
 import '../../networks/exceptions/app_exceptions.dart';
+import '../../networks/network_manager/dio_helper.dart';
 
 abstract class BaseRemoteDatasource {
   final DioHelper dioHelper;
 
   const BaseRemoteDatasource({required this.dioHelper});
 
-  /// POST request with single object response
+  /// POST — single object response.
+  /// Pass [useAppToken] for endpoints that require the static app token.
   Future<T> post<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic response) parser,
-    String? authToken,
+    bool useAppToken = false,
   }) async {
     try {
       final response = await dioHelper.postApi(
         url: url,
         requestBody: body,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
+        useAppToken: useAppToken,
       );
       return parser(response);
     } on AppException {
@@ -32,21 +28,20 @@ abstract class BaseRemoteDatasource {
     }
   }
 
-  /// POST request with list response
+  /// POST — list response.
   Future<List<T>> postList<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic json) parser,
-    String? authToken,
+    bool useAppToken = false,
   }) async {
     try {
       final response = await dioHelper.postApi(
         url: url,
         requestBody: body,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
+        useAppToken: useAppToken,
       );
-      return List<T>.from(response.map((json) => parser(json)));
+      return (response as List<dynamic>).map<T>((final json) => parser(json)).toList();
     } on AppException {
       rethrow;
     } catch (e) {
@@ -54,19 +49,18 @@ abstract class BaseRemoteDatasource {
     }
   }
 
-  /// GET request with single object response
+  /// GET — single object response.
   Future<T> get<T>({
     required String url,
     required T Function(dynamic response) parser,
     Map<String, dynamic>? queryParams,
-    String? authToken,
+    bool useAppToken = false,
   }) async {
     try {
       final response = await dioHelper.getApi(
         url: url,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
         queryParameters: queryParams,
+        useAppToken: useAppToken,
       );
       return parser(response);
     } on AppException {
@@ -76,21 +70,20 @@ abstract class BaseRemoteDatasource {
     }
   }
 
-  /// GET request with list response
+  /// GET — list response.
   Future<List<T>> getList<T>({
     required String url,
     required T Function(dynamic json) parser,
     Map<String, dynamic>? queryParams,
-    String? authToken,
+    bool useAppToken = false,
   }) async {
     try {
       final response = await dioHelper.getApi(
         url: url,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
         queryParameters: queryParams,
+        useAppToken: useAppToken,
       );
-      return List<T>.from(response.map((json) => parser(json)));
+      return (response as List<dynamic>).map<T>((final json) => parser(json)).toList();
     } on AppException {
       rethrow;
     } catch (e) {
@@ -98,19 +91,18 @@ abstract class BaseRemoteDatasource {
     }
   }
 
-  /// PUT request with single object response
+  /// PUT — single object response.
   Future<T> put<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic response) parser,
-    String? authToken,
+    bool useAppToken = false,
   }) async {
     try {
       final response = await dioHelper.putApi(
         url: url,
         requestBody: body,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
+        useAppToken: useAppToken,
       );
       return parser(response);
     } on AppException {
@@ -120,21 +112,20 @@ abstract class BaseRemoteDatasource {
     }
   }
 
-  /// PUT request with list response
+  /// PUT — list response.
   Future<List<T>> putList<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic json) parser,
-    String? authToken,
+    bool useAppToken = false,
   }) async {
     try {
       final response = await dioHelper.putApi(
         url: url,
         requestBody: body,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
+        useAppToken: useAppToken,
       );
-      return List<T>.from(response.map((json) => parser(json)));
+      return (response as List<dynamic>).map<T>((final json) => parser(json)).toList();
     } on AppException {
       rethrow;
     } catch (e) {
@@ -142,63 +133,18 @@ abstract class BaseRemoteDatasource {
     }
   }
 
-  /// DELETE request with single object response
-  Future<T> delete<T>({
-    required String url,
-    required T Function(dynamic response) parser,
-    Map<String, dynamic>? queryParams,
-    String? authToken,
-  }) async {
-    try {
-      final response = await dioHelper.deleteApi(
-        url: url,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
-        queryParameters: queryParams,
-      );
-      return parser(response);
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw FetchDataException(e.toString());
-    }
-  }
-
-  /// DELETE request with list response
-  Future<List<T>> deleteList<T>({
-    required String url,
-    required T Function(dynamic json) parser,
-    Map<String, dynamic>? queryParams,
-    String? authToken,
-  }) async {
-    try {
-      final response = await dioHelper.deleteApi(
-        url: url,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
-        queryParameters: queryParams,
-      );
-      return List<T>.from(response.map((json) => parser(json)));
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw FetchDataException(e.toString());
-    }
-  }
-
-  /// PATCH request with single object response
+  /// PATCH — single object response.
   Future<T> patch<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic response) parser,
-    String? authToken,
+    bool useAppToken = false,
   }) async {
     try {
       final response = await dioHelper.patchApi(
         url: url,
         requestBody: body,
-        authToken: authToken,
-        isAuthRequired: authToken != null,
+        useAppToken: useAppToken,
       );
       return parser(response);
     } on AppException {
@@ -206,5 +152,85 @@ abstract class BaseRemoteDatasource {
     } catch (e) {
       throw FetchDataException(e.toString());
     }
+  }
+
+  /// DELETE — single object response.
+  Future<T> delete<T>({
+    required String url,
+    required T Function(dynamic response) parser,
+    Map<String, dynamic>? queryParams,
+    bool useAppToken = false,
+  }) async {
+    try {
+      final response = await dioHelper.deleteApi(
+        url: url,
+        queryParameters: queryParams,
+        useAppToken: useAppToken,
+      );
+      return parser(response);
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw FetchDataException(e.toString());
+    }
+  }
+
+  /// DELETE — list response.
+  Future<List<T>> deleteList<T>({
+    required String url,
+    required T Function(dynamic json) parser,
+    Map<String, dynamic>? queryParams,
+    bool useAppToken = false,
+  }) async {
+    try {
+      final response = await dioHelper.deleteApi(
+        url: url,
+        queryParameters: queryParams,
+        useAppToken: useAppToken,
+      );
+      return (response as List<dynamic>).map<T>((final json) => parser(json)).toList();
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw FetchDataException(e.toString());
+    }
+  }
+
+  /// Multipart file upload.
+  Future<dynamic> uploadFile({
+    required String url,
+    required String fieldName,
+    required String filePath,
+    Map<String, dynamic>? additionalFields,
+    bool useAppToken = false,
+    void Function(int, int)? onSendProgress,
+  }) {
+    return dioHelper.uploadSingleFile(
+      url: url,
+      fieldName: fieldName,
+      filePath: filePath,
+      additionalFields: additionalFields,
+      useAppToken: useAppToken,
+      onSendProgress: onSendProgress,
+    );
+  }
+
+  /// Multi-file upload.
+  Future<dynamic> uploadMultipleFiles({
+    required String url,
+    required String fieldName,
+    required List<String> filePaths,
+    Map<String, dynamic>? additionalFields,
+    bool useAppToken = false,
+    void Function(int, int)? onSendProgress,
+  }) {
+    return dioHelper.uploadMultipleFiles(
+      url: url,
+      fieldName: fieldName,
+      filePaths: filePaths,
+      additionalFields: additionalFields,
+      useAppToken: useAppToken,
+      onSendProgress: onSendProgress,
+    );
   }
 }
