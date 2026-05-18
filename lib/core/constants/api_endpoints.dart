@@ -6,4 +6,5 @@ class ApiEndPoints {
   static const String signupUser = '${baseUrl}user/signup';
   static const String accounts = '${baseUrl}accounts';
   static const String forgotPassword = '${baseUrl}TODO/auth/forgot_password'; // TODO: replace with real path
+  static const String products = '${baseUrl}products';
 }

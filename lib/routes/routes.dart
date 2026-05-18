@@ -7,6 +7,7 @@ import 'route_names.dart';
 import 'route_paths.dart';
 import '../features/profile/profile_exports.dart';
 
+
 /// Routes that do not require the user to be authenticated.
 const _publicRoutes = {RoutePaths.splash, RoutePaths.signin};
 
@@ -44,7 +45,6 @@ class AppRoutes {
         builder: (context, state) => const ProfileView(),
       ),
 
-    
       // Protected routes go here — the redirect guard above covers them all.
     ],
   );
