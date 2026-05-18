@@ -5,6 +5,7 @@ import '../../models/response_models/user_token/user_token.dart';
 
 abstract interface class IAuthRemoteDatasource {
   Future<UserToken> loginUserById({required LoginUserById loginUserById});
+ 
 }
 
 class AuthRemoteDatasourceImpl extends BaseRemoteDatasource
@@ -21,4 +22,6 @@ class AuthRemoteDatasourceImpl extends BaseRemoteDatasource
       body: loginUserById.toJson(),
     );
   }
+
+
 }

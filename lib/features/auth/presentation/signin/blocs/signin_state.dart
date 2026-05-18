@@ -12,7 +12,7 @@ class SignInState extends Equatable {
   const SignInState({
     this.signinEntity,
     this.message,
-    this.apiStatus = ApiStatus.initial,
+    this.apiStatus = ApiStatus.INITIAL,
     this.email = '',
     this.password = '',
   });

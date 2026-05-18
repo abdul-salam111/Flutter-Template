@@ -129,6 +129,8 @@ Future<void> run(HookContext context) async {
 
   // ── Generate data/domain layer (existing features only) ───────────────────
   if (hasDataLayer) {
+    _createEntity(featureDir, featureFile, screenFile, screenClass, logger);
+    _addApiEndpoint(libDir, featureFile, screenFile, methodName, logger);
     _addDatasourceMethod(featureDir, featureFile, featureClass, screenFile, screenClass, methodName, logger);
     _addRepositoryMethod(featureDir, featureFile, featureClass, screenFile, screenClass, methodName, logger);
     _createUsecase(featureDir, featureFile, featureClass, screenFile, screenClass, methodName, logger);
@@ -525,7 +527,7 @@ void _addDatasourceMethod(
   }
 
   // Insert abstract method into the interface (before impl class declaration)
-  final implMarker = 'class I${featureClass}RemoteDatasourceImpl';
+  final implMarker = 'class ${featureClass}RemoteDatasourceImpl';
   final implIdx = content.indexOf(implMarker);
   if (implIdx != -1) {
     final interfaceClose = content.lastIndexOf('}', implIdx);
@@ -567,15 +569,24 @@ void _addRepositoryMethod(
 ) {
   // ── Repository interface ──────────────────────────────────────────────────
   final repoInterfaceFile = File(
-    '${featureDir.path}/domain/i_repositories/${featureFile}_repository.dart',
+    '${featureDir.path}/domain/repositories/${featureFile}_repository.dart',
   );
   if (repoInterfaceFile.existsSync()) {
     String content = repoInterfaceFile.readAsStringSync();
     if (!content.contains('$methodName()')) {
+      // Add entity import if missing
+      final entityImport = "import '../entities/${screenFile}_entity.dart';";
+      if (!content.contains(entityImport)) {
+        final lastImport = RegExp(r"import '[^']+';").allMatches(content);
+        if (lastImport.isNotEmpty) {
+          final insertAt = lastImport.last.end;
+          content = '${content.substring(0, insertAt)}\n$entityImport${content.substring(insertAt)}';
+        }
+      }
       final lastBrace = content.lastIndexOf('}');
       content =
           '${content.substring(0, lastBrace)}'
-          '  Future<Either<AppException, dynamic>> $methodName();\n'
+          '  Future<Either<Failure, ${screenClass}Entity>> $methodName();\n'
           '${content.substring(lastBrace)}';
       repoInterfaceFile.writeAsStringSync(content);
       logger.success('🗂  Added $methodName() to I${featureClass}Repository interface');
@@ -593,13 +604,26 @@ void _addRepositoryMethod(
   if (repoImplFile.existsSync()) {
     String content = repoImplFile.readAsStringSync();
     if (!content.contains('$methodName()')) {
+      // Add entity import if missing
+      final entityImport = "import '../../domain/entities/${screenFile}_entity.dart';";
+      if (!content.contains(entityImport)) {
+        final lastImport = RegExp(r"import '[^']+';").allMatches(content);
+        if (lastImport.isNotEmpty) {
+          final insertAt = lastImport.last.end;
+          content = '${content.substring(0, insertAt)}\n$entityImport${content.substring(insertAt)}';
+        }
+      }
       final lastBrace = content.lastIndexOf('}');
       content =
           '${content.substring(0, lastBrace)}'
           '\n  @override\n'
-          '  Future<Either<AppException, dynamic>> $methodName() {\n'
+          '  Future<Either<Failure, ${screenClass}Entity>> $methodName() {\n'
           '    return execute(\n'
-          '      call: () => dataSource.$methodName(),\n'
+          '      call: () async {\n'
+          '        final result = await _dataSource.$methodName();\n'
+          '        // TODO: map result to ${screenClass}Entity\n'
+          '        return ${screenClass}Entity();\n'
+          '      },\n'
           '    );\n'
           '  }\n'
           '${content.substring(lastBrace)}';
@@ -637,7 +661,7 @@ void _createUsecase(
   // Repository interface class name — read from file to get exact name (handles typo variants)
   String repoInterfaceName = 'I${featureClass}Repository';
   final repoFile = File(
-    '${featureDir.path}/domain/i_repositories/${featureFile}_repository.dart',
+    '${featureDir.path}/domain/repositories/${featureFile}_repository.dart',
   );
   if (repoFile.existsSync()) {
     final repoContent = repoFile.readAsStringSync();
@@ -648,19 +672,16 @@ void _createUsecase(
   usecaseFile
     ..createSync(recursive: true)
     ..writeAsStringSync(
-      "import 'package:fpdart/fpdart.dart';\n"
-      "\n"
-      "import '../../../../core/networks/network_exports.dart';\n"
       "import '../../../../core/shared/shared_exports.dart';\n"
       "import '../../${featureFile}_exports.dart';\n"
       "\n"
-      "class ${screenClass}Usecase implements Usecase<dynamic, NoParams> {\n"
+      "class ${screenClass}Usecase implements Usecase<${screenClass}Entity, NoParams> {\n"
       "  final $repoInterfaceName repository;\n"
       "\n"
       "  ${screenClass}Usecase({required this.repository});\n"
       "\n"
       "  @override\n"
-      "  Future<Either<AppException, dynamic>> call(NoParams params) {\n"
+      "  Future<Either<Failure, ${screenClass}Entity>> call(NoParams params) {\n"
       "    return repository.$methodName();\n"
       "  }\n"
       "}\n",
@@ -706,7 +727,8 @@ void _updateFeatureBarrel(
         "export '$prefix/views/${screenFile}_view.dart';";
 
   final usecaseExport = hasDataLayer
-      ? "\nexport './domain/usecases/${screenFile}_usecase.dart';"
+      ? "\nexport './domain/entities/${screenFile}_entity.dart';"
+        "\nexport './domain/usecases/${screenFile}_usecase.dart';"
       : '';
 
   // Guard: already exported?
@@ -853,20 +875,35 @@ void _updateDiRegistration(
 
   String content = registerFile.readAsStringSync();
 
+  // Ensure feature barrel is imported — new types (usecase, bloc) may not be individually imported
+  final barrelImportLine = "import '../../features/$featureFile/${featureFile}_exports.dart';";
+  if (!content.contains(barrelImportLine)) {
+    final lastImport = RegExp(r"import '[^']+';").allMatches(content);
+    if (lastImport.isNotEmpty) {
+      final insertAt = lastImport.last.end;
+      content = '${content.substring(0, insertAt)}\n$barrelImportLine${content.substring(insertAt)}';
+    }
+    registerFile.writeAsStringSync(content);
+  }
+
+  // Detect which sl variable the file uses — match it to avoid mixing sl / _sl
+  final slVar = (content.contains('final _sl') || content.contains('_sl.register'))
+      ? '_sl'
+      : 'sl';
+
   // Datasource + repository: register once per feature (only if not already registered)
   if (hasDataLayer &&
       !content.contains('registerLazySingleton<I${featureClass}RemoteDatasource>') &&
-      !content.contains('registerLazySingleton<I${featureClass}Repostiory>') &&
       !content.contains('registerLazySingleton<I${featureClass}Repository>')) {
     final closingBrace = content.lastIndexOf('}');
     content =
         '${content.substring(0, closingBrace)}'
         '  // Datasource + Repository — $featureClass feature\n'
-        '  _sl.registerLazySingleton<I${featureClass}RemoteDatasource>(\n'
-        '    () => I${featureClass}RemoteDatasourceImpl(dioHelper: _sl()),\n'
+        '  $slVar.registerLazySingleton<I${featureClass}RemoteDatasource>(\n'
+        '    () => ${featureClass}RemoteDatasourceImpl(dioHelper: $slVar()),\n'
         '  );\n'
-        '  _sl.registerLazySingleton<I${featureClass}Repostiory>(\n'
-        '    () => ${featureClass}RepositoryImpl(dataSource: _sl()),\n'
+        '  $slVar.registerLazySingleton<I${featureClass}Repository>(\n'
+        '    () => ${featureClass}RepositoryImpl(dataSource: $slVar()),\n'
         '  );\n'
         '${content.substring(closingBrace)}';
     logger.success('🔧 Registered datasource + repository in register_$featureFile.dart');
@@ -879,8 +916,8 @@ void _updateDiRegistration(
     content =
         '${content.substring(0, closingBrace)}'
         '  // UseCase — $screenClass\n'
-        '  _sl.registerLazySingleton<$usecaseType>(\n'
-        '    () => $usecaseType(repository: _sl()),\n'
+        '  $slVar.registerLazySingleton<$usecaseType>(\n'
+        '    () => $usecaseType(repository: $slVar()),\n'
         '  );\n'
         '${content.substring(closingBrace)}';
     registerFile.writeAsStringSync(content);
@@ -896,16 +933,16 @@ void _updateDiRegistration(
 
   final registration = hasDataLayer && stateManagement == 'bloc'
       ? '  // BLoC — $screenClass screen\n'
-        '  _sl.registerFactory<$controllerType>(\n'
-        '    () => $controllerType($usecaseParam: _sl()),\n'
+        '  $slVar.registerFactory<$controllerType>(\n'
+        '    () => $controllerType($usecaseParam: $slVar()),\n'
         '  );\n'
       : stateManagement == 'bloc'
           ? '  // BLoC — $screenClass screen\n'
-            '  _sl.registerFactory<$controllerType>(\n'
+            '  $slVar.registerFactory<$controllerType>(\n'
             '    () => $controllerType(/* inject usecases */),\n'
             '  );\n'
           : '  // Cubit — $screenClass screen\n'
-            '  _sl.registerFactory<$controllerType>(\n'
+            '  $slVar.registerFactory<$controllerType>(\n'
             '    () => $controllerType(),\n'
             '  );\n';
 
@@ -947,6 +984,69 @@ void _wireIntoDependencies(Directory libDir, String featureFile, Logger logger) 
 
   appDepsFile.writeAsStringSync(content);
   logger.success('🔧 Wired ${featureFile}Dependencies() into core/di/app_dependencies.dart');
+}
+
+// ---------------------------------------------------------------------------
+// Create entity  (existing feature only)
+// ---------------------------------------------------------------------------
+void _createEntity(
+  Directory featureDir,
+  String featureFile,
+  String screenFile,
+  String screenClass,
+  Logger logger,
+) {
+  final entityDir = Directory('${featureDir.path}/domain/entities');
+  entityDir.createSync(recursive: true);
+
+  final entityFile = File('${entityDir.path}/${screenFile}_entity.dart');
+  if (entityFile.existsSync()) {
+    logger.warn('⚠️  ${screenFile}_entity.dart already exists.');
+    return;
+  }
+
+  entityFile
+    ..createSync(recursive: true)
+    ..writeAsStringSync(
+      'class ${screenClass}Entity {\n'
+      '  // TODO: Add properties\n'
+      '  const ${screenClass}Entity();\n'
+      '}\n',
+    );
+  logger.success(
+    '🏷  Created: lib/features/$featureFile/domain/entities/${screenFile}_entity.dart',
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Add endpoint to ApiEndPoints  (existing feature only)
+// ---------------------------------------------------------------------------
+void _addApiEndpoint(
+  Directory libDir,
+  String featureFile,
+  String screenFile,
+  String methodName,
+  Logger logger,
+) {
+  final endpointsFile = File('${libDir.path}/core/constants/api_endpoints.dart');
+  if (!endpointsFile.existsSync()) {
+    logger.warn('⚠️  api_endpoints.dart not found. Add $methodName endpoint manually.');
+    return;
+  }
+
+  String content = endpointsFile.readAsStringSync();
+  if (content.contains(methodName)) {
+    logger.warn('⚠️  $methodName endpoint may already exist in api_endpoints.dart.');
+    return;
+  }
+
+  final lastBrace = content.lastIndexOf('}');
+  content =
+      '${content.substring(0, lastBrace)}'
+      "  static const String $methodName = '\${baseUrl}TODO/$featureFile/$screenFile'; // TODO: replace with real path\n"
+      '${content.substring(lastBrace)}';
+  endpointsFile.writeAsStringSync(content);
+  logger.success('🌐 Added $methodName endpoint to ApiEndPoints');
 }
 
 // ---------------------------------------------------------------------------

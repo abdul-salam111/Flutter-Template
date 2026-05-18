@@ -38,13 +38,13 @@ class _SignInBodyState extends State<_SignInBody> {
   Widget build(BuildContext context) {
     return BlocConsumer<SignInBloc, SignInState>(
       listener: (context, state) {
-        if (state.apiStatus == ApiStatus.success) {
+        if (state.apiStatus == ApiStatus.SUCCESS) {
           AppToastsUtils.showSuccessTop(
             context,
             'You have logged in successfully!',
           );
         }
-        if (state.apiStatus == ApiStatus.failure) {
+        if (state.apiStatus == ApiStatus.FAILURE) {
           AppToastsUtils.showErrorTop(context, state.message.toString());
         }
       },
@@ -98,7 +98,7 @@ class _SignInBodyState extends State<_SignInBody> {
                       buildWhen: (p, n) => p.apiStatus != n.apiStatus,
                       builder: (context, state) {
                         return CustomButton(
-                          isLoading: state.apiStatus == ApiStatus.loading,
+                          isLoading: state.apiStatus == ApiStatus.LOADING,
                           text: 'SignIn',
                           onPressed: () {
                             if (_formKey.currentState!.validate()) {

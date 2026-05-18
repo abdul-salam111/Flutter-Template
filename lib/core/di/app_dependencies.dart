@@ -7,6 +7,7 @@ import 'register_auth.dart';
 import 'register_core.dart';
 import 'register_network.dart';
 import 'register_splash.dart';
+import 'register_profile.dart';
 
 /// Global service locator instance.
 /// Import this file wherever [sl] or [setupLocator] is needed.
@@ -25,4 +26,5 @@ Future<void> setupLocator() async {
 
   await registerSplash();
   await registerAuth();
+  await profileDependencies();
 }

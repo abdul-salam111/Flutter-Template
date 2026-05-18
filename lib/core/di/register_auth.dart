@@ -12,7 +12,7 @@ Future<void> registerAuth() async {
   );
 
   // Repository
-  sl.registerLazySingleton<AuthRepository>(
+  sl.registerLazySingleton<IAuthRepository>(
     () => AuthRepositoryImpl(dataSource: sl()),
   );
 
@@ -25,4 +25,6 @@ Future<void> registerAuth() async {
   sl.registerFactory<SignInBloc>(
     () => SignInBloc(signinUsecase: sl()),
   );
+ 
+
 }

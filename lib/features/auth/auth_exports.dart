@@ -4,3 +4,7 @@
 
 export 'presentation/signin/blocs/signin_bloc.dart';
 export 'presentation/signin/views/signin_view.dart';
+export './domain/repositories/auth_repository.dart';
+
+
+

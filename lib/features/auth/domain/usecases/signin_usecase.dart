@@ -4,9 +4,9 @@ import '../entities/signin_params.dart';
 import '../repositories/auth_repository.dart';
 
 class SignInUsecase implements Usecase<SigninEntity, SignInParams> {
-  final AuthRepository _repository;
+  final IAuthRepository _repository;
 
-  SignInUsecase({required AuthRepository repository}) : _repository = repository;
+  SignInUsecase({required IAuthRepository repository}) : _repository = repository;
 
   @override
   Future<Either<Failure, SigninEntity>> call(SignInParams params) =>
