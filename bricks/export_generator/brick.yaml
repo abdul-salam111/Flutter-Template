@@ -1,10 +1,5 @@
 name: export_generator
-description: A Mason brick that generates or updates app_exports.dart with library exports
+description: Scans lib/ and regenerates all barrel export files (core sub-folders, routes, and per-feature barrels). Run after adding any new Dart file.
 version: 0.1.0
 
-vars:
-  directory:
-    type: string
-    description: Directory to scan for Dart files
-    default: lib
-    prompt: Which directory should I scan for files?
+vars: {}
