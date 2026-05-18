@@ -7,7 +7,7 @@ import '../theme/theme_utils.dart';
 class SearchableDropdown extends StatefulWidget {
   final List<String> items;
   final String hintText;
-  final Function(String) onChanged;
+  final void Function(String) onChanged;
   final TextEditingController controller;
   final Color? fillColor;
   final Color? borderColor;

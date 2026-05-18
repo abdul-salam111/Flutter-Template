@@ -2,6 +2,7 @@ import '../../features/auth/data/datasources/auth_remote_datasource/auth_remote_
 import '../../features/auth/data/repositories_impl/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/signin_usecase.dart';
+import '../../features/auth/presentation/signin/blocs/signin_bloc.dart';
 import 'app_dependencies.dart';
 
 Future<void> registerAuth() async {
@@ -20,5 +21,8 @@ Future<void> registerAuth() async {
     () => SignInUsecase(repository: sl()),
   );
 
-  
+  // BLoC — factory so each screen gets a fresh instance
+  sl.registerFactory<SignInBloc>(
+    () => SignInBloc(signinUsecase: sl()),
+  );
 }

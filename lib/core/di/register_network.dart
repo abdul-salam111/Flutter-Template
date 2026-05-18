@@ -2,9 +2,21 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
-import '../networks/network_manager/prints.dart';
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
+import 'package:flutter/foundation.dart';
+import '../networks/network_manager/app_logger.dart';
 import '../networks/network_manager/dio_helper.dart';
 import 'app_dependencies.dart';
+
+final _cacheOptions = CacheOptions(
+  store: MemCacheStore(),
+  policy: CachePolicy.request,
+  hitCacheOnErrorExcept: [401, 403],
+  maxStale: const Duration(days: 7),
+  priority: CachePriority.normal,
+  keyBuilder: CacheOptions.defaultCacheKeyBuilder,
+  allowPostMethod: false,
+);
 
 Future<void> registerNetwork() async {
   sl.registerLazySingleton<Dio>(() => _createDio());
@@ -29,29 +41,34 @@ Dio _createDio() {
     },
   );
 
-  dio.interceptors.add(
-    InterceptorsWrapper(
-      onRequest: (options, handler) {
-        printValue(tag: 'API URL:', '${options.uri}');
-        printValue(tag: 'HEADER:', options.headers);
-        try {
-          printValue(tag: 'REQUEST BODY:', jsonEncode(options.data));
-        } catch (e) {
-          printValue(tag: 'REQUEST BODY:', e.toString());
-        }
-        return handler.next(options);
-      },
-      onResponse: (response, handler) {
-        printValue(tag: 'API RESPONSE:', response.data);
-        return handler.next(response);
-      },
-      onError: (e, handler) {
-        printValue(tag: 'STATUS CODE:', '${e.response?.statusCode ?? ""}');
-        printValue(tag: 'ERROR DATA:', '${e.response?.data ?? ""}');
-        return handler.next(e);
-      },
-    ),
-  );
+  dio.interceptors.add(DioCacheInterceptor(options: _cacheOptions));
+
+  if (kDebugMode) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          appLogger.d('→ ${options.method} ${options.uri}');
+          appLogger.d('Headers: ${options.headers}');
+          try {
+            appLogger.d('Body: ${jsonEncode(options.data)}');
+          } catch (_) {}
+          return handler.next(options);
+        },
+        onResponse: (response, handler) {
+          appLogger.d('← ${response.statusCode} ${response.requestOptions.uri}');
+          appLogger.d('Response: ${response.data}');
+          return handler.next(response);
+        },
+        onError: (e, handler) {
+          appLogger.e(
+            '✗ ${e.response?.statusCode} ${e.requestOptions.uri}',
+            error: e,
+          );
+          return handler.next(e);
+        },
+      ),
+    );
+  }
 
   return dio;
 }

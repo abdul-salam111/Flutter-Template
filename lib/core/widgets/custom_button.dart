@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_template/core/theme/colors.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'loading_indicator.dart';
 
 class CustomButton extends StatelessWidget {
@@ -58,7 +57,7 @@ class CustomButton extends StatelessWidget {
                 if (icon != null) const SizedBox(width: 8),
                 Text(
                   text,
-                  style: GoogleFonts.roboto(
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: textColor,
                     fontSize: fontsize.toDouble(),
                     fontWeight: FontWeight.bold,

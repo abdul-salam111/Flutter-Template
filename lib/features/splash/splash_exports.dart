@@ -1,5 +1,4 @@
-// Splash feature barrel — exports the public API of the splash feature.
+// Splash feature barrel — only the view is needed outside this feature.
+// SplashCubit is imported directly by the DI module.
 
-export 'presentation/cubit/splash_cubit.dart';
-export 'presentation/cubit/splash_state.dart';
 export 'presentation/views/splash_view.dart';

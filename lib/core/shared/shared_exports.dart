@@ -1,7 +1,4 @@
-// Shared barrel — re-exports the core third-party packages used throughout
-// every architectural layer (equatable, flutter_bloc, fpdart) plus the
-// shared base classes. Import this one file from data/domain layer files
-// instead of importing each package individually.
+// Shared barrel — core third-party packages and base classes used across all layers.
 export 'package:equatable/equatable.dart';
 export 'package:flutter_bloc/flutter_bloc.dart';
 export 'package:fpdart/fpdart.dart' hide State;

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 void showLoadingPopup(BuildContext context, {String message = "Please wait..."}) {
-  showDialog(
+  showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (BuildContext context) {

@@ -734,15 +734,11 @@ void _createFeatureBarrel(
     ..writeAsStringSync(
         '''// $featureClass feature barrel — public API of this feature.
 // Import this from outside the feature instead of individual file paths.
+// Data layer and domain internals (datasources, repository impls, repository
+// interfaces, usecases) are intentionally excluded — imported directly by DI.
 
-// Data layer
-export 'data/datasources/remote_${featureFile}_datasource.dart';
-export 'data/repositories_impl/${featureFile}_repository_impl.dart';
-
-// Domain layer
+// Domain
 export 'domain/entities/${featureFile}_entity.dart';
-export 'domain/repositories/${featureFile}_repository.dart';
-export 'domain/usecases/${screenFile}_usecase.dart';
 
 // Presentation — $screenFile screen
 export 'presentation/$screenFile/blocs/${screenFile}_bloc.dart';

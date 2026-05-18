@@ -7,7 +7,7 @@ class SplashServices {
       : _sessionController = sessionController;
 
   Future<bool> checkLoginStatus() async {
-    await _sessionController.getUserFromStorage();
+    await _sessionController.loadSession();
     return _sessionController.isLoggedIn;
   }
 }
