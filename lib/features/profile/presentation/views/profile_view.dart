@@ -43,7 +43,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
       builder: (context, state) {
         return UnfocusWrapper(
           child: Scaffold(
-            appBar: CustomAppBar(title: 'Profile'),
+            appBar: const CustomAppBar(title: 'Profile'),
             body: Form(
               key: _formKey,
               child: const Center(

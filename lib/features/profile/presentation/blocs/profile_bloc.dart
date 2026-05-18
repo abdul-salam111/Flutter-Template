@@ -1,5 +1,3 @@
-import 'package:bloc/bloc.dart';
-
 import '../../../../core/shared/shared_exports.dart';
 import '../../profile_exports.dart';
 
@@ -8,8 +6,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState>
   // TODO: Inject required usecases here
   // final SomeUsecase someUsecase;
 
-  ProfileBloc(/*{required this.someUsecase}*/)
-      : super(const ProfileState()) {
+  ProfileBloc(/*{required this.someUsecase}*/) : super(const ProfileState()) {
     // on<ProfileSubmitted>(_onProfileSubmitted);
   }
 
