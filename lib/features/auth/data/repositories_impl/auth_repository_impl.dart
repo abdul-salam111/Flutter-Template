@@ -5,6 +5,7 @@ import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource/auth_remote_datasource.dart';
 import '../models/request_models/login_user_by_id/login_user_by_id.dart';
 
+
 class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
   final IAuthRemoteDatasource _dataSource;
 
@@ -29,5 +30,7 @@ class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
       },
     );
   }
+
+
 
 }

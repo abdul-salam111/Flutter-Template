@@ -43,6 +43,7 @@ class AppRoutes {
         name: RouteNames.profile,
         builder: (context, state) => const ProfileView(),
       ),
+
     
       // Protected routes go here — the redirect guard above covers them all.
     ],

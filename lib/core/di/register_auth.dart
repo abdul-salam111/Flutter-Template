@@ -4,6 +4,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/signin_usecase.dart';
 import '../../features/auth/presentation/signin/blocs/signin_bloc.dart';
 import 'app_dependencies.dart';
+import '../../features/auth/auth_exports.dart';
 
 Future<void> registerAuth() async {
   // DataSource
@@ -22,9 +23,5 @@ Future<void> registerAuth() async {
   );
 
   // BLoC — factory so each screen gets a fresh instance
-  sl.registerFactory<SignInBloc>(
-    () => SignInBloc(signinUsecase: sl()),
-  );
- 
-
+  sl.registerFactory<SignInBloc>(() => SignInBloc(signinUsecase: sl()));
 }
