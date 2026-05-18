@@ -1,5 +1,4 @@
 class AppConstants {
-<<<<<<< HEAD
   static const String appName = 'Flutter App';
 
   static const int connectTimeoutMs = 30000;
@@ -14,7 +13,6 @@ class AppConstants {
 
   static const Duration toastDuration = Duration(seconds: 3);
   static const Duration splashDuration = Duration(seconds: 2);
-=======
   // ─── Auth ──────────────────────────────────────────────
   static const String signInBtn = 'SignIn';
   static const String youHaveLoggedInSuccessfully =
@@ -47,5 +45,4 @@ class AppConstants {
   static const String accessForbidden = 'Access forbidden';
   static const String tooManyRequests = 'Too many requests';
   static const String methodNotAllowed = 'Method not allowed';
->>>>>>> 50169b82fe9e6b29eb1089a0527bc1955ae59b04
 }
