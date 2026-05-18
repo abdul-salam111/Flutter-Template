@@ -1,6 +1,6 @@
 class ApiEndPoints {
-  static const String baseUrl = 'YOUR_API_BASE_URL';
-  static const String appToken = 'YOUR_STATIC_APP_TOKEN';
+  static const String baseUrl = '';
+  static const String appToken = '';
 
   static const String loginByUid = '${baseUrl}user/signInById';
   static const String signupUser = '${baseUrl}user/signup';

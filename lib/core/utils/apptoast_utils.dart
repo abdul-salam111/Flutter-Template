@@ -65,10 +65,7 @@ class AppToastsUtils {
   }) {
     _dismissCurrentToast();
 
-    // Get config based on type
     final config = _getToastConfig(type);
-
-    // Get position settings
     final positionConfig = _getPositionConfig(position);
 
     _currentFlushbar = Flushbar(
@@ -107,7 +104,6 @@ class AppToastsUtils {
   // PREDEFINED TOAST METHODS 🎯
   // ========================================================================
 
-  // ✅ SUCCESS TOAST
   static void showSuccess(
     BuildContext context,
     String message, {
@@ -115,17 +111,10 @@ class AppToastsUtils {
     ToastPosition position = ToastPosition.top,
     Duration duration = const Duration(seconds: 3),
   }) {
-    show(
-      context,
-      message: message,
-      title: title,
-      type: ToastType.success,
-      position: position,
-      duration: duration,
-    );
+    show(context, message: message, title: title, type: ToastType.success,
+        position: position, duration: duration);
   }
 
-  // ❌ ERROR TOAST
   static void showError(
     BuildContext context,
     String message, {
@@ -133,17 +122,10 @@ class AppToastsUtils {
     ToastPosition position = ToastPosition.top,
     Duration duration = const Duration(seconds: 3),
   }) {
-    show(
-      context,
-      message: message,
-      title: title,
-      type: ToastType.error,
-      position: position,
-      duration: duration,
-    );
+    show(context, message: message, title: title, type: ToastType.error,
+        position: position, duration: duration);
   }
 
-  // ⚠️ WARNING TOAST
   static void showWarning(
     BuildContext context,
     String message, {
@@ -151,17 +133,10 @@ class AppToastsUtils {
     ToastPosition position = ToastPosition.top,
     Duration duration = const Duration(seconds: 3),
   }) {
-    show(
-      context,
-      message: message,
-      title: title,
-      type: ToastType.warning,
-      position: position,
-      duration: duration,
-    );
+    show(context, message: message, title: title, type: ToastType.warning,
+        position: position, duration: duration);
   }
 
-  // ℹ️ INFO TOAST
   static void showInfo(
     BuildContext context,
     String message, {
@@ -169,91 +144,62 @@ class AppToastsUtils {
     ToastPosition position = ToastPosition.top,
     Duration duration = const Duration(seconds: 3),
   }) {
-    show(
-      context,
-      message: message,
-      title: title,
-      type: ToastType.info,
-      position: position,
-      duration: duration,
-    );
+    show(context, message: message, title: title, type: ToastType.info,
+        position: position, duration: duration);
   }
 
   // ========================================================================
   // DIRECTION-SPECIFIC METHODS 📍
   // ========================================================================
 
-  // TOP TOASTS
-  static void showSuccessTop(BuildContext context, String message) {
-    showSuccess(context, message, position: ToastPosition.top);
-  }
+  static void showSuccessTop(BuildContext context, String message) =>
+      showSuccess(context, message, position: ToastPosition.top);
 
-  static void showErrorTop(BuildContext context, String message) {
-    showError(context, message, position: ToastPosition.top);
-  }
+  static void showErrorTop(BuildContext context, String message) =>
+      showError(context, message, position: ToastPosition.top);
 
-  static void showWarningTop(BuildContext context, String message) {
-    showWarning(context, message, position: ToastPosition.top);
-  }
+  static void showWarningTop(BuildContext context, String message) =>
+      showWarning(context, message, position: ToastPosition.top);
 
-  static void showInfoTop(BuildContext context, String message) {
-    showInfo(context, message, position: ToastPosition.top);
-  }
+  static void showInfoTop(BuildContext context, String message) =>
+      showInfo(context, message, position: ToastPosition.top);
 
-  // BOTTOM TOASTS
-  static void showSuccessBottom(BuildContext context, String message) {
-    showSuccess(context, message, position: ToastPosition.bottom);
-  }
+  static void showSuccessBottom(BuildContext context, String message) =>
+      showSuccess(context, message, position: ToastPosition.bottom);
 
-  static void showErrorBottom(BuildContext context, String message) {
-    showError(context, message, position: ToastPosition.bottom);
-  }
+  static void showErrorBottom(BuildContext context, String message) =>
+      showError(context, message, position: ToastPosition.bottom);
 
-  static void showWarningBottom(BuildContext context, String message) {
-    showWarning(context, message, position: ToastPosition.bottom);
-  }
+  static void showWarningBottom(BuildContext context, String message) =>
+      showWarning(context, message, position: ToastPosition.bottom);
 
-  static void showInfoBottom(BuildContext context, String message) {
-    showInfo(context, message, position: ToastPosition.bottom);
-  }
+  static void showInfoBottom(BuildContext context, String message) =>
+      showInfo(context, message, position: ToastPosition.bottom);
 
-  // TOP LEFT TOASTS
-  static void showSuccessTopLeft(BuildContext context, String message) {
-    showSuccess(context, message, position: ToastPosition.topLeft);
-  }
+  static void showSuccessTopLeft(BuildContext context, String message) =>
+      showSuccess(context, message, position: ToastPosition.topLeft);
 
-  static void showErrorTopLeft(BuildContext context, String message) {
-    showError(context, message, position: ToastPosition.topLeft);
-  }
+  static void showErrorTopLeft(BuildContext context, String message) =>
+      showError(context, message, position: ToastPosition.topLeft);
 
-  // TOP RIGHT TOASTS
-  static void showSuccessTopRight(BuildContext context, String message) {
-    showSuccess(context, message, position: ToastPosition.topRight);
-  }
+  static void showSuccessTopRight(BuildContext context, String message) =>
+      showSuccess(context, message, position: ToastPosition.topRight);
 
-  static void showErrorTopRight(BuildContext context, String message) {
-    showError(context, message, position: ToastPosition.topRight);
-  }
+  static void showErrorTopRight(BuildContext context, String message) =>
+      showError(context, message, position: ToastPosition.topRight);
 
-  // BOTTOM LEFT TOASTS
-  static void showSuccessBottomLeft(BuildContext context, String message) {
-    showSuccess(context, message, position: ToastPosition.bottomLeft);
-  }
+  static void showSuccessBottomLeft(BuildContext context, String message) =>
+      showSuccess(context, message, position: ToastPosition.bottomLeft);
 
-  static void showErrorBottomLeft(BuildContext context, String message) {
-    showError(context, message, position: ToastPosition.bottomLeft);
-  }
+  static void showErrorBottomLeft(BuildContext context, String message) =>
+      showError(context, message, position: ToastPosition.bottomLeft);
 
-  // BOTTOM RIGHT TOASTS
-  static void showSuccessBottomRight(BuildContext context, String message) {
-    showSuccess(context, message, position: ToastPosition.bottomRight);
-  }
+  static void showSuccessBottomRight(BuildContext context, String message) =>
+      showSuccess(context, message, position: ToastPosition.bottomRight);
 
-  static void showErrorBottomRight(BuildContext context, String message) {
-    showError(context, message, position: ToastPosition.bottomRight);
-  }
+  static void showErrorBottomRight(BuildContext context, String message) =>
+      showError(context, message, position: ToastPosition.bottomRight);
 
-  // CENTER TOAST
   static void showCenter(
     BuildContext context,
     String message, {
@@ -266,7 +212,6 @@ class AppToastsUtils {
   // SPECIAL TOASTS 🌟
   // ========================================================================
 
-  // Loading Toast
   static void showLoading(
     BuildContext context,
     String message, {
@@ -278,13 +223,12 @@ class AppToastsUtils {
       title: 'Loading',
       type: ToastType.info,
       position: position,
-      duration: const Duration(days: 1), // Won't auto-dismiss
+      duration: const Duration(days: 1),
       showProgressIndicator: true,
       isDismissible: false,
     );
   }
 
-  // Toast with Action Button
   static void showWithAction(
     BuildContext context, {
     required String message,
@@ -308,62 +252,41 @@ class AppToastsUtils {
     );
   }
 
-  // Persistent Toast (doesn't auto-dismiss)
   static void showPersistent(
     BuildContext context,
     String message, {
     ToastType type = ToastType.info,
     ToastPosition position = ToastPosition.top,
   }) {
-    show(
-      context,
-      message: message,
-      type: type,
-      position: position,
-      duration: const Duration(days: 1), // Won't auto-dismiss
-      isDismissible: true,
-    );
+    show(context, message: message, type: type, position: position,
+        duration: const Duration(days: 1), isDismissible: true);
   }
 
-  // Long Duration Toast
   static void showLong(
     BuildContext context,
     String message, {
     ToastType type = ToastType.info,
     ToastPosition position = ToastPosition.top,
   }) {
-    show(
-      context,
-      message: message,
-      type: type,
-      position: position,
-      duration: const Duration(seconds: 5),
-    );
+    show(context, message: message, type: type, position: position,
+        duration: const Duration(seconds: 5));
   }
 
-  // Short Duration Toast
   static void showShort(
     BuildContext context,
     String message, {
     ToastType type = ToastType.info,
     ToastPosition position = ToastPosition.top,
   }) {
-    show(
-      context,
-      message: message,
-      type: type,
-      position: position,
-      duration: const Duration(seconds: 1),
-    );
+    show(context, message: message, type: type, position: position,
+        duration: const Duration(seconds: 1));
   }
 
   // ========================================================================
   // HELPER METHODS 🔧
   // ========================================================================
 
-  static void dismissCurrent() {
-    _dismissCurrentToast();
-  }
+  static void dismissCurrent() => _dismissCurrentToast();
 
   static _ToastConfig _getToastConfig(ToastType type) {
     switch (type) {
@@ -456,7 +379,7 @@ class AppToastsUtils {
 }
 
 // ============================================================================
-// HELPER CLASSES 🎨
+// HELPER CLASSES
 // ============================================================================
 
 class _ToastConfig {
@@ -481,251 +404,4 @@ class _PositionConfig {
     required this.margin,
     required this.dismissDirection,
   });
-}
-
-// ============================================================================
-// USAGE EXAMPLES 📝
-// ============================================================================
-
-class ToastExamplesScreen extends StatelessWidget {
-  const ToastExamplesScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Toast Examples')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ============================================================
-            // BASIC TOASTS
-            // ============================================================
-            const Text(
-              'Basic Toasts:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showSuccess(context, 'Success message!'),
-              child: const Text('Success Toast'),
-            ),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showError(context, 'Error message!'),
-              child: const Text('Error Toast'),
-            ),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showWarning(context, 'Warning message!'),
-              child: const Text('Warning Toast'),
-            ),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showInfo(context, 'Info message!'),
-              child: const Text('Info Toast'),
-            ),
-
-            const Divider(height: 32),
-
-            // ============================================================
-            // TOP POSITION
-            // ============================================================
-            const Text(
-              'Top Position:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showSuccessTop(context, 'Success from top!'),
-              child: const Text('Success Top'),
-            ),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showErrorTop(context, 'Error from top!'),
-              child: const Text('Error Top'),
-            ),
-
-            const Divider(height: 32),
-
-            // ============================================================
-            // BOTTOM POSITION
-            // ============================================================
-            const Text(
-              'Bottom Position:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-
-            ElevatedButton(
-              onPressed: () => AppToastsUtils.showSuccessBottom(
-                context,
-                'Success from bottom!',
-              ),
-              child: const Text('Success Bottom'),
-            ),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showErrorBottom(context, 'Error from bottom!'),
-              child: const Text('Error Bottom'),
-            ),
-
-            const Divider(height: 32),
-
-            // ============================================================
-            // CORNER POSITIONS
-            // ============================================================
-            const Text(
-              'Corner Positions:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showSuccessTopLeft(context, 'Top Left!'),
-              child: const Text('Top Left'),
-            ),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showSuccessTopRight(context, 'Top Right!'),
-              child: const Text('Top Right'),
-            ),
-
-            ElevatedButton(
-              onPressed: () =>
-                  AppToastsUtils.showSuccessBottomLeft(context, 'Bottom Left!'),
-              child: const Text('Bottom Left'),
-            ),
-
-            ElevatedButton(
-              onPressed: () => AppToastsUtils.showSuccessBottomRight(
-                context,
-                'Bottom Right!',
-              ),
-              child: const Text('Bottom Right'),
-            ),
-
-            const Divider(height: 32),
-
-            // ============================================================
-            // CENTER POSITION
-            // ============================================================
-            const Text(
-              'Center Position:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-
-            ElevatedButton(
-              onPressed: () => AppToastsUtils.showCenter(
-                context,
-                'Center toast!',
-                type: ToastType.success,
-              ),
-              child: const Text('Center Toast'),
-            ),
-
-            const Divider(height: 32),
-
-            // ============================================================
-            // SPECIAL TOASTS
-            // ============================================================
-            const Text(
-              'Special Toasts:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-
-            ElevatedButton(
-              onPressed: () {
-                AppToastsUtils.showLoading(context, 'Loading data...');
-                Future.delayed(const Duration(seconds: 3), () {
-                  AppToastsUtils.dismissCurrent();
-                  AppToastsUtils.showSuccess(context, 'Data loaded!');
-                });
-              },
-              child: const Text('Loading Toast'),
-            ),
-
-            ElevatedButton(
-              onPressed: () => AppToastsUtils.showWithAction(
-                context,
-                message: 'Item deleted',
-                actionText: 'UNDO',
-                onActionPressed: () {
-                  AppToastsUtils.showSuccess(context, 'Undo successful!');
-                },
-              ),
-              child: const Text('Toast with Action'),
-            ),
-
-            ElevatedButton(
-              onPressed: () => AppToastsUtils.showPersistent(
-                context,
-                'This toast stays until dismissed',
-                type: ToastType.warning,
-              ),
-              child: const Text('Persistent Toast'),
-            ),
-
-            ElevatedButton(
-              onPressed: () => AppToastsUtils.showLong(
-                context,
-                'Long duration toast (5 seconds)',
-                type: ToastType.info,
-              ),
-              child: const Text('Long Toast'),
-            ),
-
-            ElevatedButton(
-              onPressed: () => AppToastsUtils.showShort(
-                context,
-                'Quick!',
-                type: ToastType.info,
-              ),
-              child: const Text('Short Toast'),
-            ),
-
-            const Divider(height: 32),
-
-            // ============================================================
-            // CUSTOM TOAST
-            // ============================================================
-            const Text(
-              'Custom Toast:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-
-            ElevatedButton(
-              onPressed: () => AppToastsUtils.show(
-                context,
-                message: 'Fully customized toast!',
-                title: 'Custom',
-                backgroundColor: AppColors.tertiary,
-                icon: Icons.star,
-                iconColor: AppColors.warning,
-                position: ToastPosition.bottom,
-                duration: const Duration(seconds: 4),
-                onTap: () {},
-              ),
-              child: const Text('Custom Toast'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
