@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/constants/const_exports.dart';
 import '../../../../../core/shared/shared_exports.dart';
-import '../../../../../core/constants/app_enums.dart';
 import '../../../../../core/di/di_exports.dart';
 import '../../../../../core/widgets/widgets_exports.dart';
 import '../../../../../core/utils/utils_exports.dart';
 import '../blocs/signin_bloc.dart';
 import '../blocs/signin_event.dart';
 import '../blocs/signin_state.dart';
+import 'package:flutter_template/core/constants/app_conts.dart';
+
 
 /// Public entry point for the Sign-In screen.
 /// Provides [SignInBloc] to the subtree and delegates UI to [_SignInBody].
@@ -41,7 +43,7 @@ class _SignInBodyState extends State<_SignInBody> {
         if (state.apiStatus == ApiStatus.SUCCESS) {
           AppToastsUtils.showSuccessTop(
             context,
-            'You have logged in successfully!',
+            AppConstants.youHaveLoggedInSuccessfully,
           );
         }
         if (state.apiStatus == ApiStatus.FAILURE) {
@@ -51,7 +53,7 @@ class _SignInBodyState extends State<_SignInBody> {
       builder: (context, state) {
         return UnfocusWrapper(
           child: Scaffold(
-            appBar: AppBar(title: const Text('Sign In')),
+            appBar: AppBar(title: const Text(AppConstants.signIn)),
             body: Center(
               child: Form(
                 key: _formKey,
@@ -64,9 +66,9 @@ class _SignInBodyState extends State<_SignInBody> {
                       builder: (context, state) {
                         return CustomTextFormField(
                           prefixIcon: Iconsax.sms,
-                          label: 'Email',
+                          label: AppConstants.email,
                           keyboardType: TextInputType.emailAddress,
-                          hintText: 'Enter your email',
+                          hintText: AppConstants.enterYourEmail,
                           onChanged: (email) {
                             context.read<SignInBloc>().add(
                               EmailChangedEvent(email),
@@ -87,8 +89,8 @@ class _SignInBodyState extends State<_SignInBody> {
                           },
                           obscureText: true,
                           prefixIcon: Iconsax.lock,
-                          label: 'Password',
-                          hintText: 'Enter your password',
+                          label: AppConstants.password,
+                          hintText: AppConstants.enterYourPassword,
                           keyboardType: TextInputType.visiblePassword,
                         );
                       },
@@ -99,7 +101,7 @@ class _SignInBodyState extends State<_SignInBody> {
                       builder: (context, state) {
                         return CustomButton(
                           isLoading: state.apiStatus == ApiStatus.LOADING,
-                          text: 'SignIn',
+                          text: AppConstants.signIn2,
                           onPressed: () {
                             if (_formKey.currentState!.validate()) {
                               context.read<SignInBloc>().add(SignInSubmitted());
