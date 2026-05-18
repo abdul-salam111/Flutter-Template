@@ -9,6 +9,14 @@ class AppConstants {
   static const String email = 'Email';
   static const String password = 'Password';
 
+  // ─── Storage Keys ─────────────────────────────────────
+  static const String keyLoggedIn     = 'loggedIn';
+  static const String keyToken        = 'token';
+  static const String keyRefreshToken = 'refreshToken';
+  static const String keyUserId       = 'userId';
+  static const String keyUserDetails  = 'userDetails';
+  static const String keyIsDarkMode   = 'isDarkMode';
+
   // ─── Network Exceptions ────────────────────────────────
   static const String unexpectedError = 'An unexpected error occurred';
   static const String noInternetConnection = 'No internet connection';
