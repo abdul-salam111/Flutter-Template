@@ -2,5 +2,4 @@ class RouteNames {
   static const String signin = 'signin';
   static const String splash = 'splash';
   static const String profile = 'profile';
-
 }
