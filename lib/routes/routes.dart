@@ -37,6 +37,7 @@ class AppRoutes {
         name: RouteNames.signin,
         builder: (context, state) => const SignInView(),
       ),
+     
     ],
   );
 }

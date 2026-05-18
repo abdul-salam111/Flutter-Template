@@ -287,7 +287,7 @@ class ${screenClass}State extends Equatable {
   const ${screenClass}State({
     this.data,
     this.message,
-    this.apiStatus = ApiStatus.initial,
+    this.apiStatus = ApiStatus.INITIAL,
   });
 
   ${screenClass}State copyWith({
@@ -351,7 +351,7 @@ class ${screenClass}State extends Equatable {
   final String? message;
 
   const ${screenClass}State({
-    this.apiStatus = ApiStatus.initial,
+    this.apiStatus = ApiStatus.INITIAL,
     this.message,
   });
 
@@ -429,10 +429,10 @@ class _${screenClass}BodyState extends State<_${screenClass}Body> {
   Widget build(BuildContext context) {
     return BlocConsumer<$controller, $stateType>(
       listener: (context, state) {
-        if (state.apiStatus == ApiStatus.success) {
+        if (state.apiStatus == ApiStatus.SUCCESS) {
           AppToastsUtils.showSuccessTop(context, 'Success!');
         }
-        if (state.apiStatus == ApiStatus.failure) {
+        if (state.apiStatus == ApiStatus.FAILURE) {
           AppToastsUtils.showErrorTop(context, state.message.toString());
         }
       },

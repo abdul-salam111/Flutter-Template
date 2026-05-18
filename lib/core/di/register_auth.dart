@@ -19,4 +19,5 @@ Future<void> registerAuth() async {
 
   // BLoC — factory so each screen gets a fresh instance
   sl.registerFactory<SignInBloc>(() => SignInBloc(signinUsecase: sl()));
+
 }

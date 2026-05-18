@@ -21,6 +21,4 @@ class AuthRemoteDatasourceImpl extends BaseRemoteDatasource
       body: loginUserById.toJson(),
     );
   }
-
-
 }
