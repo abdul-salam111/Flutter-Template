@@ -37,7 +37,6 @@ class AppRoutes {
         name: RouteNames.signin,
         builder: (context, state) => const SignInView(),
       ),
-      // Protected routes go here — the redirect guard above covers them all.
     ],
   );
 }

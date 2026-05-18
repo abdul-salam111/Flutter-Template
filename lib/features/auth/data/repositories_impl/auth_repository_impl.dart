@@ -5,18 +5,22 @@ import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource/auth_remote_datasource.dart';
 import '../models/request_models/login_user_by_id/login_user_by_id.dart';
 
-class AuthRepositoryImpl extends BaseRepository implements AuthRepository {
+
+class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
   final IAuthRemoteDatasource _dataSource;
 
   AuthRepositoryImpl({required IAuthRemoteDatasource dataSource})
-      : _dataSource = dataSource;
+    : _dataSource = dataSource;
 
   @override
   Future<Either<Failure, SigninEntity>> signInById(SignInParams params) {
     return execute(
       call: () async {
         final userToken = await _dataSource.loginUserById(
-          loginUserById: LoginUserById(uid: params.uid, password: params.password),
+          loginUserById: LoginUserById(
+            uid: params.uid,
+            password: params.password,
+          ),
         );
         return SigninEntity(
           accessToken: userToken.accessToken ?? '',
@@ -26,4 +30,7 @@ class AuthRepositoryImpl extends BaseRepository implements AuthRepository {
       },
     );
   }
+
+
+
 }

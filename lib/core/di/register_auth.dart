@@ -1,9 +1,5 @@
-import '../../features/auth/data/datasources/auth_remote_datasource/auth_remote_datasource.dart';
-import '../../features/auth/data/repositories_impl/auth_repository_impl.dart';
-import '../../features/auth/domain/repositories/auth_repository.dart';
-import '../../features/auth/domain/usecases/signin_usecase.dart';
-import '../../features/auth/presentation/signin/blocs/signin_bloc.dart';
 import 'app_dependencies.dart';
+import '../../features/auth/auth_exports.dart';
 
 Future<void> registerAuth() async {
   // DataSource
@@ -12,7 +8,7 @@ Future<void> registerAuth() async {
   );
 
   // Repository
-  sl.registerLazySingleton<AuthRepository>(
+  sl.registerLazySingleton<IAuthRepository>(
     () => AuthRepositoryImpl(dataSource: sl()),
   );
 
@@ -22,7 +18,5 @@ Future<void> registerAuth() async {
   );
 
   // BLoC — factory so each screen gets a fresh instance
-  sl.registerFactory<SignInBloc>(
-    () => SignInBloc(signinUsecase: sl()),
-  );
+  sl.registerFactory<SignInBloc>(() => SignInBloc(signinUsecase: sl()));
 }
