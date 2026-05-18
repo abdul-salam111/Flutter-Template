@@ -101,7 +101,7 @@ class _SignInBodyState extends State<_SignInBody> {
                       builder: (context, state) {
                         return CustomButton(
                           isLoading: state.apiStatus == ApiStatus.LOADING,
-                          text: AppConstants.signIn2,
+                          text: AppConstants.signInBtn,
                           onPressed: () {
                             if (_formKey.currentState!.validate()) {
                               context.read<SignInBloc>().add(SignInSubmitted());
