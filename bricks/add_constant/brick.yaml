@@ -1,0 +1,15 @@
+name: add_constant
+description: >
+  Adds a string constant to AppConstants in lib/core/constants/app_conts.dart.
+  Converts the snake_case name to camelCase automatically.
+version: 0.1.0
+
+vars:
+  constant_name:
+    type: string
+    description: Constant name in snake_case (e.g. welcome_title, login_button_label)
+    prompt: "Constant name (snake_case, e.g. welcome_title)"
+  constant_value:
+    type: string
+    description: The string value
+    prompt: "String value"

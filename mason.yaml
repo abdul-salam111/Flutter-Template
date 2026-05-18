@@ -9,4 +9,6 @@ bricks:
     path: "bricks/export_generator"
   add_screen:
     path: "bricks/add_screen"
+  add_constant:
+    path: "bricks/add_constant"
 
