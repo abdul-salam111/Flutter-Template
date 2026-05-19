@@ -7,6 +7,10 @@ import '../theme/theme_utils.dart';
 class SearchableDropdown extends StatefulWidget {
   final List<String> items;
   final String hintText;
+  final String? label;
+  final String fieldName;
+  final bool isRequired;
+  final IconData prefixIcon;
   final void Function(String) onChanged;
   final TextEditingController controller;
   final Color? fillColor;
@@ -17,8 +21,12 @@ class SearchableDropdown extends StatefulWidget {
     super.key,
     required this.items,
     required this.onChanged,
-    this.hintText = "Select item",
     required this.controller,
+    this.hintText = 'Select item',
+    this.label,
+    this.fieldName = 'Item',
+    this.isRequired = false,
+    this.prefixIcon = Iconsax.arrow_down,
     this.fillColor,
     this.borderColor,
     this.dropdownBackgroundColor,
@@ -41,75 +49,79 @@ class _SearchableDropdownState extends State<SearchableDropdown> {
   void _filterItems(String input) {
     setState(() {
       _filteredItems = widget.items
-          .where(
-            (item) => item.toLowerCase().contains(input.trim().toLowerCase()),
-          )
+          .where((item) => item.toLowerCase().contains(input.trim().toLowerCase()))
           .toList();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // Default colors based on theme
     final defaultFillColor = widget.fillColor ?? context.surface;
-    final defaultBorderColor =
-        widget.borderColor ?? context.border.withAlpha(50);
-    final defaultDropdownBg =
-        widget.dropdownBackgroundColor ?? context.surfaceElevated;
+    final defaultBorderColor = widget.borderColor ?? context.border.withAlpha(50);
+    final defaultDropdownBg = widget.dropdownBackgroundColor ?? context.surfaceElevated;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Label with optional required asterisk
+        if (widget.label != null) ...[
+          RichText(
+            text: TextSpan(
+              children: [
+                TextSpan(
+                  text: widget.label!,
+                  style: context.bodySmall.copyWith(color: context.textSecondary),
+                ),
+                if (widget.isRequired)
+                  TextSpan(
+                    text: ' *',
+                    style: context.bodyMedium.copyWith(
+                      color: context.error,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          heightBox(5),
+        ],
+
         // Search Input Field
         TextFormField(
           style: context.bodySmall.copyWith(color: context.textPrimary),
           controller: widget.controller,
-          validator: (val) =>
-              Validator.validateRequired(val, fieldName: "Town"),
-          onTap: () {
-            setState(() {
-              _isDropdownOpen = !_isDropdownOpen;
-            });
-          },
-          onChanged: (value) {
-            _filterItems(value);
-          },
+          validator: widget.isRequired
+              ? (val) => Validator.validateRequired(val, fieldName: widget.fieldName)
+              : null,
+          onTap: () => setState(() => _isDropdownOpen = !_isDropdownOpen),
+          onChanged: _filterItems,
           decoration: InputDecoration(
             hintText: widget.hintText,
             hintStyle: context.bodySmall.copyWith(color: context.textSecondary),
-            prefixIcon: Icon(Iconsax.map, color: context.grey500, size: 20),
+            prefixIcon: Icon(widget.prefixIcon, color: context.grey500, size: 20),
             suffixIcon: Icon(
               _isDropdownOpen ? Icons.arrow_drop_up : Icons.arrow_drop_down,
               color: context.grey500,
             ),
             fillColor: defaultFillColor,
             filled: true,
-            contentPadding: const EdgeInsets.only(left: 10),
-
-            // Default border
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: defaultBorderColor),
             ),
-
-            // Enabled border
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: defaultBorderColor),
             ),
-
-            // Focused border - uses brand color
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: context.primary, width: 2),
             ),
-
-            // Error border
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: context.error),
             ),
-
-            // Focused error border
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: context.error, width: 2),
@@ -137,7 +149,7 @@ class _SearchableDropdownState extends State<SearchableDropdown> {
             child: _filteredItems.isEmpty
                 ? Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: const EdgeInsets.all(16),
                       child: Text(
                         'No items found',
                         style: context.bodySmall.copyWith(
@@ -150,7 +162,7 @@ class _SearchableDropdownState extends State<SearchableDropdown> {
                     shrinkWrap: true,
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     itemCount: _filteredItems.length,
-                    separatorBuilder: (context, index) => Divider(
+                    separatorBuilder: (_, __) => Divider(
                       height: 1,
                       thickness: 1,
                       color: context.divider,
@@ -167,27 +179,18 @@ class _SearchableDropdownState extends State<SearchableDropdown> {
                         title: Text(
                           item,
                           style: context.bodyMedium.copyWith(
-                            color: isSelected
-                                ? context.primary
-                                : context.textPrimary,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
+                            color: isSelected ? context.primary : context.textPrimary,
+                            fontWeight:
+                                isSelected ? FontWeight.w600 : FontWeight.normal,
                           ),
                         ),
                         trailing: isSelected
-                            ? Icon(
-                                Icons.check,
-                                color: context.primary,
-                                size: 20,
-                              )
+                            ? Icon(Icons.check, color: context.primary, size: 20)
                             : null,
                         onTap: () {
                           widget.controller.text = item;
                           widget.onChanged(item);
-                          setState(() {
-                            _isDropdownOpen = false;
-                          });
+                          setState(() => _isDropdownOpen = false);
                           context.focusScope.unfocus();
                         },
                       );
