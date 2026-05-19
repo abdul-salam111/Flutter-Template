@@ -6,6 +6,7 @@ import '../features/splash/splash_exports.dart';
 import 'route_names.dart';
 import 'route_paths.dart';
 
+
 /// Routes that do not require the user to be authenticated.
 const _publicRoutes = {RoutePaths.splash, RoutePaths.signin};
 

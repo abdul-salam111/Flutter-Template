@@ -437,13 +437,19 @@ context.hideLoaderDialog()
 
 ### Reusable widgets
 ```dart
-CustomButton(label: 'Submit', onPressed: fn, isLoading: state.isLoading)
+CustomButton(text: 'Submit', onPressed: fn, isLoading: state.apiStatus == ApiStatus.LOADING)
 CustomTextFormField(label: 'Email', controller: ctrl, validator: Validator.email)
 CustomSearchField(onChanged: fn)
-LoadingIndicator()   // Platform-aware
-EmptyStateWidget(message: 'No data', icon: Icons.inbox)
+CustomAppBar(title: 'Screen')
+LoadingIndicator()
+EmptyStateWidget(title: 'No data', icon: Icons.inbox)
 ErrorStateWidget(message: 'Error', onRetry: fn)
-ShimmerLoading(child: placeholder)
+ShimmerLoading(isLoading: true, child: placeholder)
+CardWrapper(child: content, onTap: fn)
+DividerWithText(text: 'or')
+LoadingOverlay(isLoading: state.apiStatus == ApiStatus.LOADING, child: body)
+PullToRefreshWrapper(onRefresh: fn, child: list)
+AnimatedVisibility(visible: condition, child: widget)
 ```
 
 ---
@@ -641,7 +647,233 @@ mason make flutter_architecture
 
 ---
 
-## 19. ARCHITECTURE DECISION LOG
+## 19. UI CODING STANDARDS (ENFORCE ON EVERY VIEW)
+
+These rules apply any time you write or review UI code. They are not suggestions — treat violations as bugs.
+
+### 19.1 Always use Dart shorthands and helpers over raw Flutter constructs
+
+| Instead of | Write |
+|---|---|
+| `SizedBox(height: 16)` | `heightBox(16)` |
+| `SizedBox(width: 8)` | `widthBox(8)` |
+| `Center(child: x)` | `x.center()` |
+| `Padding(padding: EdgeInsets.all(16), child: x)` | `x.withPadding(EdgeInsets.all(16))` |
+| `Expanded(child: x)` | `x.expanded()` |
+| `Flexible(child: x)` | `x.flexible()` |
+| `Opacity(opacity: 0.5, child: x)` | `x.withOpacity(0.5)` |
+| `Align(alignment: Alignment.centerLeft, child: x)` | `x.align(Alignment.centerLeft)` |
+| `GestureDetector(onTap: fn, child: x)` | `x.onTap(fn)` |
+| `ClipRRect(borderRadius: ..., child: x)` | `x.withRoundedCorners(12)` |
+| `Visibility(visible: cond, child: x)` | `x.visible(cond)` or `x.showIf(cond)` |
+| `SingleChildScrollView(child: x)` | `x.scrollable()` |
+| `Theme.of(context).colorScheme.primary` | `context.primary` |
+| `Theme.of(context).textTheme.bodyMedium` | `context.bodyMedium` |
+| `MediaQuery.of(context).size.width` | `context.screenWidth` |
+| `Theme.of(context).brightness == Brightness.dark` | `context.isDark` |
+
+### 19.2 Always use custom widgets — never raw Material widgets for standard UI
+
+| Instead of | Write |
+|---|---|
+| `ElevatedButton(...)` | `CustomButton(text: ..., onPressed: ..., isLoading: ...)` |
+| `TextField(...)` / `TextFormField(...)` | `CustomTextFormField(label: ..., controller: ..., validator: ...)` |
+| `AppBar(...)` | `CustomAppBar(title: ...)` |
+| `CircularProgressIndicator()` | `LoadingIndicator()` |
+| Inline empty state column | `EmptyStateWidget(title: ..., icon: ..., subtitle: ...)` |
+| Inline error column with retry | `ErrorStateWidget(message: ..., onRetry: ...)` |
+| Raw shimmer animation | `ShimmerLoading(isLoading: ..., child: ...)` |
+| `Card(child: Padding(...))` | `CardWrapper(child: ..., onTap: ...)` |
+| `Stack` loading overlay | `LoadingOverlay(isLoading: ..., child: ...)` |
+| `RefreshIndicator(...)` | `PullToRefreshWrapper(onRefresh: ..., child: ...)` |
+| Divider + Row + text | `DividerWithText(text: 'or')` |
+
+### 19.3 BLoC status pattern — always switch on ApiStatus in views
+
+```dart
+// ✅ Correct: switch on ApiStatus in builder
+BlocBuilder<ProductBloc, ProductState>(
+  builder: (context, state) => switch (state.apiStatus) {
+    ApiStatus.LOADING => const ShimmerLoading(isLoading: true, child: _Placeholder()),
+    ApiStatus.FAILURE => ErrorStateWidget(message: state.message, onRetry: () => context.read<ProductBloc>().add(const FetchProducts())),
+    ApiStatus.SUCCESS => _ProductList(items: state.items),
+    _ => const SizedBox.shrink(),
+  },
+)
+
+// ✅ Correct: listener handles toasts/navigation
+BlocConsumer<ProductBloc, ProductState>(
+  listenWhen: (p, c) => p.apiStatus != c.apiStatus,
+  listener: (context, state) {
+    if (state.apiStatus == ApiStatus.SUCCESS) AppToastsUtils.showSuccessTop(context, 'Done!');
+    if (state.apiStatus == ApiStatus.FAILURE) AppToastsUtils.showErrorTop(context, state.message ?? '');
+  },
+  builder: (context, state) => ...,
+)
+```
+
+### 19.4 Prefer `const` constructors everywhere possible
+
+```dart
+// ✅
+const Text('Hello')
+const SizedBox(height: 16)
+const EdgeInsets.all(16)
+const Icon(Icons.check)
+
+// ❌ — pointless allocation
+Text('Hello')
+SizedBox(height: 16)
+```
+
+### 19.5 Chain widget extensions in readable order
+
+```dart
+// ✅ Clear, readable pipeline
+Text(user.name)
+  .withPadding(const EdgeInsets.symmetric(horizontal: 12))
+  .withBackground(context.surface, borderRadius: BorderRadius.circular(8))
+  .onTap(() => context.goNamed(RouteNames.profile))
+
+// ❌ Deeply nested constructors
+GestureDetector(
+  onTap: () => context.goNamed(RouteNames.profile),
+  child: Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(color: context.surface, borderRadius: BorderRadius.circular(8)),
+    child: Text(user.name),
+  ),
+)
+```
+
+---
+
+## 20. SUGGESTED ADDITIONS — WIDGETS, UTILS & BRICKS
+
+These are not yet in the template. Add them as the project grows. Each has a clear use case and will save repeated boilerplate.
+
+### 20.1 Widgets to add to `core/widgets/`
+
+| Widget | Purpose | Usage |
+|---|---|---|
+| `AppNetworkImage` | `CachedNetworkImage` with shimmer placeholder + error fallback | Profile photos, product images, thumbnails |
+| `SectionHeader` | Row with bold label + optional trailing `TextButton` | List section titles with "See all" |
+| `StatusChip` | Colored rounded chip for statuses | Order status, user role, availability badge |
+| `QuantitySelector` | `−` / value / `+` row with min/max guard | Cart items, booking seats |
+| `AppBottomSheet` | `showModalBottomSheet` wrapper with handle bar + padding | Filters, action menus, detail panels |
+| `AppDialog` | `showDialog` wrapper with title/body/actions | Confirm delete, logout prompt |
+| `AppListTile` | Themed `ListTile` with leading icon, subtitle, trailing | Settings, menu items, contact rows |
+| `PinCodeField` | 4/6-digit OTP input row | SMS verification screens |
+| `ExpandableSection` | Collapsible content with animated arrow | FAQ, filter groups, address details |
+| `RatingBar` | Tap-to-rate star row | Product/service reviews |
+
+**Priority first: `AppNetworkImage`, `SectionHeader`, `StatusChip`, `AppDialog`** — these appear on almost every real screen.
+
+#### Template: `AppNetworkImage`
+```dart
+AppNetworkImage(
+  url: user.avatarUrl,
+  width: 48,
+  height: 48,
+  borderRadius: 24,    // circular
+  fit: BoxFit.cover,
+)
+```
+
+#### Template: `SectionHeader`
+```dart
+SectionHeader(
+  title: 'Recent Orders',
+  actionLabel: 'See all',
+  onAction: () => context.goNamed(RouteNames.orders),
+)
+```
+
+#### Template: `StatusChip`
+```dart
+StatusChip(label: order.status, type: StatusType.success)  // green
+StatusChip(label: 'Pending', type: StatusType.warning)      // amber
+StatusChip(label: 'Cancelled', type: StatusType.error)      // red
+```
+
+#### Template: `AppDialog`
+```dart
+AppDialog.confirm(
+  context,
+  title: 'Delete account?',
+  message: 'This cannot be undone.',
+  onConfirm: () => context.read<ProfileBloc>().add(const DeleteAccount()),
+);
+```
+
+### 20.2 Utils to add to `core/utils/`
+
+| Util | Methods | Use case |
+|---|---|---|
+| `ClipboardUtils` | `copy(context, text)` | Copy order ID, promo code — shows toast automatically |
+| `LaunchUtils` | `url(uri)`, `phone(number)`, `email(address)` | Open browser, dialer, mail app |
+| `PermissionUtils` | `requestCamera()`, `requestLocation()`, `requestNotification()` | Feature-gated permission requests |
+| `ImagePickerUtils` | `fromGallery()`, `fromCamera()` → `File?` | Profile photo, attachment upload |
+| `BiometricUtils` | `isAvailable()`, `authenticate()` → `bool` | Fingerprint/Face ID gate |
+
+#### Template: `ClipboardUtils`
+```dart
+// In a view
+ClipboardUtils.copy(context, order.id);  // copies + shows "Copied!" toast
+```
+
+#### Template: `LaunchUtils`
+```dart
+LaunchUtils.url('https://support.yourapp.com');
+LaunchUtils.phone('+923001234567');
+LaunchUtils.email('support@yourapp.com');
+```
+
+### 20.3 Mason bricks to add
+
+| Brick | Command | What it generates |
+|---|---|---|
+| `add_model` | `mason make add_model` | Freezed request + response model pair with `fromJson`/`toJson` in the right feature folder |
+| `add_usecase` | `mason make add_usecase` | Usecase class, wires into DI, adds method stub to repository interface + impl |
+| `add_cubit_screen` | `mason make add_cubit_screen` | Full cubit + state + view for simple local-state screens (no API call needed) |
+| `generate_tests` | `mason make generate_tests` | BLoC test file scaffold with mock repo, happy-path + failure test stubs |
+
+**Priority: `add_model` and `add_usecase`** — they eliminate the most repetitive boilerplate after `create_feature` and `add_screen`.
+
+---
+
+## 21. SELF-AUDIT CHECKLIST (run before marking any PR ready)
+
+Use this checklist to audit any view or feature added to the project.
+
+**Architecture**
+- [ ] No Data layer imports in Presentation layer
+- [ ] Domain layer has zero Flutter/Dio/GetIt imports
+- [ ] All repository methods return `Future<Either<Failure, T>>`
+- [ ] BLoC registered as `registerFactory`, not `registerLazySingleton`
+- [ ] BLoC provided at route level, not inside the widget tree
+
+**UI**
+- [ ] No raw `ElevatedButton`, `TextField`, `AppBar`, `CircularProgressIndicator` in feature views
+- [ ] No `SizedBox(height: x)` — use `heightBox(x)`; no `SizedBox(width: x)` — use `widthBox(x)`
+- [ ] No `Center(child: x)` — use `x.center()`
+- [ ] Colors come from `context.*` or `AppColors.*`, never raw `Colors.*`
+- [ ] Text styles come from `context.bodyMedium` etc., never hardcoded font sizes
+- [ ] Every `const`-eligible widget has the `const` keyword
+- [ ] `ApiStatus.LOADING` state shows `ShimmerLoading` or `LoadingOverlay`, never blank
+- [ ] `ApiStatus.FAILURE` state shows `ErrorStateWidget` with retry
+- [ ] `ApiStatus.SUCCESS` with empty list shows `EmptyStateWidget`
+
+**Code quality**
+- [ ] No `print()` calls (use `debugPrint` or remove)
+- [ ] No commented-out code committed
+- [ ] No hardcoded strings — use constants or localization keys
+- [ ] `Navigator.push()` not used — `context.goNamed(RouteNames.x)`
+- [ ] No business logic inside view widgets
+
+---
+
+## 22. ARCHITECTURE DECISION LOG
 
 | Decision | Rationale |
 |---|---|
@@ -653,7 +885,9 @@ mason make flutter_architecture
 | GetIt | Simple service locator, no widget tree coupling, fast |
 | flutter_secure_storage | Encrypted token storage (Keychain/Keystore) |
 | Dio over http | Interceptors, file upload, cancellation, timeouts |
+| Extension-first UI | Removes nesting, reads like prose, enforces consistency |
+| Custom widgets over raw Material | Design system coherence, one place to update styles |
 
 ---
 
-*Last updated: 2026-05-14 — Review after each major dependency upgrade.*
+*Last updated: 2026-05-19 — Review after each major dependency upgrade.*

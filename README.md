@@ -189,15 +189,76 @@ features/<feature>/
 
 ---
 
+## UI Patterns
+
+### Extension-first approach
+The template ships with 40+ widget extensions. Always prefer them over raw Flutter constructs:
+
+```dart
+// ✅ Use extensions
+Text(user.name)
+  .withPadding(const EdgeInsets.all(12))
+  .withBackground(context.surface, borderRadius: BorderRadius.circular(8))
+  .onTap(() => context.goNamed(RouteNames.profile))
+
+heightBox(16)   // not SizedBox(height: 16)
+widthBox(8)     // not SizedBox(width: 8)
+x.center()      // not Center(child: x)
+x.expanded()    // not Expanded(child: x)
+x.showIf(cond)  // not Visibility/conditional render
+```
+
+### Theme-aware colors & typography — always from context
+```dart
+context.primary        // brand color
+context.surface        // card/sheet background (light/dark aware)
+context.textPrimary    // main text color
+context.isDark         // bool
+context.bodyMedium     // TextStyle — never hardcode fontSize
+context.titleLarge     // TextStyle
+```
+
+### Custom widgets — never use raw Material widgets in feature views
+| Use | Instead of |
+|-----|-----------|
+| `CustomButton(text:, onPressed:, isLoading:)` | `ElevatedButton` |
+| `CustomTextFormField(label:, controller:, validator:)` | `TextFormField` |
+| `CustomAppBar(title:)` | `AppBar` |
+| `LoadingIndicator()` | `CircularProgressIndicator` |
+| `EmptyStateWidget(title:, icon:)` | inline Column |
+| `ErrorStateWidget(message:, onRetry:)` | inline Column |
+| `ShimmerLoading(isLoading:, child:)` | raw animation |
+| `CardWrapper(child:, onTap:)` | `Card` + `InkWell` |
+| `LoadingOverlay(isLoading:, child:)` | `Stack` + `Container` |
+| `PullToRefreshWrapper(onRefresh:, child:)` | `RefreshIndicator` |
+| `DividerWithText(text:)` | `Row` + `Divider` |
+
+### ApiStatus in views — always handle all states
+```dart
+BlocBuilder<ProductBloc, ProductState>(
+  builder: (context, state) => switch (state.apiStatus) {
+    ApiStatus.LOADING => ShimmerLoading(isLoading: true, child: _Placeholder()),
+    ApiStatus.FAILURE => ErrorStateWidget(message: state.message, onRetry: () => ...),
+    ApiStatus.SUCCESS => _ProductList(items: state.items),
+    _ => const SizedBox.shrink(),
+  },
+)
+```
+
+---
+
 ## Mason Code Generation
 
 Mason bricks generate boilerplate so you write only business logic.
 
 ```bash
-# Scaffold a full feature (data + domain + presentation + DI)
-mason make create_page
+# Scaffold a full clean-arch feature (data + domain + presentation + DI)
+mason make create_feature
 
-# Generate project folder structure
+# Add a new screen to an existing feature
+mason make add_screen
+
+# Generate project folder structure from scratch
 mason make flutter_architecture
 
 # Generate asset constant classes from assets/ folder
@@ -205,7 +266,17 @@ mason make asset_generator
 
 # Generate barrel export files
 mason make export_generator
+
+# Add a constant to core/constants/
+mason make add_constant
 ```
+
+### Planned bricks (contribute or request)
+| Brick | What it will generate |
+|---|---|
+| `add_model` | Freezed request + response model pair in the correct feature folder |
+| `add_usecase` | Usecase class + DI registration + repository method stub |
+| `generate_tests` | BLoC test scaffold with mock repo, happy-path + failure cases |
 
 ---
 
@@ -403,7 +474,7 @@ After cloning and renaming:
 - [ ] Set API base URL in `lib/core/constants/api_endpoints.dart`
 - [ ] Replace `assets/icons/logo.png` with your app logo
 - [ ] Update brand colors in `lib/core/theme/colors.dart`
-- [ ] Add features with `mason make create_page`
+- [ ] Add features with `mason make create_feature` or screens with `mason make add_screen`
 - [ ] Write unit tests for each usecase and BLoC
 - [ ] Set up CI/CD (GitHub Actions recommended)
 - [ ] Configure Firebase (Analytics + Crashlytics) for release builds

@@ -119,6 +119,9 @@ import '../../../../../core/constants/const_exports.dart';
 import '../../../../../core/di/di_exports.dart';
 import '../../../../../core/widgets/widgets_exports.dart';
 import '../../../../../core/utils/utils_exports.dart';
+import '../blocs/${screenFile}_bloc.dart';
+import '../blocs/${screenFile}_event.dart';
+import '../blocs/${screenFile}_state.dart';
 
 class ${screenClass}View extends StatelessWidget {
   const ${screenClass}View({super.key});
@@ -146,10 +149,10 @@ class _${screenClass}BodyState extends State<_${screenClass}Body> {
   Widget build(BuildContext context) {
     return BlocConsumer<${screenClass}Bloc, ${screenClass}State>(
       listener: (context, state) {
-        if (state.apiStatus == ApiStatus.success) {
+        if (state.apiStatus == ApiStatus.SUCCESS) {
           AppToastsUtils.showSuccessTop(context, 'Success!');
         }
-        if (state.apiStatus == ApiStatus.failure) {
+        if (state.apiStatus == ApiStatus.FAILURE) {
           AppToastsUtils.showErrorTop(context, state.message.toString());
         }
       },
@@ -171,7 +174,7 @@ class _${screenClass}BodyState extends State<_${screenClass}Body> {
                         buildWhen: (p, n) => p.apiStatus != n.apiStatus,
                         builder: (context, state) {
                           return CustomButton(
-                            isLoading: state.apiStatus == ApiStatus.loading,
+                            isLoading: state.apiStatus == ApiStatus.LOADING,
                             text: 'Submit',
                             onPressed: () {
                               if (_formKey.currentState!.validate()) {
@@ -270,7 +273,7 @@ class ${screenClass}State extends Equatable {
   const ${screenClass}State({
     this.data,
     this.message,
-    this.apiStatus = ApiStatus.initial,
+    this.apiStatus = ApiStatus.INITIAL,
   });
 
   ${screenClass}State copyWith({
