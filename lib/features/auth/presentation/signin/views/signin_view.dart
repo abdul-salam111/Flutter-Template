@@ -7,7 +7,7 @@ import '../../../../../core/utils/utils_exports.dart';
 import '../blocs/signin_bloc.dart';
 import '../blocs/signin_event.dart';
 import '../blocs/signin_state.dart';
-import 'package:flutter_template/core/constants/app_conts.dart';
+
 
 
 /// Public entry point for the Sign-In screen.
@@ -101,7 +101,7 @@ class _SignInBodyState extends State<_SignInBody> {
                       builder: (context, state) {
                         return CustomButton(
                           isLoading: state.apiStatus == ApiStatus.LOADING,
-                          text: AppConstants.signInBtn,
+                          label: AppConstants.signInBtn,
                           onPressed: () {
                             if (_formKey.currentState!.validate()) {
                               context.read<SignInBloc>().add(SignInSubmitted());
