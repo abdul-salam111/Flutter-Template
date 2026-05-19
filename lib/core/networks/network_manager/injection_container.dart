@@ -1,11 +1,12 @@
 import 'dart:convert';
-import 'dart:io'; // <-- Add this for HttpClient
+import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart'; // <-- Add this for IOHttpClientAdapter
+import 'package:dio/io.dart';
+import 'auth_interceptor.dart';
 import 'prints.dart';
 
 Dio getDio() {
-  Dio dio = Dio(
+  final dio = Dio(
     BaseOptions(
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
@@ -13,7 +14,6 @@ Dio getDio() {
     ),
   );
 
-  // Add HTTP adapter configuration for better connection handling
   dio.httpClientAdapter = IOHttpClientAdapter(
     createHttpClient: () {
       final client = HttpClient();
@@ -23,28 +23,28 @@ Dio getDio() {
     },
   );
 
+  // Auth: injects Bearer token on every request, handles 401 globally
+  dio.interceptors.add(AuthInterceptor());
+
+  // Logging
   dio.interceptors.add(
     InterceptorsWrapper(
-      onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
+      onRequest: (options, handler) {
         printValue(tag: 'API URL:', '${options.uri}');
         printValue(tag: 'HEADER:', options.headers);
         try {
           printValue(tag: 'REQUEST BODY:', jsonEncode(options.data));
-        } catch (e) {
-          printValue(tag: "Request Body", e.toString());
-        }
-        return handler.next(options);
+        } catch (_) {}
+        handler.next(options);
       },
-
-      onResponse: (Response response, ResponseInterceptorHandler handler) {
+      onResponse: (response, handler) {
         printValue(tag: 'API RESPONSE:', response.data);
-        return handler.next(response);
+        handler.next(response);
       },
-
-      onError: (DioException e, ErrorInterceptorHandler handler) {
-        printValue(tag: 'STATUS CODE:', "${e.response?.statusCode ?? ""}");
-        printValue(tag: 'ERROR DATA:', "${e.response?.data ?? ""}");
-        return handler.next(e);
+      onError: (e, handler) {
+        printValue(tag: 'STATUS CODE:', '${e.response?.statusCode ?? ""}');
+        printValue(tag: 'ERROR DATA:', '${e.response?.data ?? ""}');
+        handler.next(e);
       },
     ),
   );

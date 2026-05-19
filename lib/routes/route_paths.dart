@@ -1,4 +1,2 @@
-class RoutePaths {
-  static const String signin = '/signin';
-  static const String splash = '/splash';
-}
+// Backward-compatibility re-export. Use RouteNames directly going forward.
+export 'route_names.dart';

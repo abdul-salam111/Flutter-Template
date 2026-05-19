@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../../../../../core/utils/utils_exports.dart';
+import '../../../../../core/widgets/widgets_exports.dart';
 import '../../../auth_exports.dart';
 
 class SigninView extends GetView<SigninViewModel> {

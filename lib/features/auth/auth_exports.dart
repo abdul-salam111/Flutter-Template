@@ -1,5 +1,5 @@
 // Re-exports all core — auth feature files only need this one import
-export '../../app_exports.dart';
+
 
 // Domain
 export 'domain/repositories/i_auth_repository.dart';

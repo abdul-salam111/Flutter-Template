@@ -1,0 +1,16 @@
+name: add_screen
+description: Add a new screen (view + viewmodel + binding) to an existing feature
+version: 0.1.0+1
+
+vars:
+  feature_name:
+    type: string
+    description: Target feature name (snake_case)
+    default: auth
+    prompt: "Feature to add the screen to (e.g., auth, home, profile):"
+
+  screen_name:
+    type: string
+    description: New screen name (snake_case)
+    default: register
+    prompt: "New screen name (e.g., register, edit_profile, details):"

@@ -44,7 +44,6 @@ dependencies:
   cached_network_image: ^3.4.1
   freezed_annotation: ^3.1.0
   json_annotation: ^4.9.0
-  mason: ^0.1.1
   get: ^4.7.2
   image_picker: ^1.2.1
   file_picker: ^10.3.8
@@ -58,6 +57,7 @@ dev_dependencies:
   freezed: ^3.2.3
   json_serializable: ^6.9.4
   build_runner: ^2.8.0
+  mason: ^0.1.1
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

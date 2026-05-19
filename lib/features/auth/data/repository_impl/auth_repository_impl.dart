@@ -1,3 +1,6 @@
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/shared/shared_exports.dart';
 import '../../auth_exports.dart';
 
 class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
@@ -6,7 +9,7 @@ class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
   AuthRepositoryImpl({required this.dataSource});
 
   @override
-  Future<Either<AppException, UserSession>> signinUserById({
+  Future<Either<Failure, UserSession>> signinUserById({
     required LoginUserById loginUserById,
   }) {
     return execute(

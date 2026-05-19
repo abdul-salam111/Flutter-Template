@@ -1,4 +1,7 @@
-import '../../app_exports.dart';
+import 'package:get/get.dart';
+
+import '../../routes/routes_exports.dart';
+import 'services_exports.dart';
 
 class SplashServices {
   void isLoggedIn() {
@@ -10,13 +13,13 @@ class SplashServices {
       await SessionController.instance.loadSession();
 
       if (SessionController.instance.isLoggedIn) {
-        // TODO: Replace with your authenticated home route
-        Get.offAllNamed(RoutePaths.signin);
+        // TODO: Replace with your authenticated home route e.g. RouteNames.home
+        Get.offAllNamed(RouteNames.signin);
       } else {
-        Get.offAllNamed(RoutePaths.signin);
+        Get.offAllNamed(RouteNames.signin);
       }
     } catch (e) {
-      Get.offAllNamed(RoutePaths.signin);
+      Get.offAllNamed(RouteNames.signin);
     }
   }
 }

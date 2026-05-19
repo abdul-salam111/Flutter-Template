@@ -1,25 +1,20 @@
-// ignore_for_file: unintended_html_in_doc_comment
-
 import 'package:fpdart/fpdart.dart';
+import '../../../error/failures.dart';
 import '../../../networks/exceptions/app_exceptions.dart';
-
-/* -------------------------------------------------------------------------- */
-/*                             Base Repository                                 */
-/* -------------------------------------------------------------------------- */
+import '../../../networks/exceptions/exception_mapper.dart';
 
 abstract class BaseRepository {
-  /// Execute repository call with automatic error handling
-  /// Wraps result in Either <AppException, T>
-  Future<Either<AppException, T>> execute<T>({
+  /// Executes a data layer call and maps any exception to a domain [Failure].
+  Future<Either<Failure, T>> execute<T>({
     required Future<T> Function() call,
   }) async {
     try {
       final result = await call();
       return Right(result);
     } on AppException catch (e) {
-      return Left(e);
+      return Left(e.toFailure());
     } catch (e) {
-      return Left(AppException(e.toString()));
+      return Left(UnknownFailure(e.toString()));
     }
   }
 }

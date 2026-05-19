@@ -1,3 +1,5 @@
+import 'package:fpdart/fpdart.dart';
+import '../../../../core/shared/shared_exports.dart';
 import '../../auth_exports.dart';
 
 class SigninUsecase implements Usecase<UserSession, LoginUserById> {
@@ -6,7 +8,7 @@ class SigninUsecase implements Usecase<UserSession, LoginUserById> {
   SigninUsecase({required this.repository});
 
   @override
-  Future<Either<AppException, UserSession>> call(LoginUserById loginUserById) {
+  Future<Either<Failure, UserSession>> call(LoginUserById loginUserById) {
     return repository.signinUserById(loginUserById: loginUserById);
   }
 }

@@ -6,6 +6,9 @@ class AppException implements Exception {
 
   AppException([this._message, this._prefix]);
 
+  /// The raw message without prefix — use this for domain Failure mapping.
+  String get message => _message ?? '';
+
   @override
   String toString() {
     if (_message == null || _message.isEmpty) {

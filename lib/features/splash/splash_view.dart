@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'splash_exports.dart';
+import '../../core/services/services_exports.dart';
+import '../../core/widgets/app_logo.dart';
+
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});

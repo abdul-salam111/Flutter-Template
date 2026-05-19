@@ -1,60 +1,49 @@
 import 'dart:io';
-
 import 'package:mason/mason.dart';
 
 Future<void> run(HookContext context) async {
   final logger = context.logger;
 
-  // 🧠 Step 1: Ask for feature or page name
   final pageName =
-      context.vars['page_name'] ?? logger.prompt('Enter feature/page name:');
+      context.vars['page_name'] ?? logger.prompt('Enter feature name:');
   final className = _toPascalCase(pageName);
   final fileName = _toSnakeCase(pageName);
 
-  final currentDir = Directory.current;
-  final libDir = Directory('${currentDir.path}/lib');
+  final libDir = Directory('${Directory.current.path}/lib');
 
-  // 🧠 Step 2: Auto-detect architecture type
-  final architecture = _detectArchitecture(libDir);
-
-  if (architecture == 'Unknown') {
+  if (!_detectArchitecture(libDir)) {
     logger.err(
-        '❌ Could not detect architecture. Please run setup_architecture first.');
+        '❌ Clean architecture not detected. Run setup_architecture first.');
     exit(1);
   }
 
-  logger.info('\n🧠 Detected architecture: $architecture');
-  logger.info('Creating feature/page: $pageName\n');
+  logger.info('\n🧠 Architecture: CleanMVVM + GetX');
+  logger.info('Creating feature: $pageName\n');
 
-  // 🧱 Step 3: Create structure based on architecture
   _createCleanFeature(libDir, className, fileName, logger);
 
-  logger.success('\n✅ $className ($architecture) setup complete!');
+  logger.success('\n✅ $className feature setup complete!');
 }
 
-String _detectArchitecture(Directory libDir) {
-  // Check for feature-based Clean Architecture
-  if (Directory('${libDir.path}/features').existsSync()) {
-    final features = Directory('${libDir.path}/features').listSync();
-    if (features.isNotEmpty) {
-      final firstFeature = features.first;
-      if (firstFeature is Directory) {
-        // Check if it has data/domain/presentation structure (Clean Architecture)
-        if (Directory('${firstFeature.path}/data').existsSync() &&
-            Directory('${firstFeature.path}/domain').existsSync() &&
-            Directory('${firstFeature.path}/presentation').existsSync()) {
-          return 'CleanMVVM';
-        }
-      }
-    }
-  }
+// ---------------------------------------------------------------------------
+// Architecture detection
+// ---------------------------------------------------------------------------
 
-  return 'Unknown';
+bool _detectArchitecture(Directory libDir) {
+  final featuresDir = Directory('${libDir.path}/features');
+  if (!featuresDir.existsSync()) return false;
+  final features = featuresDir.listSync().whereType<Directory>().toList();
+  // Fresh project — no existing features yet, assume Clean Architecture
+  if (features.isEmpty) return true;
+  final first = features.first;
+  return Directory('${first.path}/data').existsSync() &&
+      Directory('${first.path}/domain').existsSync() &&
+      Directory('${first.path}/presentation').existsSync();
 }
 
-/// ---------------------------------------------------------------------------
-/// 🧩 CLEAN FEATURE-BASED ARCHITECTURE (MVVM with GetX)
-/// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Main scaffold builder
+// ---------------------------------------------------------------------------
 
 void _createCleanFeature(
   Directory libDir,
@@ -64,202 +53,273 @@ void _createCleanFeature(
 ) {
   final featureDir = Directory('${libDir.path}/features/$fileName');
 
-  final dataFolders = [
-    'datasources',
-    'repository_impl',
-    'models',
-    'models/request_models',
-    'models/response_models'
-  ];
-  final domainFolders = ['repositories', 'usecases', 'entities'];
-  final presentationFolders = [
-    'views',
-    'widgets',
-    'viewmodels',
-    'dependencies'
-  ];
-
-  // ✅ Create base structure
-  for (final folder in [
-    'features',
+  // 1. Folder skeleton
+  for (final path in [
     'features/$fileName',
-    'features/$fileName/data',
-    'features/$fileName/domain',
-    'features/$fileName/presentation',
+    'features/$fileName/data/datasources',
+    'features/$fileName/data/repository_impl',
+    'features/$fileName/data/models/request_models',
+    'features/$fileName/data/models/response_models',
+    'features/$fileName/domain/repositories',
+    'features/$fileName/domain/usecases',
+    'features/$fileName/domain/entities',
+    'features/$fileName/presentation/$fileName/views',
+    'features/$fileName/presentation/$fileName/viewmodels',
+    'features/$fileName/presentation/$fileName/dependencies',
   ]) {
-    Directory('${libDir.path}/$folder').createSync(recursive: true);
-    logger.success('📁 Created: lib/$folder');
+    Directory('${libDir.path}/$path').createSync(recursive: true);
+    logger.success('📁 lib/$path');
   }
 
-  // ✅ Create data layer
-  for (final folder in dataFolders) {
-    Directory('${featureDir.path}/data/$folder').createSync(recursive: true);
-    logger.success('📁 Created: lib/features/$fileName/data/$folder');
-  }
-
-  // ✅ Create domain layer
-  for (final folder in domainFolders) {
-    Directory('${featureDir.path}/domain/$folder').createSync(recursive: true);
-    logger.success('📁 Created: lib/features/$fileName/domain/$folder');
-  }
-
-  // ✅ Create presentation layer
-  for (final folder in presentationFolders) {
-    Directory('${featureDir.path}/presentation/$folder')
-        .createSync(recursive: true);
-    logger.success('📁 Created: lib/features/$fileName/presentation/$folder');
-  }
-
-  // ✅ Create GetX files for clean architecture
-  _createGetXFiles(featureDir, className, fileName, logger);
-
-  // ✅ Create separate route files
-  _createSeparateRouteFiles(
-    libDir,
-    fileName,
-    className,
-    'features/$fileName/presentation/views',
+  // 2. Feature exports barrel (core imports only — feature exports appended later)
+  _writeFile(
+    '${featureDir.path}/${fileName}_exports.dart',
+    _featureExportsCore(),
     logger,
+    'lib/features/$fileName/${fileName}_exports.dart',
   );
+
+  // 3. Domain — pure Dart, no GetX, no infrastructure
+  _writeFile(
+    '${featureDir.path}/domain/entities/${fileName}_entity.dart',
+    _entityTemplate(className),
+    logger,
+    '  domain/entities/${fileName}_entity.dart',
+  );
+
+  _writeFile(
+    '${featureDir.path}/domain/repositories/i_${fileName}_repository.dart',
+    _repositoryInterfaceTemplate(className, fileName),
+    logger,
+    '  domain/repositories/i_${fileName}_repository.dart',
+  );
+
+  _writeFile(
+    '${featureDir.path}/domain/usecases/${fileName}_usecase.dart',
+    _usecaseTemplate(className, fileName),
+    logger,
+    '  domain/usecases/${fileName}_usecase.dart',
+  );
+
+  // 4. Data models — plain Dart, no imports needed
+  _writeFile(
+    '${featureDir.path}/data/models/request_models/${fileName}_params.dart',
+    _paramsTemplate(className),
+    logger,
+    '  data/models/request_models/${fileName}_params.dart',
+  );
+
+  _writeFile(
+    '${featureDir.path}/data/models/response_models/${fileName}_response.dart',
+    _responseModelTemplate(className),
+    logger,
+    '  data/models/response_models/${fileName}_response.dart',
+  );
+
+  // 5. Data — infrastructure layer
+  _writeFile(
+    '${featureDir.path}/data/datasources/remote_${fileName}_datasource.dart',
+    _datasourceTemplate(className, fileName),
+    logger,
+    '  data/datasources/remote_${fileName}_datasource.dart',
+  );
+
+  _writeFile(
+    '${featureDir.path}/data/repository_impl/${fileName}_repository_impl.dart',
+    _repositoryImplTemplate(className, fileName),
+    logger,
+    '  data/repository_impl/${fileName}_repository_impl.dart',
+  );
+
+  // 6. Presentation layer — all inside presentation/{fileName}/
+  _writeFile(
+    '${featureDir.path}/presentation/$fileName/views/${fileName}_view.dart',
+    _viewTemplate(className, fileName),
+    logger,
+    '  presentation/$fileName/views/${fileName}_view.dart',
+  );
+
+  _writeFile(
+    '${featureDir.path}/presentation/$fileName/viewmodels/${fileName}_viewmodel.dart',
+    _viewmodelTemplate(className, fileName),
+    logger,
+    '  presentation/$fileName/viewmodels/${fileName}_viewmodel.dart',
+  );
+
+  _writeFile(
+    '${featureDir.path}/presentation/$fileName/dependencies/${fileName}_binding.dart',
+    _bindingTemplate(className, fileName),
+    logger,
+    '  presentation/$fileName/dependencies/${fileName}_binding.dart',
+  );
+
+  // 7. Append feature-specific exports to the barrel
+  _appendFeatureExports(featureDir, fileName, logger);
+
+  // 8. Register route
+  _updateRoutes(libDir, fileName, className, logger);
 }
 
-/// ---------------------------------------------------------------------------
-/// 🧩 Create GetX-specific files for Clean Architecture
-/// ---------------------------------------------------------------------------
-
-void _createGetXFiles(
-  Directory featureDir,
-  String className,
-  String fileName,
-  Logger logger,
-) {
-  // ✅ View File (using GetView)
-  File('${featureDir.path}/presentation/views/${fileName}_view.dart')
+void _writeFile(String path, String content, Logger logger, String label) {
+  File(path)
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:flutter/material.dart';
-import '../../../../app_exports.dart';
+    ..writeAsStringSync(content);
+  logger.success('🧱 $label');
+}
 
-class ${className}View extends GetView<${className}ViewModel> {
-  const ${className}View({super.key});
+// ---------------------------------------------------------------------------
+// Feature exports barrel
+// ---------------------------------------------------------------------------
+
+/// Core section — written first so the file exists before templates are created.
+/// Feature-specific exports are appended after all files are created.
+String _featureExportsCore() => '''// ---------------------------------------------------------------------------
+// External packages re-exported for all files within this feature
+// ---------------------------------------------------------------------------
+export 'package:get/get.dart';
+export 'package:fpdart/fpdart.dart';
+
+// ---------------------------------------------------------------------------
+// Core barrels — relative paths so this template works with any package name
+// ---------------------------------------------------------------------------
+export '../../core/shared/shared_exports.dart';
+export '../../core/networks/networks_exports.dart';
+export '../../core/widgets/widgets_exports.dart';
+export '../../core/utils/utils_exports.dart';
+export '../../core/constants/constants_exports.dart';
+export '../../core/services/services_exports.dart';
+export '../../core/theme/theme_exports.dart';
+export '../../core/local_storage/local_storage_exports.dart';
+''';
+
+void _appendFeatureExports(
+    Directory featureDir, String fileName, Logger logger) {
+  final exportsFile = File('${featureDir.path}/${fileName}_exports.dart');
+  final featureSection = '''
+// ---------------------------------------------------------------------------
+// Feature — $fileName
+// ---------------------------------------------------------------------------
+
+// Domain
+export 'domain/repositories/i_${fileName}_repository.dart';
+export 'domain/usecases/${fileName}_usecase.dart';
+
+// Data
+export 'data/datasources/remote_${fileName}_datasource.dart';
+export 'data/models/request_models/${fileName}_params.dart';
+export 'data/models/response_models/${fileName}_response.dart';
+export 'data/repository_impl/${fileName}_repository_impl.dart';
+
+// Presentation — $fileName screen
+export 'presentation/$fileName/dependencies/${fileName}_binding.dart';
+export 'presentation/$fileName/viewmodels/${fileName}_viewmodel.dart';
+export 'presentation/$fileName/views/${fileName}_view.dart';
+''';
+  exportsFile.writeAsStringSync(exportsFile.readAsStringSync() + featureSection);
+  logger.success('📋 Updated: ${fileName}_exports.dart with feature exports');
+}
+
+// ---------------------------------------------------------------------------
+// Domain templates
+// ---------------------------------------------------------------------------
+
+String _entityTemplate(String className) => '''class ${className}Entity {
+  final String id;
+  final String name;
+
+  const ${className}Entity({required this.id, required this.name});
+}
+''';
+
+/// Repository interface — domain layer.
+/// Import depth from domain/repositories/ → 2 levels up to feature root.
+String _repositoryInterfaceTemplate(String className, String fileName) =>
+    '''import '../../${fileName}_exports.dart';
+
+abstract interface class I${className}Repository {
+  Future<Either<Failure, ${className}Response>> performAction({
+    required ${className}Params params,
+  });
+}
+''';
+
+/// UseCase — domain layer, returns Either<Failure, T>.
+/// Import depth from domain/usecases/ → 2 levels up to feature root.
+String _usecaseTemplate(String className, String fileName) =>
+    '''import '../../${fileName}_exports.dart';
+
+class ${className}Usecase implements Usecase<${className}Response, ${className}Params> {
+  final I${className}Repository repository;
+
+  ${className}Usecase({required this.repository});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('$className')),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Obx(() => Text('Count: \${controller.count.value}')),
-            const SizedBox(height: 20),
-            Obx(
-              () => CustomButton(
-                text: "Perform Action",
-                onPressed: controller.performAction,
-                isLoading: controller.isLoading.value,
-              ),
-            ),
-          ],
-        ),
-      ).paddingAll(16),
-    );
+  Future<Either<Failure, ${className}Response>> call(${className}Params params) {
+    return repository.performAction(params: params);
   }
 }
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/presentation/views/${fileName}_view.dart');
+''';
 
-  // ✅ ViewModel (GetX Controller) - Using UseCase
-  File('${featureDir.path}/presentation/viewmodels/${fileName}_viewmodel.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:flutter/material.dart';
-import '../../../../app_exports.dart';
+// ---------------------------------------------------------------------------
+// Data model templates (plain Dart — no imports)
+// ---------------------------------------------------------------------------
 
-class ${className}ViewModel extends GetxController {
-  final ${className}Usecase ${_toCamelCase(fileName)}Usecase;
+String _paramsTemplate(String className) => '''class ${className}Params {
+  final String param1;
+  final String param2;
 
-  ${className}ViewModel({required this.${_toCamelCase(fileName)}Usecase});
+  const ${className}Params({
+    required this.param1,
+    required this.param2,
+  });
 
-  final RxInt count = 0.obs;
-  final RxBool isLoading = false.obs;
-
-  @override
-  void onInit() {
-    super.onInit();
-    // Initialize here
-  }
-
-  Future<void> performAction() async {
-    await executeUseCase(
-      useCase: () => ${_toCamelCase(fileName)}Usecase.call(
-        ${className}Params(
-          param1: 'value1',
-          param2: 'value2',
-        ),
-      ),
-      loadingState: isLoading,
-      onSuccess: (result) {
-        count.value++;
-        // Handle success
-      },
-    );
-  }
-
-  @override
-  void onClose() {
-    // Clean up resources
-    super.onClose();
-  }
+  Map<String, dynamic> toJson() => {
+        'param1': param1,
+        'param2': param2,
+      };
 }
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/presentation/viewmodels/${fileName}_viewmodel.dart');
+''';
 
-  // ✅ Dependencies Binding - Including UseCase
-  File('${featureDir.path}/presentation/dependencies/${fileName}_binding.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import 'package:get/get.dart';
-import '../../data/datasources/remote_${fileName}_datasource.dart';
-import '../../data/repository_impl/${fileName}_repository_impl.dart';
-import '../../domain/repositories/${fileName}_repository.dart';
-import '../../domain/usecases/${fileName}_usecase.dart';
-import '../viewmodels/${fileName}_viewmodel.dart';
+String _responseModelTemplate(String className) => '''class ${className}Response {
+  final String id;
+  final String message;
+  final bool success;
 
-class ${className}Binding extends Bindings {
-  @override
-  void dependencies() {
-    // DataSource - pass DioHelper instance
-    Get.lazyPut<IRemote${className}DataSource>(
-      () => Remote${className}DataSourceImpl(dioHelper: Get.find()),
-    );
-    
-    // Repository
-    Get.lazyPut<I${className}Repository>(
-      () => ${className}RepositoryImpl(dataSource: Get.find()),
-    );
-    
-    // UseCase
-    Get.lazyPut<${className}Usecase>(
-      () => ${className}Usecase(repository: Get.find()),
-    );
-    
-    // ViewModel/Controller
-    Get.lazyPut<${className}ViewModel>(
-      () => ${className}ViewModel(${_toCamelCase(fileName)}Usecase: Get.find()),
-    );
-  }
+  const ${className}Response({
+    required this.id,
+    required this.message,
+    required this.success,
+  });
+
+  factory ${className}Response.fromJson(Map<String, dynamic> json) =>
+      ${className}Response(
+        id: json['id'] as String? ?? '',
+        message: json['message'] as String? ?? '',
+        success: json['success'] as bool? ?? false,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'message': message,
+        'success': success,
+      };
 }
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/presentation/dependencies/${fileName}_binding.dart');
+''';
 
-  // ✅ DataSource with Interface + Implementation extending BaseRemoteDataSource
-  File('${featureDir.path}/data/datasources/remote_${fileName}_datasource.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+// ---------------------------------------------------------------------------
+// Data layer templates (infrastructure)
+// ---------------------------------------------------------------------------
+
+/// DataSource — imports feature barrel for BaseRemoteDatasource, DioHelper,
+/// ApiEndPoints, params/response models (via barrel).
+/// Import depth from data/datasources/ → 2 levels up to feature root.
+String _datasourceTemplate(String className, String fileName) =>
+    '''import '../../${fileName}_exports.dart';
 
 abstract interface class IRemote${className}DataSource {
-  Future<${className}Response> performAction({required ${className}Params params});
+  Future<${className}Response> performAction({
+    required ${className}Params params,
+  });
 }
 
 class Remote${className}DataSourceImpl extends BaseRemoteDatasource
@@ -272,408 +332,287 @@ class Remote${className}DataSourceImpl extends BaseRemoteDatasource
   }) async {
     return post(
       url: ApiEndPoints.${_toCamelCase(fileName)},
-      parser: (json) => ${className}Response.fromJson(json),
+      parser: (json) => ${className}Response.fromJson(json as Map<String, dynamic>),
       body: params.toJson(),
     );
   }
 }
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/data/datasources/remote_${fileName}_datasource.dart');
+''';
 
-  // ✅ Entity
-  File('${featureDir.path}/domain/entities/${fileName}_entity.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''class ${className}Entity {
-  final String id;
-  final String name;
+/// Repository implementation — BaseRepository.execute() wraps the datasource
+/// call and maps AppException → Failure automatically.
+/// Import depth from data/repository_impl/ → 2 levels up to feature root.
+String _repositoryImplTemplate(String className, String fileName) =>
+    '''import '../../${fileName}_exports.dart';
 
-  ${className}Entity({required this.id, required this.name});
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/domain/entities/${fileName}_entity.dart');
-
-  // ✅ UseCase with dynamic params and return type
-  File('${featureDir.path}/domain/usecases/${fileName}_usecase.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
-
-class ${className}Usecase implements Usecase<${className}Response, ${className}Params> {
-  final I${className}Repository repository;
-
-  ${className}Usecase({required this.repository});
-
-  @override
-  Future<Either<AppException, ${className}Response>> call(${className}Params params) {
-    return repository.performAction(params: params);
-  }
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/domain/usecases/${fileName}_usecase.dart');
-
-  // ✅ Repository Interface
-  File('${featureDir.path}/domain/repositories/${fileName}_repository.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
-
-abstract interface class I${className}Repository {
-  Future<Either<AppException, ${className}Response>> performAction({
-    required ${className}Params params,
-  });
-}
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/domain/repositories/${fileName}_repository.dart');
-
-  // ✅ Repository Implementation extending BaseRepository
-  File(
-      '${featureDir.path}/data/repository_impl/${fileName}_repository_impl.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
-
-class ${className}RepositoryImpl extends BaseRepository implements I${className}Repository {
+class ${className}RepositoryImpl extends BaseRepository
+    implements I${className}Repository {
   final IRemote${className}DataSource dataSource;
 
   ${className}RepositoryImpl({required this.dataSource});
 
   @override
-  Future<Either<AppException, ${className}Response>> performAction({
+  Future<Either<Failure, ${className}Response>> performAction({
     required ${className}Params params,
   }) {
     return execute(
-      call: () => dataSource.performAction(params: params),
+      call: () async => dataSource.performAction(params: params),
     );
   }
 }
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/data/repository_impl/${fileName}_repository_impl.dart');
+''';
 
-  // ✅ Request Model (Params)
-  File('${featureDir.path}/data/models/request_models/${fileName}_params.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''class ${className}Params {
-  final String param1;
-  final String param2;
+// ---------------------------------------------------------------------------
+// Presentation templates
+// ---------------------------------------------------------------------------
 
-  ${className}Params({
-    required this.param1,
-    required this.param2,
-  });
+/// View — GetView<VM>, uses UnfocusWrapper, CustomButton.
+/// Import depth from presentation/{fileName}/views/ → 3 levels up to feature root.
+String _viewTemplate(String className, String fileName) =>
+    '''import 'package:flutter/material.dart';
+import '../../../${fileName}_exports.dart';
 
-  Map<String, dynamic> toJson() {
-    return {
-      'param1': param1,
-      'param2': param2,
-    };
+class ${className}View extends GetView<${className}ViewModel> {
+  const ${className}View({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return UnfocusWrapper(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('$className')),
+        body: Center(
+          child: Obx(
+            () => CustomButton(
+              text: 'Perform Action',
+              onPressed: controller.performAction,
+              isLoading: controller.isLoading.value,
+            ),
+          ),
+        ).paddingAll(16),
+      ),
+    );
   }
 }
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/data/models/request_models/${fileName}_params.dart');
+''';
 
-  // ✅ Response Model
-  File(
-      '${featureDir.path}/data/models/response_models/${fileName}_response.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''class ${className}Response {
-  final String id;
-  final String message;
-  final bool success;
+/// ViewModel — GetxController, injects UseCase, uses executeUseCase().
+/// Import depth from presentation/{fileName}/viewmodels/ → 3 levels up.
+String _viewmodelTemplate(String className, String fileName) =>
+    '''import 'package:flutter/material.dart';
+import '../../../${fileName}_exports.dart';
 
-  ${className}Response({
-    required this.id,
-    required this.message,
-    required this.success,
-  });
+class ${className}ViewModel extends GetxController {
+  final ${className}Usecase ${_toCamelCase(fileName)}Usecase;
 
-  factory ${className}Response.fromJson(Map<String, dynamic> json) {
-    return ${className}Response(
-      id: json['id'] ?? '',
-      message: json['message'] ?? '',
-      success: json['success'] ?? false,
+  ${className}ViewModel({required this.${_toCamelCase(fileName)}Usecase});
+
+  final RxBool isLoading = false.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    // Initialize here
+  }
+
+  Future<void> performAction() async {
+    await executeUseCase(
+      useCase: () => ${_toCamelCase(fileName)}Usecase.call(
+        const ${className}Params(param1: '', param2: ''),
+      ),
+      loadingState: isLoading,
+      onSuccess: (result) {
+        // Handle success
+      },
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'message': message,
-      'success': success,
-    };
+  @override
+  void onClose() {
+    super.onClose();
   }
 }
-''');
-  logger.success(
-      '🧱 Created: lib/features/$fileName/data/models/response_models/${fileName}_response.dart');
-}
+''';
 
-/// ---------------------------------------------------------------------------
-/// 🧩 SHARED: Create Separate Route Files (Paths, Names, Routes)
-/// ---------------------------------------------------------------------------
+/// Binding — wires datasource → repository → usecase → viewmodel.
+/// Import depth from presentation/{fileName}/dependencies/ → 3 levels up.
+String _bindingTemplate(String className, String fileName) =>
+    '''import '../../../${fileName}_exports.dart';
 
-void _createSeparateRouteFiles(
-  Directory libDir,
-  String fileName,
-  String className,
-  String viewPath,
-  Logger logger,
-) {
-  final routesDir = Directory('${libDir.path}/routes');
-  if (!routesDir.existsSync()) {
-    routesDir.createSync(recursive: true);
+class ${className}Binding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<IRemote${className}DataSource>(
+      () => Remote${className}DataSourceImpl(dioHelper: Get.find()),
+    );
+    Get.lazyPut<I${className}Repository>(
+      () => ${className}RepositoryImpl(dataSource: Get.find()),
+    );
+    Get.lazyPut<${className}Usecase>(
+      () => ${className}Usecase(repository: Get.find()),
+    );
+    Get.lazyPut<${className}ViewModel>(
+      () => ${className}ViewModel(${_toCamelCase(fileName)}Usecase: Get.find()),
+    );
   }
-
-  final routesFile = File('${routesDir.path}/routes.dart');
-  final pathsFile = File('${routesDir.path}/route_paths.dart');
-  final namesFile = File('${routesDir.path}/route_names.dart');
-
-  // ✅ 1. Update or create route_paths.dart
-  _updateRoutePaths(pathsFile, fileName, logger);
-
-  // ✅ 2. Update or create route_names.dart
-  _updateRouteNames(namesFile, fileName, logger);
-
-  // ✅ 3. Update or create routes.dart (GetX)
-  _updateRoutesFileGetX(routesFile, className, fileName, viewPath, logger);
 }
+''';
 
-void _updateRoutePaths(File pathsFile, String fileName, Logger logger) {
-  if (!pathsFile.existsSync()) {
-    pathsFile.createSync(recursive: true);
-    pathsFile.writeAsStringSync('''class RoutePaths {
-  static const String $fileName = '/$fileName';
-}
-''');
-    logger.success('🧭 Created: lib/routes/route_paths.dart');
-    return;
-  }
+// ---------------------------------------------------------------------------
+// Route helpers
+// ---------------------------------------------------------------------------
 
-  String content = pathsFile.readAsStringSync();
+void _updateRoutes(
+    Directory libDir, String fileName, String className, Logger logger) {
+  final routesDir = Directory('${libDir.path}/routes')
+    ..createSync(recursive: true);
 
-  // Check if path already exists
-  if (content.contains("static const String $fileName")) {
-    logger.warn('⚠️  Path for $fileName already exists in route_paths.dart');
-    return;
-  }
-
-  // Add new path before the closing brace
-  final closingBrace = content.lastIndexOf('}');
-  final newPath = "  static const String $fileName = '/$fileName';\n";
-  content = content.substring(0, closingBrace) +
-      newPath +
-      content.substring(closingBrace);
-
-  pathsFile.writeAsStringSync(content);
-  logger.success('🧭 Added $fileName path to route_paths.dart');
+  _updateRouteNames(
+      File('${routesDir.path}/route_names.dart'), fileName, logger);
+  _updateRoutesFile(
+      File('${routesDir.path}/routes.dart'), fileName, className, logger);
 }
 
 void _updateRouteNames(File namesFile, String fileName, Logger logger) {
   if (!namesFile.existsSync()) {
-    namesFile.createSync(recursive: true);
-    namesFile.writeAsStringSync('''class RouteNames {
-  static const String $fileName = '$fileName';
+    namesFile
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+          '''/// Single source of truth for all route identifiers.
+/// Values use path format (leading /) so they work directly with
+/// GetX navigation AND GetPage.name — no duplication needed.
+class RouteNames {
+  static const String $fileName = '/$fileName';
 }
 ''');
     logger.success('🧭 Created: lib/routes/route_names.dart');
     return;
   }
 
-  String content = namesFile.readAsStringSync();
-
-  // Check if name already exists
-  if (content.contains("static const String $fileName")) {
-    logger.warn('⚠️  Name for $fileName already exists in route_names.dart');
+  var content = namesFile.readAsStringSync();
+  if (content.contains("String $fileName")) {
+    logger.warn('⚠️  "$fileName" already exists in route_names.dart');
     return;
   }
 
-  // Add new name before the closing brace
   final closingBrace = content.lastIndexOf('}');
-  final newName = "  static const String $fileName = '$fileName';\n";
-  content = content.substring(0, closingBrace) +
-      newName +
-      content.substring(closingBrace);
-
+  content = '${content.substring(0, closingBrace)}'
+      "  static const String $fileName = '/$fileName';\n"
+      '${content.substring(closingBrace)}';
   namesFile.writeAsStringSync(content);
-  logger.success('🧭 Added $fileName name to route_names.dart');
+  logger.success('🧭 Added "$fileName" to route_names.dart');
 }
 
-void _updateRoutesFileGetX(
-  File routesFile,
-  String className,
-  String fileName,
-  String viewPath,
-  Logger logger,
-) {
-  // Determine correct import paths for Clean Architecture
-  String viewImportPath = "../$viewPath/${fileName}_view.dart";
-  String bindingImportPath =
-      "../$viewPath/../dependencies/${fileName}_binding.dart";
+void _updateRoutesFile(
+    File routesFile, String fileName, String className, Logger logger) {
+  // From lib/routes/ → lib/features/{fileName}/presentation/{fileName}/...
+  final viewImport =
+      "../features/$fileName/presentation/$fileName/views/${fileName}_view.dart";
+  final bindingImport =
+      "../features/$fileName/presentation/$fileName/dependencies/${fileName}_binding.dart";
 
   if (!routesFile.existsSync()) {
-    routesFile.createSync(recursive: true);
-    routesFile.writeAsStringSync('''import 'package:get/get.dart';
-import 'route_paths.dart';
-import '$viewImportPath';
-import '$bindingImportPath';
+    routesFile
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+          '''import 'package:get/get.dart';
+import 'route_names.dart';
+import '$viewImport';
+import '$bindingImport';
 
 class AppRoutes {
   static final List<GetPage> routes = [
     GetPage(
-      name: RoutePaths.$fileName,
+      name: RouteNames.$fileName,
       page: () => const ${className}View(),
       binding: ${className}Binding(),
     ),
   ];
-  
-  static const String initialRoute = RoutePaths.$fileName;
+
+  static const String initialRoute = RouteNames.$fileName;
 }
 ''');
-    logger.success('🧭 Created: lib/routes/routes.dart (GetX)');
+    logger.success('🧭 Created: lib/routes/routes.dart');
     return;
   }
 
-  logger.info('📝 Updating existing routes.dart file (GetX)...');
-  String content = routesFile.readAsStringSync();
-
-  // Check if route already exists
-  if (content.contains("name: RoutePaths.$fileName,") ||
-      content.contains('${className}View()')) {
-    logger.warn('⚠️  Route for $fileName already exists in routes.dart');
+  var content = routesFile.readAsStringSync();
+  if (content.contains('${className}View()') ||
+      content.contains('RouteNames.$fileName,')) {
+    logger.warn('⚠️  Route "$fileName" already exists in routes.dart');
     return;
   }
 
-  // Add imports
-  logger.info('📦 Adding imports...');
-  content = _addImportIfMissing(content, "import '$viewImportPath';");
-  content = _addImportIfMissing(content, "import '$bindingImportPath';");
-  logger.info('✅ Imports processed');
+  content = _addImport(content, "import '$viewImport';");
+  content = _addImport(content, "import '$bindingImport';");
 
-  // Find the routes list
-  logger.info('🔍 Searching for routes list...');
-  final routesListRegex = RegExp(
+  final listRegex = RegExp(
       r'static\s+final\s+List<GetPage>\s+routes\s*=\s*\[',
       multiLine: true);
-  final routesMatch = routesListRegex.firstMatch(content);
-
-  if (routesMatch == null) {
+  final match = listRegex.firstMatch(content);
+  if (match == null) {
     logger.err('❌ Could not find routes list in routes.dart');
     return;
   }
 
-  logger.info('✅ Found routes list at position ${routesMatch.start}');
-  final routesListContentStart = routesMatch.end;
-
-  // Find the matching closing bracket
-  int bracketCount = 1;
-  int routesListEnd = routesListContentStart;
-
-  for (int i = routesListContentStart; i < content.length; i++) {
-    if (content[i] == '[') {
-      bracketCount++;
-    } else if (content[i] == ']') {
-      bracketCount--;
-      if (bracketCount == 0) {
-        routesListEnd = i;
+  final listStart = match.end;
+  var depth = 1;
+  var listEnd = listStart;
+  for (var i = listStart; i < content.length; i++) {
+    if (content[i] == '[') depth++;
+    if (content[i] == ']') {
+      depth--;
+      if (depth == 0) {
+        listEnd = i;
         break;
       }
     }
   }
 
-  if (routesListEnd <= routesListContentStart) {
-    logger.err('❌ Could not find end of routes list');
-    return;
-  }
-
-  logger.info('✅ Found routes list end at position $routesListEnd');
-
-  // Extract current routes content
-  final currentRoutesContent =
-      content.substring(routesListContentStart, routesListEnd).trim();
-
-  // Create new GetPage
-  final newGetPage = '''
+  final newPage = '''
     GetPage(
-      name: RoutePaths.$fileName,
+      name: RouteNames.$fileName,
       page: () => const ${className}View(),
       binding: ${className}Binding(),
     ),''';
 
-  // Determine where to insert
-  String newRoutesContent;
-
-  if (currentRoutesContent.isEmpty) {
-    logger.info('📝 Routes list is empty, adding first route');
-    newRoutesContent = newGetPage;
-  } else {
-    logger.info('📝 Adding route to existing routes list');
-    String trimmedContent = currentRoutesContent;
-
-    // Find last non-whitespace character
-    int lastCharIndex = -1;
-    for (int i = trimmedContent.length - 1; i >= 0; i--) {
-      if (trimmedContent[i].trim().isNotEmpty) {
-        lastCharIndex = i;
-        break;
-      }
-    }
-
-    if (lastCharIndex >= 0 && trimmedContent[lastCharIndex] != ',') {
-      logger.info('📝 Adding comma to last route');
-      trimmedContent =
-          '${trimmedContent.substring(0, lastCharIndex + 1)},${trimmedContent.substring(lastCharIndex + 1)}';
-    }
-
-    newRoutesContent = '$trimmedContent\n$newGetPage';
-  }
-
-  // Reconstruct content
-  final newContent = content.substring(0, routesListContentStart) +
-      newRoutesContent +
-      content.substring(routesListEnd);
-
-  routesFile.writeAsStringSync(newContent);
-  logger.success('🧭 Added $className route to routes.dart (GetX)');
+  final before = content.substring(0, listEnd).trimRight();
+  final after = content.substring(listEnd);
+  content = '$before\n$newPage\n  $after';
+  routesFile.writeAsStringSync(content);
+  logger.success('🧭 Added "$className" route to routes.dart');
 }
 
-String _addImportIfMissing(String content, String importStatement) {
-  if (!content.contains(importStatement)) {
-    final importMatches = RegExp(r"import '.*';").allMatches(content);
-    if (importMatches.isNotEmpty) {
-      final lastImport = importMatches.last;
-      final insertPosition = lastImport.end;
-      return '${content.substring(0, insertPosition)}\n$importStatement${content.substring(insertPosition)}';
-    }
-  }
-  return content;
+String _addImport(String content, String importLine) {
+  if (content.contains(importLine)) return content;
+  final allImports =
+      RegExp(r"^import '.*';", multiLine: true).allMatches(content);
+  if (allImports.isEmpty) return '$importLine\n$content';
+  final last = allImports.last;
+  return '${content.substring(0, last.end)}\n$importLine${content.substring(last.end)}';
 }
 
-/// ---------------------------------------------------------------------------
-/// 🧩 Naming helpers
-/// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// String helpers
+// ---------------------------------------------------------------------------
 
-String _toPascalCase(String text) {
-  return text.split('_').map((word) {
-    if (word.isEmpty) return '';
-    return word[0].toUpperCase() + word.substring(1).toLowerCase();
-  }).join('');
-}
+String _toPascalCase(String text) => text
+    .split('_')
+    .map((w) =>
+        w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+    .join('');
 
-String _toSnakeCase(String text) {
-  return text
-      .replaceAllMapped(RegExp(r'[A-Z]'), (match) => '_${match.group(0)}')
-      .toLowerCase()
-      .replaceAll(RegExp(r'^_'), '');
-}
+String _toSnakeCase(String text) => text
+    .replaceAllMapped(
+        RegExp(r'[A-Z]'), (m) => '_${m.group(0)!.toLowerCase()}')
+    .replaceAll(RegExp(r'^_'), '');
 
 String _toCamelCase(String text) {
   final words = text.split('_');
   if (words.isEmpty) return '';
-  return words.first.toLowerCase() +
-      words.skip(1).map((word) {
-        if (word.isEmpty) return '';
-        return word[0].toUpperCase() + word.substring(1).toLowerCase();
-      }).join('');
+  return words.first +
+      words
+          .skip(1)
+          .map((w) =>
+              w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
+          .join('');
 }

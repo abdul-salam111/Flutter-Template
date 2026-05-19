@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_template/app_exports.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../theme/theme_exports.dart';
 import 'loading_indicator.dart';
 
 class CustomButton extends StatelessWidget {

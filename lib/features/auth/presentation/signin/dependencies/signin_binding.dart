@@ -1,3 +1,5 @@
+import 'package:get/get.dart';
+
 import '../../../auth_exports.dart';
 
 class SigninBinding extends Bindings {

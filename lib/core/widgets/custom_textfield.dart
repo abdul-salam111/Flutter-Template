@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'package:iconsax/iconsax.dart';
 
-import '../../app_exports.dart';
+import '../theme/theme_exports.dart';
+import '../utils/utils_exports.dart';
+
+
 
 class CustomTextFormField extends StatefulWidget {
   final String? hintText;
@@ -21,12 +24,14 @@ class CustomTextFormField extends StatefulWidget {
   final bool isRequired;
   final int labelFontSize;
   final bool readOnly;
+  final TextCapitalization textCapitalization;
 
   const CustomTextFormField({
     super.key,
     this.hintText,
     this.label,
     this.readOnly = false,
+    this.textCapitalization = TextCapitalization.none,
     this.prefixIcon,
     this.isRequired = false,
     this.fillColor,
@@ -95,7 +100,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         // Text Form Field
         TextFormField(
           autofocus: false,
-          textCapitalization: TextCapitalization.words,
+          textCapitalization: widget.textCapitalization,
           readOnly: widget.readOnly,
           style: context.bodySmall.copyWith(color: context.textPrimary),
           controller: widget.controller,

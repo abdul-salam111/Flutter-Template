@@ -7,293 +7,145 @@ import '../exceptions/app_exceptions.dart';
 class DioHelper {
   final Dio dio;
 
-  // Constructor injection
   DioHelper(this.dio);
 
-  Options get options => Options(
-    receiveDataWhenStatusError: true,
-    contentType: "application/json",
-    responseType: ResponseType.json,
-  );
+  Options get _jsonOptions => Options(
+        receiveDataWhenStatusError: true,
+        contentType: 'application/json',
+        responseType: ResponseType.json,
+      );
+
+  // ── GET ──────────────────────────────────────────────────────────────────
 
   Future<dynamic> getApi({
     required String url,
-    bool isAuthRequired = false,
-    String? authToken,
+    Map<String, dynamic>? queryParameters,
     Object? requestBody,
   }) async {
-    Options requestOptions = isAuthRequired
-        ? options.copyWith(
-            headers: {
-              ...?options.headers,
-              "Authorization": "Bearer $authToken",
-            },
-          )
-        : options;
-
     try {
-      Response response = await dio.get(
+      final response = await dio.get(
         url,
-        options: requestOptions,
+        queryParameters: queryParameters,
         data: requestBody,
+        options: _jsonOptions,
       );
       return response.data;
-    } on DioException catch (error) {
-      _handleDioError(error);
+    } on DioException catch (e) {
+      _handleDioError(e);
       rethrow;
-    } catch (error) {
-      throw FetchDataException(error.toString());
+    } catch (e) {
+      throw FetchDataException(e.toString());
     }
   }
+
+  // ── POST ─────────────────────────────────────────────────────────────────
 
   Future<dynamic> postApi({
     required String url,
-    bool isAuthRequired = false,
-    String? authToken,
     Object? requestBody,
   }) async {
-    Options requestOptions = isAuthRequired
-        ? options.copyWith(
-            headers: {
-              ...?options.headers,
-              "Authorization": "Bearer $authToken",
-            },
-          )
-        : options;
-
     try {
-      Response response = await dio.post(
+      final response = await dio.post(
         url,
         data: requestBody,
-        options: requestOptions,
+        options: _jsonOptions,
       );
       return response.data;
-    } on DioException catch (error) {
-      _handleDioError(error);
+    } on DioException catch (e) {
+      _handleDioError(e);
       rethrow;
-    } catch (error) {
-      throw FetchDataException(error.toString());
+    } catch (e) {
+      throw FetchDataException(e.toString());
     }
   }
+
+  // ── PUT ──────────────────────────────────────────────────────────────────
 
   Future<dynamic> putApi({
     required String url,
-    bool isAuthRequired = false,
     Object? requestBody,
-    String? authToken,
   }) async {
-    Options requestOptions = isAuthRequired
-        ? options.copyWith(
-            headers: {
-              ...?options.headers,
-              "Authorization": "Bearer $authToken",
-            },
-          )
-        : options;
-
     try {
-      Response response = await dio.put(
+      final response = await dio.put(
         url,
-        options: requestOptions,
         data: requestBody,
+        options: _jsonOptions,
       );
       return response.data;
-    } on DioException catch (error) {
-      _handleDioError(error);
+    } on DioException catch (e) {
+      _handleDioError(e);
       rethrow;
-    } catch (error) {
-      throw FetchDataException(error.toString());
+    } catch (e) {
+      throw FetchDataException(e.toString());
     }
   }
+
+  // ── PATCH ────────────────────────────────────────────────────────────────
 
   Future<dynamic> patchApi({
     required String url,
-    bool isAuthRequired = false,
     Object? requestBody,
-    String? authToken,
   }) async {
-    Options requestOptions = isAuthRequired
-        ? options.copyWith(
-            headers: {
-              ...?options.headers,
-              "Authorization": "Bearer $authToken",
-            },
-          )
-        : options;
-
     try {
-      Response response = await dio.patch(
+      final response = await dio.patch(
         url,
-        options: requestOptions,
         data: requestBody,
+        options: _jsonOptions,
       );
       return response.data;
-    } on DioException catch (error) {
-      _handleDioError(error);
+    } on DioException catch (e) {
+      _handleDioError(e);
       rethrow;
-    } catch (error) {
-      throw FetchDataException(error.toString());
+    } catch (e) {
+      throw FetchDataException(e.toString());
     }
   }
+
+  // ── DELETE ───────────────────────────────────────────────────────────────
 
   Future<dynamic> deleteApi({
     required String url,
-    bool isAuthRequired = false,
+    Map<String, dynamic>? queryParameters,
     Object? requestBody,
-    String? authToken,
   }) async {
-    Options requestOptions = isAuthRequired
-        ? options.copyWith(
-            headers: {
-              ...?options.headers,
-              "Authorization": "Bearer $authToken",
-            },
-          )
-        : options;
-
     try {
-      Response response = await dio.delete(
+      final response = await dio.delete(
         url,
-        options: requestOptions,
+        queryParameters: queryParameters,
         data: requestBody,
+        options: _jsonOptions,
       );
       return response.data;
-    } on DioException catch (error) {
-      _handleDioError(error);
-    } catch (error) {
-      return null;
-    }
-  }
-
-  void _handleDioError(DioException error) {
-    // Handle HTTP status codes first
-    final statusCode = error.response?.statusCode;
-
-    if (statusCode != null) {
-      final errorMessage = _extractErrorMessage(error.response);
-
-      switch (statusCode) {
-        case 400:
-          throw BadRequestException(errorMessage ?? 'Bad request');
-        case 401:
-          throw UnauthorizedException(errorMessage ?? 'Unauthorized access');
-        case 403:
-          throw ForbiddenException(errorMessage ?? 'Access forbidden');
-        case 404:
-          throw NotFoundException(errorMessage ?? 'Resource not found');
-        case 405:
-          throw MethodNotAllowedException(errorMessage ?? 'Method not allowed');
-        case 408:
-          throw RequestTimeoutException(errorMessage ?? 'Request timeout');
-        case 422:
-          throw InvalidInputException(errorMessage ?? 'Invalid input data');
-        case 429:
-          throw TooManyRequestsException(errorMessage ?? 'Too many requests');
-        case 500:
-          throw InternalServerErrorException(
-            errorMessage ?? 'Internal server error',
-          );
-        case 502:
-          throw BadRequestException(errorMessage ?? 'Bad gateway');
-        case 503:
-          throw ServiceUnavailableException(
-            errorMessage ?? 'Service unavailable',
-          );
-        case 504:
-          throw RequestTimeoutException(errorMessage ?? 'Gateway timeout');
-        default:
-          // Handle other 4xx errors
-          if (statusCode >= 400 && statusCode < 500) {
-            throw BadRequestException(
-              errorMessage ?? 'Client error: $statusCode',
-            );
-          }
-          // Handle other 5xx errors
-          if (statusCode >= 500) {
-            throw InternalServerErrorException(
-              errorMessage ?? 'Server error: $statusCode',
-            );
-          }
-      }
-    }
-
-    // Handle DioException types (connection issues, timeouts, etc.)
-    switch (error.type) {
-      case DioExceptionType.connectionTimeout:
-      case DioExceptionType.sendTimeout:
-      case DioExceptionType.receiveTimeout:
-        throw RequestTimeoutException(error.message ?? 'Request timeout');
-      case DioExceptionType.badResponse:
-        throw FetchDataException(error.message ?? 'Bad response from server');
-      case DioExceptionType.cancel:
-        throw FetchDataException('Request cancelled');
-      case DioExceptionType.connectionError:
-        throw NoInternetException(error.message ?? 'No internet connection');
-      case DioExceptionType.badCertificate:
-        throw BadRequestException(error.message ?? 'SSL certificate error');
-      case DioExceptionType.unknown:
-        throw FetchDataException(error.message ?? 'Unknown error occurred');
-    }
-  }
-
-  /// Extract error message from response
-  String? _extractErrorMessage(Response? response) {
-    if (response?.data == null) return null;
-
-    try {
-      final data = response!.data;
-
-      // Handle different response formats
-      if (data is Map) {
-        // Try common error message keys
-        return data['message'] as String? ??
-            data['error'] as String? ??
-            data['msg'] as String? ??
-            data['detail'] as String? ??
-            data['errorMessage'] as String?;
-      } else if (data is String) {
-        return data;
-      }
+    } on DioException catch (e) {
+      _handleDioError(e);
+      rethrow;
     } catch (e) {
-      // If parsing fails, return null
-      return null;
+      throw FetchDataException(e.toString());
     }
-
-    return null;
   }
 
-  /// Send multipart request with files
+  // ── MULTIPART ────────────────────────────────────────────────────────────
+
   Future<dynamic> sendMultipartRequest({
     required String url,
     Map<String, dynamic>? fields,
     List<FileUploadModel>? files,
-    bool isAuthRequired = false,
-    String? authToken,
     ProgressCallback? onSendProgress,
   }) async {
     try {
-      // Create FormData
-      FormData formData = FormData();
+      final formData = FormData();
 
-      // Add text fields
-      if (fields != null) {
-        fields.forEach((key, value) {
-          formData.fields.add(MapEntry(key, value.toString()));
-        });
-      }
+      fields?.forEach((key, value) {
+        formData.fields.add(MapEntry(key, value.toString()));
+      });
 
-      // Add files
-      if (files != null && files.isNotEmpty) {
-        for (var fileModel in files) {
-          File file = File(fileModel.filePath);
-
-          // Check if file exists
+      if (files != null) {
+        for (final fileModel in files) {
+          final file = File(fileModel.filePath);
           if (!await file.exists()) {
-            throw Exception('File not found: ${fileModel.filePath}');
+            throw FetchDataException('File not found: ${fileModel.filePath}');
           }
-
-          String fileName = fileModel.fileName ?? file.path.split('/').last;
-
+          final fileName = fileModel.fileName ?? file.path.split('/').last;
           formData.files.add(
             MapEntry(
               fileModel.fieldName,
@@ -307,102 +159,111 @@ class DioHelper {
         }
       }
 
-      // Set up options - DON'T set Content-Type manually, let Dio handle it
-      Options requestOptions = Options(
-        headers: {
-          if (isAuthRequired && authToken != null)
-            "Authorization": "Bearer $authToken",
-        },
-      );
-
-      // Make the request
-      Response response = await dio.post(
+      final response = await dio.post(
         url,
         data: formData,
-        options: requestOptions,
         onSendProgress: onSendProgress,
       );
-
       return response.data;
-    } on DioException catch (error) {
-      _handleDioError(error);
-    } catch (error) {
+    } on DioException catch (e) {
+      _handleDioError(e);
       rethrow;
+    } catch (e) {
+      throw FetchDataException(e.toString());
     }
   }
 
-  /// Alternative method for single file upload
   Future<dynamic> uploadSingleFile({
     required String url,
     required String fieldName,
     required String filePath,
     Map<String, dynamic>? additionalFields,
-    bool isAuthRequired = false,
-    String? authToken,
     ProgressCallback? onSendProgress,
-  }) async {
+  }) {
     return sendMultipartRequest(
       url: url,
       fields: additionalFields,
       files: [FileUploadModel(fieldName: fieldName, filePath: filePath)],
-      isAuthRequired: isAuthRequired,
-      authToken: authToken,
       onSendProgress: onSendProgress,
     );
   }
 
-  /// Upload multiple files under the same field name
   Future<dynamic> uploadMultipleFiles({
     required String url,
     required String fieldName,
     required List<String> filePaths,
     Map<String, dynamic>? additionalFields,
-    bool isAuthRequired = false,
-    String? authToken,
     ProgressCallback? onSendProgress,
-  }) async {
+  }) {
     return sendMultipartRequest(
       url: url,
       fields: additionalFields,
       files: filePaths
-          .map((path) => FileUploadModel(fieldName: fieldName, filePath: path))
+          .map((p) => FileUploadModel(fieldName: fieldName, filePath: p))
           .toList(),
-      isAuthRequired: isAuthRequired,
-      authToken: authToken,
       onSendProgress: onSendProgress,
     );
   }
 
-  /// DEPRECATED - Use sendMultipartRequest instead
-  @Deprecated(
-    'Use sendMultipartRequest, uploadSingleFile, or uploadMultipleFiles instead',
-  )
-  Future<dynamic> multiPartRequest({
-    required String url,
-    required Object requestBody,
-    bool isAuthRequired = false,
-    String? authToken,
-  }) async {
-    Options requestOptions = Options(
-      headers: {
-        if (isAuthRequired && authToken != null)
-          "Authorization": "Bearer $authToken",
-      },
-    );
+  // ── ERROR HANDLING ───────────────────────────────────────────────────────
 
-    try {
-      Response response = await dio.post(
-        url,
-        data: requestBody,
-        options: requestOptions,
-      );
-      return response.data;
-    } on DioException catch (error) {
-      _handleDioError(error);
-      rethrow;
-    } catch (error) {
-      throw FetchDataException(error.toString());
+  void _handleDioError(DioException error) {
+    final statusCode = error.response?.statusCode;
+
+    if (statusCode != null) {
+      final msg = _extractErrorMessage(error.response);
+      switch (statusCode) {
+        case 400: throw BadRequestException(msg ?? 'Bad request');
+        case 401: throw UnauthorizedException(msg ?? 'Unauthorized');
+        case 403: throw ForbiddenException(msg ?? 'Access forbidden');
+        case 404: throw NotFoundException(msg ?? 'Resource not found');
+        case 405: throw MethodNotAllowedException(msg ?? 'Method not allowed');
+        case 408: throw RequestTimeoutException(msg ?? 'Request timeout');
+        case 422: throw InvalidInputException(msg ?? 'Invalid input');
+        case 429: throw TooManyRequestsException(msg ?? 'Too many requests');
+        case 500: throw InternalServerErrorException(msg ?? 'Internal server error');
+        case 502: throw InternalServerErrorException(msg ?? 'Bad gateway');
+        case 503: throw ServiceUnavailableException(msg ?? 'Service unavailable');
+        case 504: throw RequestTimeoutException(msg ?? 'Gateway timeout');
+        default:
+          if (statusCode >= 400 && statusCode < 500) {
+            throw BadRequestException(msg ?? 'Client error: $statusCode');
+          }
+          throw InternalServerErrorException(msg ?? 'Server error: $statusCode');
+      }
     }
+
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        throw RequestTimeoutException(error.message ?? 'Request timeout');
+      case DioExceptionType.cancel:
+        throw FetchDataException('Request cancelled');
+      case DioExceptionType.connectionError:
+        throw NoInternetException(error.message ?? 'No internet connection');
+      case DioExceptionType.badCertificate:
+        throw BadRequestException(error.message ?? 'SSL certificate error');
+      case DioExceptionType.badResponse:
+      case DioExceptionType.unknown:
+        throw FetchDataException(error.message ?? 'Unknown error');
+    }
+  }
+
+  String? _extractErrorMessage(Response? response) {
+    if (response?.data == null) return null;
+    try {
+      final data = response!.data;
+      if (data is Map) {
+        return data['message'] as String? ??
+            data['error'] as String? ??
+            data['msg'] as String? ??
+            data['detail'] as String? ??
+            data['errorMessage'] as String?;
+      }
+      if (data is String) return data;
+    } catch (_) {}
+    return null;
   }
 }
 
@@ -412,7 +273,7 @@ class FileUploadModel {
   final String? fileName;
   final MediaType? contentType;
 
-  FileUploadModel({
+  const FileUploadModel({
     required this.fieldName,
     required this.filePath,
     this.fileName,
