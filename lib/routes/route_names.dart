@@ -4,7 +4,5 @@
 class RouteNames {
   static const String splash = '/';
   static const String signin = '/signin';
-  // Add new routes here as the app grows:
-  // static const String home    = '/home';
-  // static const String profile = '/profile';
+
 }
