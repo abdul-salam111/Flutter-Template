@@ -7,6 +7,7 @@ import 'package:flutter_template/core/local_storage/storage.dart';
 class ThemeController extends GetxController {
   static ThemeController get to => Get.find();
 
+  final _storage = LocalStorage();
   final String _key = StorageKeys.isDarkMode;
 
   final RxBool _isDarkMode = false.obs;
@@ -24,7 +25,7 @@ class ThemeController extends GetxController {
   /// Public awaitable version — call this from AppBindings to block until
   /// the persisted theme is restored before the first frame is drawn.
   Future<void> loadTheme() async {
-    final value = await storage.readValues(_key);
+    final value = await _storage.readValues(_key);
     _isDarkMode.value = (value == 'true');
     _updateSystemUIOverlay();
   }
@@ -32,14 +33,14 @@ class ThemeController extends GetxController {
   // Toggle theme
   Future<void> toggleTheme() async {
     _isDarkMode.value = !_isDarkMode.value;
-    await storage.setValues(_key, _isDarkMode.value.toString());
+    await _storage.setValues(_key, _isDarkMode.value.toString());
     _updateSystemUIOverlay();
   }
 
   // Set a specific theme
   Future<void> setTheme(bool isDark) async {
     _isDarkMode.value = isDark;
-    await storage.setValues(_key, isDark.toString());
+    await _storage.setValues(_key, isDark.toString());
     _updateSystemUIOverlay();
   }
 
