@@ -1,63 +1,18 @@
-// Generated file - exports all library files
-// Run: mason make export_generator to update
-
 // External packages
 export 'package:fpdart/fpdart.dart' hide State;
 export 'package:get/get.dart';
 export 'package:google_fonts/google_fonts.dart';
 export 'package:iconsax/iconsax.dart';
 
-// Project files
-export 'core/app_dependencies.dart';
-export 'core/constants/api_endpoints.dart';
-export 'core/constants/app_conts.dart';
-export 'core/constants/app_icons.dart';
-export 'core/constants/app_images.dart';
-export 'core/local_storage/storage.dart';
-export 'core/networks/exceptions/app_exceptions.dart';
-export 'core/networks/network_manager/dio_helper.dart';
-export 'core/networks/network_manager/injection_container.dart';
-export 'core/networks/network_manager/prints.dart';
-export 'core/services/session_manager.dart';
-export 'core/services/splash_services.dart';
-export 'core/shared/datasource/base_datasource.dart';
-export 'core/shared/domain/repository/base_repository.dart';
-export 'core/shared/domain/usecase/base_usecase.dart';
-export 'core/shared/domain/usecase/execute_usecase.dart';
-export 'core/theme/colors.dart';
-export 'core/theme/theme.dart';
-export 'core/theme/theme_controller.dart';
-export 'core/theme/theme_utils.dart';
-export 'core/utils/apptoast_utils.dart';
-export 'core/utils/currency_utils.dart';
-export 'core/utils/date_utils.dart';
-export 'core/utils/extensions.dart';
-export 'core/utils/file_picker.dart';
-export 'core/utils/math_utils.dart';
-export 'core/utils/type_conversion.dart';
-export 'core/utils/validators.dart';
-export 'core/utils/widget_utils.dart';
-export 'core/widgets/app_logo.dart';
-export 'core/widgets/custom_appbar.dart';
-export 'core/widgets/custom_button.dart';
-export 'core/widgets/custom_dropdown_textfield.dart';
-export 'core/widgets/custom_searchfield.dart';
-export 'core/widgets/custom_textfield.dart';
-export 'core/widgets/loading_indicator.dart';
-export 'core/widgets/loading_popup.dart';
-export 'core/widgets/widgets.dart';
-export 'features/auth/data/datasources/auth_remote_datasource.dart';
-export 'features/auth/data/models/request_models/login_user/login_user_by_id.dart';
-export 'features/auth/data/models/response_models/user_token/user_token.dart';
-export 'features/auth/data/repository_impl/auth_repository_impl.dart';
-export 'features/auth/domain/entities/signin_entity.dart';
-export 'features/auth/domain/repositories/i_auth_repository.dart';
-export 'features/auth/domain/usecases/signin_usecase.dart';
-export 'features/auth/presentation/signin/dependencies/signin_binding.dart';
-export 'features/auth/presentation/signin/viewmodels/signin_viewmodel.dart';
-export 'features/auth/presentation/signin/views/signin_view.dart';
-export 'features/splash/splash_view.dart';
-export 'main.dart';
-export 'routes/route_names.dart';
-export 'routes/route_paths.dart';
-export 'routes/routes.dart';
+// Core — each folder has its own barrel
+export 'core/constants/constants_exports.dart';
+export 'core/local_storage/local_storage_exports.dart';
+export 'core/networks/networks_exports.dart';
+export 'core/services/services_exports.dart';
+export 'core/shared/shared_exports.dart';
+export 'core/theme/theme_exports.dart';
+export 'core/utils/utils_exports.dart';
+export 'core/widgets/widgets_exports.dart';
+
+// Routes
+export 'routes/routes_exports.dart';

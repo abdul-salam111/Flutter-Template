@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import '../../app_exports.dart';
+// TODO: Architecture violation — core should not import from a feature's data layer.
+// Resolve by extracting AuthToken to core/shared/domain/entities/ in a future refactor.
+import '../../features/auth/data/models/response_models/user_token/user_token.dart';
 
 class SessionController {
   UserToken getUserDetails = UserToken();

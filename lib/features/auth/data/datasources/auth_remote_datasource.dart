@@ -1,4 +1,4 @@
-import '../../../../app_exports.dart';
+import '../../auth_exports.dart';
 
 abstract interface class IRemoteAuthDataSource {
   Future<UserToken> loginUserById({required LoginUserById loginUserById});

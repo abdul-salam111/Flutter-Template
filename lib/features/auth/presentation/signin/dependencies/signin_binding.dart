@@ -1,4 +1,4 @@
-import '../../../../../app_exports.dart';
+import '../../../auth_exports.dart';
 
 class SigninBinding extends Bindings {
   @override
