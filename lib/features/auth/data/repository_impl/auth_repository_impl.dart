@@ -6,11 +6,18 @@ class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
   AuthRepositoryImpl({required this.dataSource});
 
   @override
-  Future<Either<AppException, UserToken>> signinUserById({
+  Future<Either<AppException, UserSession>> signinUserById({
     required LoginUserById loginUserById,
   }) {
     return execute(
-      call: () => dataSource.loginUserById(loginUserById: loginUserById),
+      call: () async {
+        final dto = await dataSource.loginUserById(loginUserById: loginUserById);
+        return UserSession(
+          accessToken: dto.accessToken ?? '',
+          refreshToken: dto.refreshToken,
+          tokenType: dto.tokenType,
+        );
+      },
     );
   }
 }

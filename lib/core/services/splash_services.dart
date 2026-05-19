@@ -1,27 +1,22 @@
-import 'dart:async';
-
-import 'package:flutter/material.dart';
-
 import '../../app_exports.dart';
 
 class SplashServices {
-  void isLoggedIn(BuildContext context) {
-    Future.delayed(Duration(seconds: 2), () {
-      checkLoginStatus(context);
-    });
+  void isLoggedIn() {
+    Future.delayed(const Duration(seconds: 2), checkLoginStatus);
   }
 
-  Future<void> checkLoginStatus(BuildContext context) async {
+  Future<void> checkLoginStatus() async {
     try {
-      await SessionController().getUserfromSharedpref();
+      await SessionController.instance.loadSession();
 
-      if (SessionController().islogin == true) {
-        Get.offAllNamed(RouteNames.signin);
+      if (SessionController.instance.isLoggedIn) {
+        // TODO: Replace with your authenticated home route
+        Get.offAllNamed(RoutePaths.signin);
       } else {
-        Get.offAllNamed(RouteNames.signin);
+        Get.offAllNamed(RoutePaths.signin);
       }
     } catch (e) {
-      debugPrint('Error in checkLoginStatus: $e');
+      Get.offAllNamed(RoutePaths.signin);
     }
   }
 }

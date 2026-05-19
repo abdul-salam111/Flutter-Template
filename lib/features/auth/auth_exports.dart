@@ -2,7 +2,6 @@
 export '../../app_exports.dart';
 
 // Domain
-export 'domain/entities/signin_entity.dart';
 export 'domain/repositories/i_auth_repository.dart';
 export 'domain/usecases/signin_usecase.dart';
 

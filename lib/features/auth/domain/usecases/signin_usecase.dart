@@ -1,12 +1,12 @@
 import '../../auth_exports.dart';
 
-class SigninUsecase implements Usecase<UserToken, LoginUserById> {
+class SigninUsecase implements Usecase<UserSession, LoginUserById> {
   final IAuthRepository repository;
 
   SigninUsecase({required this.repository});
 
   @override
-  Future<Either<AppException, UserToken>> call(LoginUserById loginUserById) {
+  Future<Either<AppException, UserSession>> call(LoginUserById loginUserById) {
     return repository.signinUserById(loginUserById: loginUserById);
   }
 }

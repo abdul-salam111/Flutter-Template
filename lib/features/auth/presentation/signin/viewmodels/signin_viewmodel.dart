@@ -6,10 +6,11 @@ class SigninViewModel extends GetxController {
   final SigninUsecase signinUsecase;
 
   SigninViewModel({required this.signinUsecase});
+
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
-  final Rx<UserToken> data = UserToken().obs;
+  final Rx<UserSession?> session = Rx(null);
   final RxBool isLoading = false.obs;
 
   Future<void> signinUserById() async {
@@ -21,15 +22,17 @@ class SigninViewModel extends GetxController {
         ),
       ),
       loadingState: isLoading,
-      onSuccess: (result) {
-        data.value = result;
+      onSuccess: (result) async {
+        session.value = result;
+        await SessionController.instance.saveSession(result);
       },
     );
   }
 
   @override
   void onClose() {
-    // Clean up resources
+    emailController.dispose();
+    passwordController.dispose();
     super.onClose();
   }
 }

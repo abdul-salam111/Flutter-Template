@@ -15,7 +15,7 @@ class _SplashViewState extends State<SplashView> {
   void initState() {
     super.initState();
     splashServices = SplashServices();
-    splashServices.isLoggedIn(context);
+    splashServices.isLoggedIn();
   }
 
   @override

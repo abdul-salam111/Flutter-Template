@@ -1,42 +1,44 @@
-import 'dart:convert';
-
 import '../../app_exports.dart';
-// TODO: Architecture violation — core should not import from a feature's data layer.
-// Resolve by extracting AuthToken to core/shared/domain/entities/ in a future refactor.
-import '../../features/auth/data/models/response_models/user_token/user_token.dart';
 
 class SessionController {
-  UserToken getUserDetails = UserToken();
-
   static final SessionController _session = SessionController._internal();
-  bool islogin = false;
-  String? userId;
   SessionController._internal();
 
   static SessionController get instance => _session;
+  factory SessionController() => _session;
 
-  factory SessionController() {
-    return _session;
-  }
+  UserSession currentSession = UserSession.empty;
+  bool get isLoggedIn => currentSession.isValid;
 
-  Future<void> saveUserInStorage(UserToken user) async {
-    await storage.setValues(StorageKeys.userDetails, jsonEncode(user));
-    await storage.setValues(StorageKeys.loggedIn, 'true');
-    await storage.setValues(StorageKeys.token, user.accessToken.toString());
-  }
-
-  Future<void> getUserfromSharedpref() async {
-    try {
-      final userData = await storage.readValues(StorageKeys.userDetails);
-      if (userData != null) {
-        SessionController().getUserDetails = UserToken.fromJson(
-          jsonDecode(userData),
-        );
-      }
-      final isLoggedIn = await storage.readValues(StorageKeys.loggedIn);
-      SessionController().islogin = (isLoggedIn == 'true' ? true : false);
-    } catch (e) {
-      throw Exception(e);
+  Future<void> saveSession(UserSession session) async {
+    currentSession = session;
+    await storage.setValues(StorageKeys.token, session.accessToken);
+    if (session.refreshToken != null) {
+      await storage.setValues(StorageKeys.refreshToken, session.refreshToken!);
     }
+    await storage.setValues(StorageKeys.loggedIn, 'true');
+  }
+
+  Future<void> loadSession() async {
+    final token = await storage.readValues(StorageKeys.token);
+    final refreshToken = await storage.readValues(StorageKeys.refreshToken);
+    final isLoggedIn = await storage.readValues(StorageKeys.loggedIn);
+
+    if (token != null && isLoggedIn == 'true') {
+      currentSession = UserSession(
+        accessToken: token,
+        refreshToken: refreshToken,
+      );
+    } else {
+      currentSession = UserSession.empty;
+    }
+  }
+
+  Future<void> clearSession() async {
+    currentSession = UserSession.empty;
+    await storage.clearValues(StorageKeys.token);
+    await storage.clearValues(StorageKeys.refreshToken);
+    await storage.clearValues(StorageKeys.loggedIn);
+    await storage.clearValues(StorageKeys.userDetails);
   }
 }
