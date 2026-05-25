@@ -536,48 +536,125 @@ appLogger.d('debug message');   // from core/networks/network_manager/app_logger
 ```dart
 // DateTime checks & formatting
 date.isToday() / date.isYesterday() / date.isPast() / date.isFuture()
+date.isSameDay(other) / date.isWeekend() / date.isThisWeek()
 date.formatted          // "Jan 15, 2024"
+date.formattedLong      // "January 15, 2024"
 date.timeAgo            // "2 hours ago"
 date.timeAgoShort       // "2h ago"
+date.timeUntil          // "in 3 days"
 date.time12Hour         // "10:30 AM"
-date.startOfDay() / date.startOfWeek() / date.startOfMonth()
-date.addDays(7) / date.addBusinessDays(5)
+date.timeOnly           // "14:30"
+date.fullFormat         // "15 Jan 2024, 10:30 AM"
+date.format('dd/MM/yyyy') // custom pattern
+date.dayName / date.shortDayName   // "Monday" / "Mon"
+date.monthName / date.shortMonthName  // "January" / "Jan"
+date.startOfDay() / date.endOfDay()
+date.startOfWeek() / date.startOfMonth() / date.startOfQuarter()
+date.addDays(7) / date.subtractDays(3)
+date.addMonths(1) / date.addYears(1)
+date.addBusinessDays(5) / date.nextBusinessDay
+date.getAge()            // years since date
+date.differenceInDays(other) / date.differenceInMonths(other)
+date.daysInMonth / date.weekOfYear / date.quarter
+date.isLeapYear
+date.copyWith(year: 2025, month: 1)
 
-// Parsing
-'2024-01-15'.toDateTime          // DateTime?
-'15/01/2024'.parseCommonDate     // tries common formats
-5.days / 2.hours / 30.minutes   // Duration from int
+// Nullable DateTime
+date?.orNow              // DateTime (now if null)
+date?.timeAgoOrEmpty     // "" if null
+date?.isNullOrPast       // bool
+date?.isNullOrFuture     // bool
+date?.formatOrEmpty('dd/MM/yyyy')
+
+// Duration formatting
+duration.formatted       // "01:30:00"
+duration.formattedShort  // "1h 30m"
+duration.readable        // "1 hour"
+
+// int → Duration
+5.days / 2.hours / 30.minutes / 10.seconds / 500.milliseconds
+
+// num → duration string
+90.asMinutesSeconds      // "01:30"
+3661.asDuration          // "1h 1m 1s"
+
+// String parsing
+'2024-01-15'.toDateTime        // DateTime?
+'15/01/2024'.parseCommonDate   // tries 6 common formats
+'2024-01-15'.isValidDate       // bool
+'2024-01-15'.parseDate('yyyy-MM-dd')
 ```
 
 ### Currency & numbers (`currency_utils.dart`, `math_utils.dart`) — extensions on `num`/`String`
 ```dart
-1000.withCommas         // "1,000"
-1000.asCurrency         // "$1,000.00"
-1500.asCompact          // "1.5K"
-1000.asPKR              // "₨1,000"
-1000.formatCurrency(symbol: '€')
-'$1,000.50'.parseCurrency  // 1000.5
+// Currency formatting
+1000.withCommas             // "1,000"
+1000.asCurrency             // "$1,000.00"
+1000.asPrice                // "1,000"  (no decimals if whole number)
+1500.asCompact              // "1.5K"
+1500.asCompactCurrency      // "$1.5K"
+1500.asSocialCount          // "1.5k"  (lowercase, social style)
+1000.asPKR                  // "₨1,000"
+1000.asEUR                  // "€1,000.00"
+1000.asGBP                  // "£1,000.00"
+1000.formatCurrency(symbol: '₹', decimalDigits: 0)
+1000.formatPrice(symbol: '₹')
 
-0.75.asPercentage       // "75%"
-0.05.asPercentageWithSign  // "+5%"
-10.99.to2Decimals       // "10.99"
-1048576.asFileSize      // "1.00 MB"
-3.asPosition            // "3rd"
+// Percentage & decimals
+0.75.asPercentage           // "75%"
+0.05.asPercentageWithSign   // "+5%"
+0.756.toPercentage(decimals: 1)  // "75.6%"
+10.99.to2Decimals           // "10.99"
+10.99.to0Decimals           // "11"
+10.50.withoutTrailingZeros  // "10.5"
+10.6.rounded / 10.1.roundedUp / 10.9.roundedDown
+
+// File size
+1048576.asFileSize          // "1.00 MB"
+1073741824.toFileSize(decimals: 1)  // "1.0 GB"
+
+// Ordinal
+3.asPosition                // "3rd"  (1st, 2nd, 3rd, 4th…)
+
+// Validation
+n.isBetween(0, 100)
+n.isPositive / n.isNegative / n.isZero / n.isEven / n.isOdd
+n.clampValue(0, 255)
+
+// Nullable num
+num?.orZero                 // 0 if null
+num?.orDefault(99)
+num?.asCurrencyOrEmpty      // "" if null
+num?.withCommasOrEmpty      // "" if null
+num?.isNullOrZero           // bool
+
+// String → number
+'1,000'.parseNumber         // 1000  (int?, strips commas)
+'$1,000.50'.parseCurrency   // 1000.5  (double?, strips symbols)
+'42'.toIntOrNull            // int?
+'3.14'.toDoubleOrNull       // double?
+'42'.toIntOr(0)
+'bad'.toDoubleOr(0.0)
 ```
 
 ### Safe type conversion (`type_conversion.dart`) — top-level functions
 ```dart
-safeToInt(dynamic)      // null / wrong type → 0
-safeToDouble(dynamic)
-safeToString(dynamic)
-safeToBool(dynamic)     // handles "true"/"1"/"yes"
-safeToList<T>(dynamic)
-safeToMap<K,V>(dynamic)
-safeToDateTime(dynamic) // String ISO or int epoch → DateTime?
-safeToColor(dynamic)    // int ARGB or "#RRGGBB" → Color?
-safeToEnum<T>(dynamic, enumValues)
-safeJsonDecode(dynamic) / safeJsonEncode(dynamic)
-safeGetNested<T>(map, ['key', 'nested'])
+safeToInt(dynamic)                    // null / wrong type → 0
+safeToDouble(dynamic)                 // → 0.0
+safeToString(dynamic, defaultValue: '') 
+safeToBool(dynamic)                   // handles "true" / "1" / "yes"
+safeToNum(dynamic)                    // → 0
+safeToList<T>(dynamic)                // → []
+safeToMap<K, V>(dynamic)              // → {}
+safeToDateTime(dynamic)               // String ISO or int epoch → DateTime?
+safeToColor(dynamic)                  // int ARGB or "#RRGGBB" → Color?
+safeToDuration(dynamic)               // int ms or Duration → Duration?
+safeToEnum<T>(dynamic, MyEnum.values) // string or index → enum value
+safeAs<T>(dynamic)                    // safe cast → T?
+safeJsonDecode(dynamic)               // JSON string → dynamic (null on error)
+safeJsonEncode(dynamic)               // object → JSON String?
+safeGetNested<T>(map, ['user', 'address', 'city'])  // deep map access
+safeToUri(dynamic)                    // String → Uri?
 ```
 
 ---
