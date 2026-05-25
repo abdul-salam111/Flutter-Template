@@ -41,13 +41,24 @@ flutter test test/unit/features/auth/domain/signin_usecase_test.dart  # single f
 dart run build_runner build --delete-conflicting-outputs
 dart run build_runner watch --delete-conflicting-outputs
 
+# Format & fix
+dart format lib/ --line-length 100
+dart fix --apply
+
 # Mason scaffolding
-mason make create_feature   # full feature scaffold
-mason make add_screen        # add screen to existing feature
-mason make asset_generator   # regenerate asset constants after adding images/icons
-mason make export_generator  # regenerate barrel exports
-mason make add_constant      # add a constant to core/constants/
+mason make create_feature      # full feature scaffold (data + domain + presentation + DI)
+mason make add_screen           # add screen to existing feature
+mason make flutter_architecture # generate full project folder structure from scratch
+mason make asset_generator      # regenerate asset constants after adding images/icons
+mason make export_generator     # regenerate barrel exports
+mason make add_constant         # add a constant to core/constants/
 ```
+
+### Multi-environment builds
+```bash
+flutter run --dart-define=ENV=staging --dart-define=BASE_URL=https://staging.api.yourapp.com
+```
+Read in Dart: `const baseUrl = String.fromEnvironment('BASE_URL', defaultValue: 'http://localhost');`
 
 ---
 
@@ -94,7 +105,11 @@ lib/
 │   │   ├── failure_mapper.dart       # AppFailureMapper → UserFacingError + ErrorDisplay
 │   │   ├── extensions.dart           # heightBox / widthBox + misc
 │   │   ├── widget_utils.dart         # Chainable Widget extensions
-│   │   └── validators.dart           # Validator.*
+│   │   ├── validators.dart           # Validator.*
+│   │   ├── date_utils.dart           # DateTimeExtensions, DurationExtensions, StringToDateTime
+│   │   ├── currency_utils.dart       # CurrencyFormatting, StringToNumber extensions on num/String
+│   │   ├── math_utils.dart           # PercentageFormatting, DecimalFormatting, FileSizeFormatting
+│   │   └── type_conversion.dart      # safeToInt/Double/String/Bool/List/Map/DateTime/Color/Enum…
 │   └── widgets/                      # Reusable UI components
 ├── features/
 │   └── <feature>/
@@ -517,44 +532,79 @@ Validator.required(value) / Validator.minLength(value, 6)
 appLogger.d('debug message');   // from core/networks/network_manager/app_logger.dart
 ```
 
+### Date/time (`date_utils.dart`) — extensions on `DateTime`, `Duration`, `int`, `String`
+```dart
+// DateTime checks & formatting
+date.isToday() / date.isYesterday() / date.isPast() / date.isFuture()
+date.formatted          // "Jan 15, 2024"
+date.timeAgo            // "2 hours ago"
+date.timeAgoShort       // "2h ago"
+date.time12Hour         // "10:30 AM"
+date.startOfDay() / date.startOfWeek() / date.startOfMonth()
+date.addDays(7) / date.addBusinessDays(5)
+
+// Parsing
+'2024-01-15'.toDateTime          // DateTime?
+'15/01/2024'.parseCommonDate     // tries common formats
+5.days / 2.hours / 30.minutes   // Duration from int
+```
+
+### Currency & numbers (`currency_utils.dart`, `math_utils.dart`) — extensions on `num`/`String`
+```dart
+1000.withCommas         // "1,000"
+1000.asCurrency         // "$1,000.00"
+1500.asCompact          // "1.5K"
+1000.asPKR              // "₨1,000"
+1000.formatCurrency(symbol: '€')
+'$1,000.50'.parseCurrency  // 1000.5
+
+0.75.asPercentage       // "75%"
+0.05.asPercentageWithSign  // "+5%"
+10.99.to2Decimals       // "10.99"
+1048576.asFileSize      // "1.00 MB"
+3.asPosition            // "3rd"
+```
+
+### Safe type conversion (`type_conversion.dart`) — top-level functions
+```dart
+safeToInt(dynamic)      // null / wrong type → 0
+safeToDouble(dynamic)
+safeToString(dynamic)
+safeToBool(dynamic)     // handles "true"/"1"/"yes"
+safeToList<T>(dynamic)
+safeToMap<K,V>(dynamic)
+safeToDateTime(dynamic) // String ISO or int epoch → DateTime?
+safeToColor(dynamic)    // int ARGB or "#RRGGBB" → Color?
+safeToEnum<T>(dynamic, enumValues)
+safeJsonDecode(dynamic) / safeJsonEncode(dynamic)
+safeGetNested<T>(map, ['key', 'nested'])
+```
+
 ---
 
 ## 14. CORE WIDGETS REFERENCE
 
 ```dart
-// Forms & inputs
-CustomButton(label: 'Submit', onPressed: fn, isLoading: state.apiStatus == ApiStatus.LOADING, radius: 10)
+// Buttons — three variants
+CustomButton(label: 'Submit', onPressed: fn, isLoading: bool, radius: 50, width: double.infinity)
+CustomButton.outline(label: 'Cancel', onPressed: fn, outlineColor: color)
+CustomButton.text(label: 'Skip', onPressed: fn, textColor: color)
+
+// Inputs
 CustomTextFormField(label: 'Email', hintText: '...', controller: ctrl, validator: Validator.email)
-CustomAppBar(title: 'Screen')
 CustomDropdown(...)
 CustomSearchField(onChanged: fn)
 
-// State
-LoadingIndicator()                                    // inline spinner
-LoadingPopup()                                        // blocking overlay popup
-EmptyStateWidget(title: '...', icon: Icons.inbox)
-ErrorStateWidget(message: '...', onRetry: fn)
-LoadingStack(isLoading: bool, child: ...)
-ShimmerLoading(isLoading: bool, child: ...)
-
-// Layout helpers
-UnfocusWrapper(child: Scaffold(...))                  // dismiss keyboard on tap outside
-CardWrapper(child: ..., onTap: fn, borderRadius: 12)
-DividerWithText(text: 'OR')
-GradientContainer(colors: [...], child: ...)
-PullToRefreshWrapper(onRefresh: fn, child: ...)
-ScrollToHide(controller: scrollCtrl, child: bottomBar)
-StatusBarColor(color: color, child: ...)
-
-// Builders / wrappers
-AsyncBuilder<T>(future: fut, builder: (ctx, data) => ..., loading: ..., error: ...)
-StreamBuilderWrapper<T>(stream: s, builder: (ctx, data) => ...)
-ResponsiveBuilder(mobile: ..., tablet: ..., desktop: ...)
-AnimatedVisibility(visible: bool, child: ...)
-ConditionalWrapper(condition: bool, wrapper: (child) => ..., child: ...)
-SafeAreaWrapper(child: ...) / PaddingWrapper(child: ..., all: 16) / KeyboardDismisser(child: ...)
+// App chrome
+CustomAppBar(title: 'Screen')
 AppLogo()
+
+// Loading / state
+LoadingIndicator()    // inline spinner
+LoadingPopup()        // blocking overlay popup
 ```
+
+> **Note:** `EmptyStateWidget`, `ShimmerLoading`, `CardWrapper`, `PullToRefreshWrapper`, and similar widgets listed in older docs are **not yet implemented**. Build them inline or add them to `core/widgets/` following the existing patterns.
 
 ---
 
@@ -629,7 +679,7 @@ tearDown(() => bloc.close());
 - [ ] Colors from `context.*` or `AppColors.*`, never `Colors.*`
 - [ ] Text styles from `context.bodyMedium` etc., never hardcoded sizes
 - [ ] `BlocBuilder` uses `buildWhen` where possible
-- [ ] Loading: `ApiStatus.LOADING` → `LoadingIndicator()`; failure: `ApiStatus.FAILURE` → toast/dialog; empty: `EmptyStateWidget`
+- [ ] Loading: `ApiStatus.LOADING` → `LoadingIndicator()`; failure: `ApiStatus.FAILURE` → toast/dialog via `AppFailureMapper`
 
 **Code quality**
 - [ ] No `print()` — use `appLogger.d/e/w`
@@ -639,4 +689,4 @@ tearDown(() => bloc.close());
 
 ---
 
-*Last updated: 2026-05-25*
+*Last updated: 2026-05-25 — added date/currency/math/type-conversion utils; corrected widget inventory; added CustomButton variants; added format/fix/dart-define commands.*
