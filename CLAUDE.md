@@ -1,893 +1,642 @@
-# CLAUDE.md — Flutter Template (Clean Architecture + BLoC)
+# CLAUDE.md
 
-> **Role Context:** You are acting as a senior Flutter developer, architect, and team lead.  
-> This file is the authoritative guide for working in this repository. Read it in full before making any changes.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
----
-
-## 1. PROJECT IDENTITY
-
-| Field | Value |
-|-------|-------|
-| **Name** | Flutter Template |
-| **Purpose** | Production-ready starting point for Flutter apps |
-| **Architecture** | Clean Architecture (Domain / Data / Presentation) |
-| **State Management** | BLoC + Cubit (flutter_bloc ^8.1.3) |
-| **DI** | GetIt (^9.0.5) |
-| **Navigation** | GoRouter (^17.0.0) |
-| **HTTP** | Dio (^5.9.0) |
-| **Models** | Freezed + json_serializable |
-| **Functional** | fpdart (Either<Failure, Success>) |
-| **Storage** | flutter_secure_storage |
-| **Code Gen** | Mason CLI bricks |
-
-**This template is meant to be cloned and extended — never modify core/ unless improving the shared infrastructure.**
+> **Role:** Senior Flutter developer, architect, and team lead.
 
 ---
 
-## 2. DIRECTORY STRUCTURE (CANONICAL)
+## 1. STACK
+
+| Concern | Library |
+|---|---|
+| Architecture | Clean Architecture (Domain / Data / Presentation) |
+| State management | flutter_bloc (`Bloc`, `Cubit`) |
+| DI | GetIt service locator (`sl`) |
+| Navigation | go_router (`GoRouter`, `GoRoute`) |
+| HTTP | Dio via `DioHelper` + `BaseRemoteDatasource` |
+| Models | Freezed + json_serializable |
+| Error handling | fpdart `Either<Failure, T>` |
+| Storage | `flutter_secure_storage` via `LocalStorage` singleton |
+| Toasts | `another_flushbar` via `AppToastsUtils` |
+| Caching | `dio_cache_interceptor` (in-memory, 7-day stale) |
+| Scaffold | Mason CLI bricks |
+
+---
+
+## 2. COMMANDS
+
+```bash
+# Run
+flutter run
+
+# Lint
+flutter analyze
+
+# Tests
+flutter test
+flutter test test/unit/features/auth/domain/signin_usecase_test.dart  # single file
+
+# Code generation (Freezed models)
+dart run build_runner build --delete-conflicting-outputs
+dart run build_runner watch --delete-conflicting-outputs
+
+# Mason scaffolding
+mason make create_feature   # full feature scaffold
+mason make add_screen        # add screen to existing feature
+mason make asset_generator   # regenerate asset constants after adding images/icons
+mason make export_generator  # regenerate barrel exports
+mason make add_constant      # add a constant to core/constants/
+```
+
+---
+
+## 3. DIRECTORY STRUCTURE
 
 ```
 lib/
-├── main.dart                     # App entry point; sets up DI, ThemeBloc, GoRouter
-├── core/                         # Shared infrastructure — do NOT add feature logic here
-│   ├── constants/                # API endpoints, app constants, enums, icons, images
-│   ├── di/                       # GetIt service locator setup
-│   ├── local_storage/            # flutter_secure_storage wrapper
-│   ├── networks/                 # Dio network manager + exception hierarchy
-│   ├── services/                 # SessionManager, SplashServices
-│   ├── shared/                   # Abstract base classes (DataSource, Repository, Usecase, Failure)
-│   ├── theme/                    # Colors, ThemeData, ThemeBloc
-│   ├── utils/                    # Extensions, validators, formatters, toast, date, type-conversion
-│   └── widgets/                  # Reusable UI components + widget extensions
-├── features/                     # One folder per feature (auth, splash, home, etc.)
-│   └── <feature_name>/
-│       ├── <feature>_exports.dart
+├── main.dart                         # Entry: setupLocator() → Bloc.observer → BlocProvider<ThemeBloc>
+├── core/
+│   ├── constants/                    # API endpoints, app constants, enums (ApiStatus), icons/images
+│   ├── di/
+│   │   ├── app_dependencies.dart     # setupLocator() orchestrator + global `sl` GetIt instance
+│   │   ├── register_network.dart     # Dio + DioHelper (with DioCacheInterceptor)
+│   │   ├── register_core.dart        # LocalStorage, SessionController, ConnectivityService
+│   │   ├── register_splash.dart      # SplashCubit
+│   │   └── register_auth.dart        # Auth DS → Repo → Usecase → Bloc (factory)
+│   ├── local_storage/storage.dart    # LocalStorage singleton + StorageKeys
+│   ├── networks/
+│   │   ├── exceptions/app_exceptions.dart  # AppException hierarchy
+│   │   ├── interceptors/auth_interceptor.dart
+│   │   └── network_manager/dio_helper.dart  # HTTP verbs; useAppToken flag
+│   ├── services/
+│   │   ├── session_manager.dart      # SessionController (plain Dart, DI via GetIt)
+│   │   ├── session_entity.dart
+│   │   ├── splash_services.dart
+│   │   └── connectivity_service.dart
+│   ├── shared/
+│   │   ├── datasource/base_datasource.dart   # BaseRemoteDatasource (typed HTTP helpers)
+│   │   ├── domain/
+│   │   │   ├── failures/failure.dart         # Failure hierarchy (pure Dart)
+│   │   │   ├── repository/base_repository.dart  # BaseRepository.execute() error wrapper
+│   │   │   └── usecases/usecase.dart         # Usecase<SuccessType, Params> interface + NoParams
+│   │   ├── presentation/
+│   │   │   ├── bloc_observer/app_bloc_observer.dart
+│   │   │   └── mixins/usecase_executer_mixin.dart  # UsecaseExecuterMixin for Bloc
+│   │   └── shared_exports.dart       # Re-exports equatable, flutter_bloc, fpdart, base classes
+│   ├── theme/
+│   │   ├── theme.dart                # AppThemes (light/dark ThemeData)
+│   │   ├── colors.dart               # AppColors
+│   │   ├── theme_utils.dart          # BuildContext extensions (context.primary, context.bodyMedium…)
+│   │   └── theme_bloc/               # ThemeBloc, ThemeEvent, ThemeState
+│   ├── utils/
+│   │   ├── apptoast_utils.dart       # AppToastsUtils (requires BuildContext)
+│   │   ├── failure_mapper.dart       # AppFailureMapper → UserFacingError + ErrorDisplay
+│   │   ├── extensions.dart           # heightBox / widthBox + misc
+│   │   ├── widget_utils.dart         # Chainable Widget extensions
+│   │   └── validators.dart           # Validator.*
+│   └── widgets/                      # Reusable UI components
+├── features/
+│   └── <feature>/
+│       ├── <feature>_exports.dart    # Barrel export
 │       ├── data/
-│       │   ├── datasources/      # Remote/Local datasource implementations
-│       │   ├── models/
-│       │   │   ├── request_models/   # Freezed request DTOs
-│       │   │   └── response_models/  # Freezed response DTOs
-│       │   └── repositories_impl/
+│       │   ├── datasources/          # Extends BaseRemoteDatasource
+│       │   ├── models/{request_models,response_models}/   # Freezed
+│       │   └── repositories_impl/   # Extends BaseRepository
 │       ├── domain/
-│       │   ├── entities/         # Pure Dart domain entities
-│       │   ├── repositories/     # Abstract repository interfaces
-│       │   └── usecases/         # One class per use case
-│       └── presentation/
-│           └── <screen_name>/
-│               ├── blocs/        # BLoC: event, state, bloc files
-│               └── views/        # Screen widget(s)
-└── routes/                       # GoRouter definitions, route names, route paths
+│       │   ├── entities/
+│       │   ├── repositories/         # Abstract interfaces
+│       │   └── usecases/             # Implements Usecase<T, P>
+│       └── presentation/<screen>/
+│           ├── blocs/                # Bloc + events + state  (or cubit/ for Cubit)
+│           └── views/
+└── routes/
+    ├── route_names.dart              # RouteNames string constants (named routes)
+    ├── route_paths.dart              # RoutePaths string constants (URL paths)
+    └── routes.dart                   # AppRoutes.router (GoRouter with redirect guard)
 ```
 
 ---
 
-## 3. ARCHITECTURAL RULES (ENFORCE STRICTLY)
+## 4. ARCHITECTURE RULES
 
-### Layer dependency direction
-```
-Presentation → Domain ← Data
-         Core (shared by all layers)
-```
+**Layer dependency direction:** `Presentation → Domain ← Data`, `Core` shared by all.
 
-1. **Domain layer** — pure Dart only. No Flutter, no Dio, no GetIt imports.
-2. **Data layer** — imports Domain interfaces; implements them. Uses Freezed models.
-3. **Presentation layer** — imports Domain entities and usecases only. Never imports Data layer directly.
-4. **Core layer** — no feature-specific imports. Shared infrastructure only.
+1. **Domain** — pure Dart only. No Flutter, Dio, GetIt, or BLoC imports.
+2. **Data** — implements Domain interfaces; uses Freezed models; extends `BaseRepository` for error mapping.
+3. **Presentation** — imports Domain only. Never imports Data. Uses `BlocProvider`/`BlocConsumer`/`BlocBuilder`.
+4. **Core** — no feature-specific imports.
 
-### Either / fpdart
-- All repository methods return `Future<Either<Failure, T>>`.
-- Use `BaseRepository.execute()` to wrap datasource calls automatically.
-- Usecases call the repository and return `Either<Failure, T>`.
-- BLoC calls usecases via `UsecaseExecuterMixin.executeUsecase()`.
+All repository methods return `Future<Either<Failure, T>>`.
 
 ---
 
-## 4. ADDING A NEW FEATURE (STEP-BY-STEP)
+## 5. ADDING A FEATURE
 
-### Option A — Mason (preferred)
-```bash
-mason make create_page
-# Follow the prompts: feature name, screen name, with BLoC or Cubit
-```
-
-### Option B — Manual steps
-
-**Step 1: Domain layer**
+### Step 1: Domain
 ```dart
-// entities/<name>_entity.dart
-class ProductEntity {
-  final String id;
-  final String name;
-  const ProductEntity({required this.id, required this.name});
-}
+// entities/product_entity.dart
+class ProductEntity { final String id; final String name; ... }
 
-// repositories/<name>_repository.dart
-abstract class ProductRepository {
+// repositories/i_product_repository.dart
+abstract class IProductRepository {
   Future<Either<Failure, ProductEntity>> getProduct(String id);
 }
 
 // usecases/get_product_usecase.dart
 class GetProductUsecase implements Usecase<ProductEntity, String> {
-  final ProductRepository _repo;
-  GetProductUsecase(this._repo);
+  final IProductRepository _repo;
+  GetProductUsecase({required IProductRepository repository}) : _repo = repository;
 
   @override
-  Future<Either<Failure, ProductEntity>> call(String params) =>
-      _repo.getProduct(params);
+  Future<Either<Failure, ProductEntity>> call(String id) => _repo.getProduct(id);
 }
 ```
 
-**Step 2: Data layer — model (Freezed)**
+### Step 2: Data — Freezed model
 ```dart
-// models/response_models/product/product.dart
 @freezed
-class Product with _$Product {
-  const factory Product({
+class ProductModel with _$ProductModel {
+  const factory ProductModel({
     required String id,
     @JsonKey(name: 'product_name') required String name,
-  }) = _Product;
-
-  factory Product.fromJson(Map<String, dynamic> json) => _$ProductFromJson(json);
+  }) = _ProductModel;
+  factory ProductModel.fromJson(Map<String, dynamic> json) => _$ProductModelFromJson(json);
 }
 ```
-Run code generation:
-```bash
-dart run build_runner build --delete-conflicting-outputs
-```
+Run: `dart run build_runner build --delete-conflicting-outputs`
 
-**Step 3: Data layer — datasource**
+### Step 3: Data — Datasource & Repository
 ```dart
-// datasources/product_remote_datasource/product_remote_datasource.dart
-abstract class IProductRemoteDatasource {
-  Future<Product> getProduct(String id);
-}
-
+// Datasource extends BaseRemoteDatasource — use typed helpers instead of DioHelper directly
 class ProductRemoteDatasourceImpl extends BaseRemoteDatasource
     implements IProductRemoteDatasource {
-  @override
-  Future<Product> getProduct(String id) =>
-      get(ApiEndPoints.product(id), fromJson: Product.fromJson);
-}
-```
+  const ProductRemoteDatasourceImpl({required super.dioHelper});
 
-**Step 4: Data layer — repository implementation**
-```dart
-// repositories_impl/product_repository_impl.dart
-class ProductRepositoryImpl extends BaseRepository
-    implements ProductRepository {
+  @override
+  Future<ProductModel> getProduct(String id) => get(
+        url: ApiEndPoints.product(id),
+        parser: (data) => ProductModel.fromJson(data as Map<String, dynamic>),
+      );
+}
+
+// Repository extends BaseRepository — execute() handles AppException → Failure mapping
+class ProductRepositoryImpl extends BaseRepository implements IProductRepository {
   final IProductRemoteDatasource _ds;
-  ProductRepositoryImpl(this._ds);
+  ProductRepositoryImpl({required IProductRemoteDatasource dataSource}) : _ds = dataSource;
 
   @override
-  Future<Either<Failure, ProductEntity>> getProduct(String id) =>
-      execute(() async {
-        final model = await _ds.getProduct(id);
-        return ProductEntity(id: model.id, name: model.name);
-      });
+  Future<Either<Failure, ProductEntity>> getProduct(String id) => execute(
+        call: () async {
+          final model = await _ds.getProduct(id);
+          return ProductEntity(id: model.id, name: model.name);
+        },
+      );
 }
 ```
 
-**Step 5: Presentation — BLoC**
+### Step 4: BLoC
 ```dart
-// blocs/product_bloc.dart
-class ProductBloc extends Bloc<ProductEvent, ProductState>
-    with UsecaseExecuterMixin {
+// State — extend Equatable, not Freezed
+class ProductState extends Equatable {
+  final ProductEntity? product;
+  final ApiStatus apiStatus;
+  final String? message;
+  const ProductState({this.product, this.apiStatus = ApiStatus.INITIAL, this.message});
+
+  ProductState copyWith({...}) => ProductState(...);
+
+  @override
+  List<Object?> get props => [product, apiStatus, message];
+}
+
+// Events
+abstract class ProductEvent {}
+class FetchProductEvent extends ProductEvent { final String id; FetchProductEvent(this.id); }
+
+// BLoC — use UsecaseExecuterMixin for standard load/success/failure flows
+class ProductBloc extends Bloc<ProductEvent, ProductState> with UsecaseExecuterMixin {
   final GetProductUsecase _usecase;
-  ProductBloc(this._usecase) : super(const ProductState()) {
+  ProductBloc({required GetProductUsecase getProductUsecase})
+      : _usecase = getProductUsecase,
+        super(const ProductState()) {
     on<FetchProductEvent>(_onFetch);
   }
 
   Future<void> _onFetch(FetchProductEvent event, Emitter<ProductState> emit) =>
       executeUsecase(
-        usecase: () => _usecase(event.id),
         emit: emit,
-        onSuccess: (entity) => state.copyWith(product: entity, status: ApiStatus.success),
-        onFailure: (failure) => state.copyWith(status: ApiStatus.failure, message: failure.toString()),
-        loadingState: state.copyWith(status: ApiStatus.loading),
+        currentState: state,
+        usecase: () => _usecase(event.id),
+        stateBuilder: (status, {data, error}) =>
+            state.copyWith(apiStatus: status, product: data, message: error),
       );
 }
 ```
 
-**Step 6: DI registration**
+### Step 5: Register with GetIt
 ```dart
-// core/di/register_<feature>.dart
-void registerProduct() {
+// core/di/register_product.dart
+Future<void> registerProduct() async {
   sl.registerLazySingleton<IProductRemoteDatasource>(
-      () => ProductRemoteDatasourceImpl(sl()));
-  sl.registerLazySingleton<ProductRepository>(
-      () => ProductRepositoryImpl(sl()));
-  sl.registerLazySingleton(() => GetProductUsecase(sl()));
+    () => ProductRemoteDatasourceImpl(dioHelper: sl()),
+  );
+  sl.registerLazySingleton<IProductRepository>(
+    () => ProductRepositoryImpl(dataSource: sl()),
+  );
+  sl.registerLazySingleton<GetProductUsecase>(
+    () => GetProductUsecase(repository: sl()),
+  );
+  // Factory so each screen navigation gets a fresh BLoC instance
+  sl.registerFactory<ProductBloc>(() => ProductBloc(getProductUsecase: sl()));
 }
 ```
-Then call `registerProduct()` inside `setupLocator()` in `app_dependencies.dart`.
+Call `await registerProduct()` inside `setupLocator()` in `app_dependencies.dart`.
 
-**Step 7: Routes**
+### Step 6: View — provide BLoC via `BlocProvider`, consume via `BlocConsumer`
 ```dart
-// routes/route_paths.dart — add: static const product = '/product/:id';
-// routes/route_names.dart — add: static const product = 'product';
-// routes/routes.dart — add GoRoute inside appRoutes
+// Public screen entry — wraps private body
+class ProductView extends StatelessWidget {
+  const ProductView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<ProductBloc>()..add(FetchProductEvent('id')),
+      child: const _ProductBody(),
+    );
+  }
+}
+
+// Private body — use StatefulWidget only when local state is needed (e.g. FormKey)
+class _ProductBody extends StatelessWidget {
+  const _ProductBody();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<ProductBloc, ProductState>(
+      listener: (context, state) {
+        if (state.apiStatus == ApiStatus.SUCCESS) {
+          AppToastsUtils.showSuccessTop(context, 'Loaded!');
+        }
+        if (state.apiStatus == ApiStatus.FAILURE) {
+          AppToastsUtils.showErrorTop(context, state.message ?? 'Error');
+        }
+      },
+      builder: (context, state) {
+        if (state.apiStatus == ApiStatus.LOADING) return const LoadingIndicator();
+        if (state.product == null) return const EmptyStateWidget(title: 'No product');
+        return Text(state.product!.name);
+      },
+    );
+  }
+}
+```
+
+### Step 7: Route
+```dart
+// route_paths.dart
+static const String product = '/product';
+
+// route_names.dart
+static const String product = 'product';
+
+// routes.dart
 GoRoute(
   path: RoutePaths.product,
   name: RouteNames.product,
-  builder: (ctx, state) => BlocProvider(
-    create: (_) => sl<ProductBloc>(),
-    child: ProductView(id: state.pathParameters['id']!),
-  ),
+  builder: (context, state) => const ProductView(),
 ),
 ```
 
-**Step 8: Barrel exports**
-```dart
-// features/product/product_exports.dart
-export 'data/datasources/...';
-export 'data/models/...';
-export 'data/repositories_impl/...';
-export 'domain/entities/...';
-export 'domain/repositories/...';
-export 'domain/usecases/...';
-export 'presentation/...';
-```
+---
+
+## 6. DEPENDENCY INJECTION (GetIt)
+
+| Scope | Method | Typical use |
+|---|---|---|
+| Network / Core | `sl.registerLazySingleton` | Dio, DioHelper, LocalStorage, SessionController |
+| Data (DS/Repo/Usecase) | `sl.registerLazySingleton` | One instance app-wide |
+| BLoC per screen | `sl.registerFactory` | Fresh instance each navigation |
+
+Registration order per feature: DataSource → Repository → Usecase → Bloc.
+
+Retrieve: `sl<T>()` or `sl.get<T>()`.
 
 ---
 
-## 5. DI CONVENTIONS
+## 7. `UsecaseExecuterMixin` (BLoC helper)
 
-- **All registrations use `registerLazySingleton`** unless scoped lifetime is needed.
-- Register in this order: DataSource → Repository → Usecase → BLoC (BLoCs are usually `registerFactory`).
-- BLoCs are **always** `registerFactory` (new instance per screen):
-  ```dart
-  sl.registerFactory(() => ProductBloc(sl()));
-  ```
-- Provide BLoC via `BlocProvider(create: (_) => sl<ProductBloc>())` at the route level, NOT inside the widget tree.
-
----
-
-## 6. BLoC PATTERNS
-
-### State template
-States use **Equatable** (not Freezed) — manual `copyWith` keeps things explicit and avoids code generation overhead for presentation layer classes.
+Add `with UsecaseExecuterMixin` to a `Bloc` to get `executeUsecase`:
 
 ```dart
-class ProductState extends Equatable {
-  final ProductEntity? product;
-  final ApiStatus status;
-  final String message;
-
-  const ProductState({
-    this.product,
-    this.status = ApiStatus.initial,
-    this.message = '',
-  });
-
-  ProductState copyWith({
-    ProductEntity? product,
-    ApiStatus? status,
-    String? message,
-  }) {
-    return ProductState(
-      product: product ?? this.product,
-      status: status ?? this.status,
-      message: message ?? this.message,
+Future<void> _onEvent(MyEvent event, Emitter<MyState> emit) =>
+    executeUsecase(
+      emit: emit,
+      currentState: state,
+      usecase: () => _usecase(params),
+      stateBuilder: (status, {data, error}) =>
+          state.copyWith(apiStatus: status, data: data, message: error),
     );
-  }
-
-  @override
-  List<Object?> get props => [product, status, message];
-}
 ```
 
-### Event template
-```dart
-abstract class ProductEvent extends Equatable {
-  const ProductEvent();
-  @override
-  List<Object?> get props => [];
-}
-
-class FetchProductEvent extends ProductEvent {
-  final String id;
-  const FetchProductEvent(this.id);
-  @override
-  List<Object?> get props => [id];
-}
-```
-
-### BlocBuilder optimization
-```dart
-BlocBuilder<ProductBloc, ProductState>(
-  buildWhen: (prev, curr) => prev.product != curr.product,
-  builder: (ctx, state) => ...,
-)
-```
-
-### BlocConsumer for side effects
-```dart
-BlocConsumer<ProductBloc, ProductState>(
-  listenWhen: (prev, curr) => curr.status != prev.status,
-  listener: (ctx, state) {
-    if (state.status == ApiStatus.success) context.showSuccessToast('Done!');
-    if (state.status == ApiStatus.failure) context.showErrorToast(state.message);
-  },
-  builder: (ctx, state) => ...,
-)
-```
+Emits `ApiStatus.LOADING` → then `ApiStatus.SUCCESS` (with `data`) or `ApiStatus.FAILURE` (with `error` message).  
+**Do not use this mixin** for pagination, optimistic updates, or multi-step flows — handle those inline.
 
 ---
 
-## 7. ERROR HANDLING CHAIN
+## 8. ROUTING (go_router)
 
+```dart
+// Navigate (push onto stack)
+context.push(RoutePaths.product);
+context.push(RoutePaths.product, extra: {'id': id});
+
+// Replace current route
+context.go(RoutePaths.home);
+
+// Pop
+context.pop();
+context.pop(result);  // with return value
+
+// Named navigation
+context.goNamed(RouteNames.product);
+context.pushNamed(RouteNames.product, queryParameters: {'id': id});
+
+// Read extra in builder
+final args = state.extra as Map<String, dynamic>;
 ```
-DioException → AppException (in DioHelper)
-    → Failure (in BaseRepository.execute())
-    → Either.left(Failure) (returned to usecase → BLoC)
-    → ApiStatus.failure + message (in BLoC state)
-    → Toast / inline error (in view listener)
-```
 
-**Failure subtypes** (in `core/shared/domain/failures/failure.dart`):
-- `AuthFailure` → show login screen
-- `NetworkFailure` → "No internet connection"
-- `ServerFailure` → "Server error, try again"
-- `ValidationFailure` → inline field error
-- `NotFoundFailure` → "Not found"
-- `CacheFailure` → "Local data error"
-- `UnknownFailure` → "Something went wrong"
+`AppRoutes.router` has a `redirect` guard — checks `sl<SessionController>().isLoggedIn` and redirects unauthenticated users to `RoutePaths.signin`. Add new protected routes inside `routes` list; add public ones to `_publicRoutes`.
 
-Use `AppFailureMapper.map(failure)` to convert to `UserFacingError` (toast / inline / fullScreen / dialog).
+Never use `Navigator.push()`.
 
 ---
 
-## 8. NETWORK LAYER
+## 9. NETWORK LAYER
+
+### `DioHelper` — low-level verbs
+> **Parameter names are `url:` and `requestBody:`.**
 
 ```dart
-// In DioHelper — all methods available via BaseRemoteDatasource:
-post<T>(endpoint, data: body, fromJson: T.fromJson)
-postList<T>(endpoint, data: body, fromJson: T.fromJson)
-get<T>(endpoint, fromJson: T.fromJson)
-getList<T>(endpoint, fromJson: T.fromJson)
-put<T>(endpoint, data: body, fromJson: T.fromJson)
-patch<T>(endpoint, data: body, fromJson: T.fromJson)
-delete<T>(endpoint, fromJson: T.fromJson)
-
-// File upload:
-uploadFile(endpoint, filePath: path, additionalFields: {...})
-uploadMultipleFiles(endpoint, filePaths: [...])
+_dio.getApi(url: ..., queryParameters: {...})
+_dio.postApi(url: ..., requestBody: body)
+_dio.putApi(url: ..., requestBody: body)
+_dio.patchApi(url: ..., requestBody: body)
+_dio.deleteApi(url: ...)
 ```
 
-Set base URL in `core/constants/api_endpoints.dart`:
+Pass `useAppToken: true` for public endpoints that need the static API key instead of the user Bearer token.
+
+### `BaseRemoteDatasource` — preferred in datasources
 ```dart
-static const String baseUrl = 'https://api.yourapp.com/v1';
+// Single object
+await get(url: ..., parser: (data) => Model.fromJson(data))
+await post(url: ..., body: {...}, parser: (data) => Model.fromJson(data))
+await put / patch / delete(...)
+
+// List
+await getList(url: ..., parser: (json) => Model.fromJson(json))
+
+// File upload
+await uploadFile(url: ..., fieldName: 'avatar', filePath: '/path/file.jpg')
+await uploadMultipleFiles(url: ..., fieldName: 'files', filePaths: [...])
 ```
+
+`AuthInterceptor` auto-attaches `Bearer` token on every request (unless `useAppToken: true`). On 401 it clears the session.
+
+Set base URL in `lib/core/constants/api_endpoints.dart` → `static const baseUrl = '...'`.
 
 ---
 
-## 9. THEME & STYLING
+## 10. ERROR HANDLING CHAIN
 
-**Accessing theme in widgets:**
-```dart
-context.primary         // Primary color
-context.error           // Error color
-context.surface         // Surface color
-context.textPrimary     // Primary text color
-context.isDark          // bool
-context.bodyMedium      // TextStyle
-context.displayLarge    // TextStyle
-context.border          // Border color
+```
+DioException → AppException  (in DioHelper._handleDioError)
+    → BaseRepository.execute() catches AppException → Left(Failure)
+    → UsecaseExecuterMixin folds Either → emits ApiStatus.FAILURE with error message
+    → BlocConsumer listener shows toast / dialog based on AppFailureMapper
 ```
 
-**Widget extensions (chain on any widget):**
+**Failure types** (`core/shared/domain/failures/failure.dart`):
+`AuthFailure`, `NetworkFailure`, `ServerFailure`, `ValidationFailure`,
+`NotFoundFailure`, `RateLimitFailure`, `UnexpectedFailure`
+
+**`AppFailureMapper`** (`core/utils/failure_mapper.dart`) maps a `Failure` to `UserFacingError`:
 ```dart
-Text('Hello')
-  .withPadding(all: 16)
-  .withBackground(Colors.white)
-  .withRoundedCorners(8)
-  .withShadow()
-  .onTap(() => print('tapped'))
+final error = AppFailureMapper.map(failure);
+// error.message — localised user-facing string
+// error.display — ErrorDisplay.toast / .inline / .fullScreen / .dialog
 ```
-
-**Colors:** All defined in `AppColors` — use semantic names (`AppColors.success`, `AppColors.warning`) over raw hex.
-
-**Typography:** Google Fonts Roboto. Use theme text styles, never hardcode font sizes.
+Use this in `BlocConsumer` listeners to decide *how* to surface errors.
 
 ---
 
-## 10. AVAILABLE UTILITIES
+## 11. THEME
+
+**ThemeBloc** (global, provided in `main.dart`):
+```dart
+context.read<ThemeBloc>().add(const ToggleTheme());
+context.read<ThemeBloc>().add(SetTheme(isDark: true));
+context.read<ThemeBloc>().add(const LoadTheme());   // called on startup
+```
+
+**Context color extensions** (`theme_utils.dart`):
+```dart
+context.primary / context.secondary / context.tertiary
+context.success / context.error / context.warning / context.info
+context.background / context.surface / context.surfaceElevated
+context.textPrimary / context.textSecondary / context.textDisabled
+context.border / context.divider / context.overlay
+context.isDark  // bool
+```
+
+**Context text style extensions** — full M3 scale:
+`context.displayLarge/Medium/Small`, `context.headlineLarge/Medium/Small`,
+`context.titleLarge/Medium/Small`, `context.bodyLarge/Medium/Small`, `context.labelLarge/Medium/Small`
+
+Colors: `AppColors.*`. Never hardcode `Colors.*` or raw font sizes.
+
+---
+
+## 12. LOCAL STORAGE
+
+```dart
+await storage.setValues(StorageKeys.token, accessToken);
+final token = await storage.readValues(StorageKeys.token);  // String?
+await storage.clearValues(StorageKeys.token);
+await storage.clearAll();
+```
+
+`StorageKeys`: `loggedIn`, `token`, `refreshToken`, `userId`, `userDetails`, `isDarkMode`
+
+---
+
+## 13. UTILITIES
+
+### Spacing helpers (`extensions.dart`)
+```dart
+heightBox(16)   // SizedBox(height: 16)
+widthBox(8)     // SizedBox(width: 8)
+```
+
+### Widget extensions (`widget_utils.dart`) — chainable on any `Widget`
+`.center()`, `.expanded(flex?)`, `.flexible(flex?, fit?)`, `.withPadding(EdgeInsets)`,
+`.withMargin(EdgeInsets)`, `.onTap(fn)`, `.onLongPress(fn)`, `.onDoubleTap(fn)`,
+`.showIf(bool)`, `.visible(bool, replacement?)`, `.withSize(width?, height?)`,
+`.withBorder(color, width, borderRadius?)`, `.withBackground(color, borderRadius?)`,
+`.withHero(tag:)`, `.withRoundedCorners(radius)`, `.withOpacity(opacity)`,
+`.withShadow(...)`, `.scrollable()`, `.safeArea(...)`, `.absorbPointer()`,
+`.ignorePointer()`, `.fitted(fit?)`, `.clipOval()`, `.asCard(...)`,
+`.align(alignment)`, `.container(...)`, `.color(color)`, `.withAspectRatio(ratio)`,
+`.constrained(...)`, `.intrinsicHeight()`, `.intrinsicWidth()`,
+`.withFadeAnimation(controller)`, `.withScaleAnimation(scale)`,
+`.withSlideAnimation(position)`, `.withRotation(angle)`,
+`.positioned(top?, bottom?, left?, right?)`
+
+### Toasts — **require `BuildContext`**
+```dart
+AppToastsUtils.showSuccessTop(context, message);
+AppToastsUtils.showErrorTop(context, message);
+AppToastsUtils.showWarningTop(context, message);
+AppToastsUtils.showInfoTop(context, message);
+AppToastsUtils.show(context, message: '...', type: ToastType.warning, position: ToastPosition.bottom);
+AppToastsUtils.showLoading(context, 'Processing...');
+AppToastsUtils.showWithAction(context, message: '...', actionText: 'Undo', onActionPressed: fn);
+AppToastsUtils.dismissCurrent();
+```
 
 ### Validators
 ```dart
-Validator.email(value)          // Email validation
-Validator.password(value)       // Strong password check
-Validator.phone(value)          // Phone validation
-Validator.required(value)       // Not empty
-Validator.minLength(value, 6)   // Min length
+Validator.email(value) / Validator.password(value) / Validator.phone(value)
+Validator.required(value) / Validator.minLength(value, 6)
 ```
 
-### Extensions on String
+### Logging (debug-only, uses `logger` package)
 ```dart
-'hello'.capitalize          // 'Hello'
-'test@email.com'.isEmail    // true
-'+923001234567'.isPhone     // true
+appLogger.d('debug message');   // from core/networks/network_manager/app_logger.dart
 ```
 
-### Extensions on DateTime
-```dart
-DateTime.now().timeAgo       // '2 hours ago'
-date.formatDate              // '14 May 2026'
-date.isToday                 // true
-date.nextBusinessDay         // DateTime
-```
+---
 
-### Type conversion (null-safe)
-```dart
-dynamic val = '42';
-val.safeToInt      // 42
-val.safeToDouble   // 42.0
-val.safeToBool     // null (not bool-like)
-```
+## 14. CORE WIDGETS REFERENCE
 
-### Toasts
 ```dart
-context.showSuccessToast('Saved!')
-context.showErrorToast('Failed!')
-context.showWarningToast('Check input')
-context.showLoaderDialog()
-context.hideLoaderDialog()
-```
-
-### Reusable widgets
-```dart
-CustomButton(text: 'Submit', onPressed: fn, isLoading: state.apiStatus == ApiStatus.LOADING)
-CustomTextFormField(label: 'Email', controller: ctrl, validator: Validator.email)
-CustomSearchField(onChanged: fn)
+// Forms & inputs
+CustomButton(label: 'Submit', onPressed: fn, isLoading: state.apiStatus == ApiStatus.LOADING, radius: 10)
+CustomTextFormField(label: 'Email', hintText: '...', controller: ctrl, validator: Validator.email)
 CustomAppBar(title: 'Screen')
-LoadingIndicator()
-EmptyStateWidget(title: 'No data', icon: Icons.inbox)
-ErrorStateWidget(message: 'Error', onRetry: fn)
-ShimmerLoading(isLoading: true, child: placeholder)
-CardWrapper(child: content, onTap: fn)
-DividerWithText(text: 'or')
-LoadingOverlay(isLoading: state.apiStatus == ApiStatus.LOADING, child: body)
-PullToRefreshWrapper(onRefresh: fn, child: list)
-AnimatedVisibility(visible: condition, child: widget)
+CustomDropdown(...)
+CustomSearchField(onChanged: fn)
+
+// State
+LoadingIndicator()                                    // inline spinner
+LoadingPopup()                                        // blocking overlay popup
+EmptyStateWidget(title: '...', icon: Icons.inbox)
+ErrorStateWidget(message: '...', onRetry: fn)
+LoadingStack(isLoading: bool, child: ...)
+ShimmerLoading(isLoading: bool, child: ...)
+
+// Layout helpers
+UnfocusWrapper(child: Scaffold(...))                  // dismiss keyboard on tap outside
+CardWrapper(child: ..., onTap: fn, borderRadius: 12)
+DividerWithText(text: 'OR')
+GradientContainer(colors: [...], child: ...)
+PullToRefreshWrapper(onRefresh: fn, child: ...)
+ScrollToHide(controller: scrollCtrl, child: bottomBar)
+StatusBarColor(color: color, child: ...)
+
+// Builders / wrappers
+AsyncBuilder<T>(future: fut, builder: (ctx, data) => ..., loading: ..., error: ...)
+StreamBuilderWrapper<T>(stream: s, builder: (ctx, data) => ...)
+ResponsiveBuilder(mobile: ..., tablet: ..., desktop: ...)
+AnimatedVisibility(visible: bool, child: ...)
+ConditionalWrapper(condition: bool, wrapper: (child) => ..., child: ...)
+SafeAreaWrapper(child: ...) / PaddingWrapper(child: ..., all: 16) / KeyboardDismisser(child: ...)
+AppLogo()
 ```
 
 ---
 
-## 11. CODE GENERATION
+## 15. UI STANDARDS
 
-```bash
-# Generate Freezed models + JSON
-dart run build_runner build --delete-conflicting-outputs
+| Instead of | Use |
+|---|---|
+| `ElevatedButton` | `CustomButton` |
+| `TextField` / `TextFormField` | `CustomTextFormField` |
+| `AppBar` | `CustomAppBar` (or `AppBar` if no custom needed) |
+| `CircularProgressIndicator` | `LoadingIndicator()` |
+| `SizedBox(height: x)` | `heightBox(x)` |
+| `SizedBox(width: x)` | `widthBox(x)` |
+| `Center(child: x)` | `x.center()` |
+| `Padding(padding: p, child: x)` | `x.withPadding(p)` |
+| `GestureDetector(onTap: fn, child: x)` | `x.onTap(fn)` |
+| `Expanded(child: x)` | `x.expanded()` |
+| `Theme.of(context).colorScheme.primary` | `context.primary` |
+| `MediaQuery.of(context).size.width` | `context.screenWidth` |
 
-# Watch mode during development
-dart run build_runner watch --delete-conflicting-outputs
-
-# Mason — create full feature scaffold
-mason make create_page
-
-# Mason — create project structure from scratch
-mason make flutter_architecture
-
-# Mason — generate asset constants
-mason make asset_generator
-
-# Mason — generate barrel exports
-mason make export_generator
-```
+Use `BlocBuilder` with `buildWhen` to scope rebuilds — wrap only the subtree that reads that state field, not the entire screen.
 
 ---
 
-## 12. FILE NAMING CONVENTIONS
+## 16. FILE NAMING
 
 | Type | Convention | Example |
-|------|-----------|---------|
-| Files | `snake_case.dart` | `product_repository.dart` |
-| Classes | `PascalCase` | `ProductRepository` |
-| Variables/methods | `camelCase` | `getProductById` |
-| Constants | `camelCase` | `baseUrl` |
-| Enums | `PascalCase` + values `camelCase` | `ApiStatus.loading` |
-| Private members | `_camelCase` | `_repository` |
+|---|---|---|
+| Files | `snake_case.dart` | `product_bloc.dart` |
+| Classes | `PascalCase` | `ProductBloc` |
+| Variables/methods | `camelCase` | `fetchProductById` |
 | Barrel files | `<feature>_exports.dart` | `auth_exports.dart` |
+| BLoC event | `<action>Event` | `FetchProductEvent` |
+| BLoC state | `<Feature>State` | `ProductState` |
+| Cubit | `<Feature>Cubit` | `SplashCubit` |
 
 ---
 
-## 13. COMMON ANTI-PATTERNS TO AVOID
-
-| Anti-pattern | Correct approach |
-|---|---|
-| Importing Data layer from Presentation | Import Domain only |
-| `context.findAncestorWidgetOfExactType` for BLoC | Use `context.read<Bloc>()` |
-| `setState` inside BLoC screens | Use BlocBuilder/BlocConsumer |
-| Hardcoded colors (`Colors.red`) | Use `AppColors.*` or `context.primary` |
-| Hardcoded font sizes | Use `context.bodyMedium.copyWith(...)` |
-| `print()` statements | Use `Prints.log()` or remove for release |
-| Business logic in Views | Move to BLoC event handlers |
-| Direct Dio calls in BLoC | Always go through Repository → Usecase |
-| Registering BLoC as lazy singleton | Use `registerFactory` for BLoCs |
-| Catching generic `Exception` | Use `AppException` subtypes |
-| `Navigator.push()` for navigation | Use `context.goNamed(RouteNames.x)` |
-
----
-
-## 14. TESTING CONVENTIONS (TO IMPLEMENT)
+## 17. TESTING
 
 ```
 test/
-├── unit/
-│   ├── core/
-│   └── features/<feature>/
-│       ├── domain/         # Usecase tests (mock repository)
-│       ├── data/           # Repository impl tests (mock datasource)
-│       └── presentation/   # BLoC tests (mock usecase)
-├── widget/
-│   └── features/<feature>/ # Widget tests with BlocProvider
-└── integration/
-    └── app_test.dart
+├── unit/features/<feature>/
+│   ├── domain/       # Usecase tests — mock repository with Mockito
+│   ├── data/         # Repository impl tests — mock datasource
+│   └── presentation/ # Bloc tests — mock usecase; use bloc_test package
+└── widget/features/<feature>/
 ```
 
-**Mock pattern:**
 ```dart
-@GenerateMocks([ProductRepository])
-void main() {
-  late MockProductRepository mockRepo;
-  late GetProductUsecase usecase;
-
-  setUp(() {
-    mockRepo = MockProductRepository();
-    usecase = GetProductUsecase(mockRepo);
-  });
-
-  test('should return ProductEntity when repository succeeds', () async {
-    when(mockRepo.getProduct('1'))
-        .thenAnswer((_) async => Right(ProductEntity(id: '1', name: 'Test')));
-
-    final result = await usecase('1');
-    expect(result, isA<Right<Failure, ProductEntity>>());
-  });
-}
+setUp(() {
+  mockRepo = MockIProductRepository();
+  bloc = ProductBloc(getProductUsecase: GetProductUsecase(repository: mockRepo));
+});
+tearDown(() => bloc.close());
 ```
 
 ---
 
-## 15. ENVIRONMENT CONFIGURATION
-
-Set your API base URL before starting a project:
-```dart
-// lib/core/constants/api_endpoints.dart
-static const String baseUrl = 'https://api.yourapp.com/v1';
-```
-
-For multi-environment support (dev/staging/prod), use `--dart-define`:
-```bash
-flutter run --dart-define=ENV=staging --dart-define=BASE_URL=https://staging.api.com
-```
-
-Then read in Dart:
-```dart
-const env = String.fromEnvironment('ENV', defaultValue: 'dev');
-const baseUrl = String.fromEnvironment('BASE_URL', defaultValue: 'https://localhost');
-```
-
----
-
-## 16. KEY DEPENDENCY VERSIONS
-
-```yaml
-flutter_bloc: ^8.1.3
-bloc: ^8.1.2
-go_router: ^17.0.0
-dio: ^5.9.0
-get_it: ^9.0.5
-freezed_annotation: ^3.1.0
-json_annotation: ^4.9.0
-fpdart: ^1.2.0
-flutter_secure_storage: ^9.2.4
-google_fonts: ^6.3.2
-equatable: ^2.0.5
-cached_network_image: ^3.4.1
-# Dev
-freezed: ^3.2.3
-json_serializable: ^6.9.4
-build_runner: ^2.8.0
-mason: ^0.1.1
-```
-
----
-
-## 17. RECOMMENDED IMPROVEMENTS (ROADMAP)
-
-When extending this template for a real project, add in this order:
-
-1. **Flavors** — `dev`, `staging`, `prod` build configurations
-2. **Localization** — `flutter_localizations` + `intl` ARB files (package already imported)
-3. **Unit tests** — BLoC tests, usecase tests with Mockito/Mocktail
-4. **CI/CD** — GitHub Actions: lint, test, build APK/IPA
-5. **Crashlytics** — Firebase crash reporting in release builds
-6. **Analytics** — Firebase Analytics event tracking
-7. **Push notifications** — FCM setup
-8. **Deep linking** — GoRouter redirect handling
-9. **Offline support** — Hive/Isar local cache layer
-10. **Accessibility** — Semantics labels on custom widgets
-11. **Performance** — `DevTools` profiling baseline before shipping
-
----
-
-## 18. QUICK REFERENCE COMMANDS
-
-```bash
-# Run app
-flutter run
-
-# Run on specific device
-flutter run -d <device_id>
-
-# Build APK (release)
-flutter build apk --release
-
-# Build iOS (release)
-flutter build ios --release
-
-# Run all tests
-flutter test
-
-# Analyze code
-flutter analyze
-
-# Format code
-dart format lib/ --line-length 100
-
-# Code generation (models)
-dart run build_runner build --delete-conflicting-outputs
-
-# Mason scaffold
-mason make create_page
-mason make flutter_architecture
-```
-
----
-
-## 19. UI CODING STANDARDS (ENFORCE ON EVERY VIEW)
-
-These rules apply any time you write or review UI code. They are not suggestions — treat violations as bugs.
-
-### 19.1 Always use Dart shorthands and helpers over raw Flutter constructs
-
-| Instead of | Write |
-|---|---|
-| `SizedBox(height: 16)` | `heightBox(16)` |
-| `SizedBox(width: 8)` | `widthBox(8)` |
-| `Center(child: x)` | `x.center()` |
-| `Padding(padding: EdgeInsets.all(16), child: x)` | `x.withPadding(EdgeInsets.all(16))` |
-| `Expanded(child: x)` | `x.expanded()` |
-| `Flexible(child: x)` | `x.flexible()` |
-| `Opacity(opacity: 0.5, child: x)` | `x.withOpacity(0.5)` |
-| `Align(alignment: Alignment.centerLeft, child: x)` | `x.align(Alignment.centerLeft)` |
-| `GestureDetector(onTap: fn, child: x)` | `x.onTap(fn)` |
-| `ClipRRect(borderRadius: ..., child: x)` | `x.withRoundedCorners(12)` |
-| `Visibility(visible: cond, child: x)` | `x.visible(cond)` or `x.showIf(cond)` |
-| `SingleChildScrollView(child: x)` | `x.scrollable()` |
-| `Theme.of(context).colorScheme.primary` | `context.primary` |
-| `Theme.of(context).textTheme.bodyMedium` | `context.bodyMedium` |
-| `MediaQuery.of(context).size.width` | `context.screenWidth` |
-| `Theme.of(context).brightness == Brightness.dark` | `context.isDark` |
-
-### 19.2 Always use custom widgets — never raw Material widgets for standard UI
-
-| Instead of | Write |
-|---|---|
-| `ElevatedButton(...)` | `CustomButton(text: ..., onPressed: ..., isLoading: ...)` |
-| `TextField(...)` / `TextFormField(...)` | `CustomTextFormField(label: ..., controller: ..., validator: ...)` |
-| `AppBar(...)` | `CustomAppBar(title: ...)` |
-| `CircularProgressIndicator()` | `LoadingIndicator()` |
-| Inline empty state column | `EmptyStateWidget(title: ..., icon: ..., subtitle: ...)` |
-| Inline error column with retry | `ErrorStateWidget(message: ..., onRetry: ...)` |
-| Raw shimmer animation | `ShimmerLoading(isLoading: ..., child: ...)` |
-| `Card(child: Padding(...))` | `CardWrapper(child: ..., onTap: ...)` |
-| `Stack` loading overlay | `LoadingOverlay(isLoading: ..., child: ...)` |
-| `RefreshIndicator(...)` | `PullToRefreshWrapper(onRefresh: ..., child: ...)` |
-| Divider + Row + text | `DividerWithText(text: 'or')` |
-
-### 19.3 BLoC status pattern — always switch on ApiStatus in views
-
-```dart
-// ✅ Correct: switch on ApiStatus in builder
-BlocBuilder<ProductBloc, ProductState>(
-  builder: (context, state) => switch (state.apiStatus) {
-    ApiStatus.LOADING => const ShimmerLoading(isLoading: true, child: _Placeholder()),
-    ApiStatus.FAILURE => ErrorStateWidget(message: state.message, onRetry: () => context.read<ProductBloc>().add(const FetchProducts())),
-    ApiStatus.SUCCESS => _ProductList(items: state.items),
-    _ => const SizedBox.shrink(),
-  },
-)
-
-// ✅ Correct: listener handles toasts/navigation
-BlocConsumer<ProductBloc, ProductState>(
-  listenWhen: (p, c) => p.apiStatus != c.apiStatus,
-  listener: (context, state) {
-    if (state.apiStatus == ApiStatus.SUCCESS) AppToastsUtils.showSuccessTop(context, 'Done!');
-    if (state.apiStatus == ApiStatus.FAILURE) AppToastsUtils.showErrorTop(context, state.message ?? '');
-  },
-  builder: (context, state) => ...,
-)
-```
-
-### 19.4 Prefer `const` constructors everywhere possible
-
-```dart
-// ✅
-const Text('Hello')
-const SizedBox(height: 16)
-const EdgeInsets.all(16)
-const Icon(Icons.check)
-
-// ❌ — pointless allocation
-Text('Hello')
-SizedBox(height: 16)
-```
-
-### 19.5 Chain widget extensions in readable order
-
-```dart
-// ✅ Clear, readable pipeline
-Text(user.name)
-  .withPadding(const EdgeInsets.symmetric(horizontal: 12))
-  .withBackground(context.surface, borderRadius: BorderRadius.circular(8))
-  .onTap(() => context.goNamed(RouteNames.profile))
-
-// ❌ Deeply nested constructors
-GestureDetector(
-  onTap: () => context.goNamed(RouteNames.profile),
-  child: Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-    decoration: BoxDecoration(color: context.surface, borderRadius: BorderRadius.circular(8)),
-    child: Text(user.name),
-  ),
-)
-```
-
----
-
-## 20. SUGGESTED ADDITIONS — WIDGETS, UTILS & BRICKS
-
-These are not yet in the template. Add them as the project grows. Each has a clear use case and will save repeated boilerplate.
-
-### 20.1 Widgets to add to `core/widgets/`
-
-| Widget | Purpose | Usage |
-|---|---|---|
-| `AppNetworkImage` | `CachedNetworkImage` with shimmer placeholder + error fallback | Profile photos, product images, thumbnails |
-| `SectionHeader` | Row with bold label + optional trailing `TextButton` | List section titles with "See all" |
-| `StatusChip` | Colored rounded chip for statuses | Order status, user role, availability badge |
-| `QuantitySelector` | `−` / value / `+` row with min/max guard | Cart items, booking seats |
-| `AppBottomSheet` | `showModalBottomSheet` wrapper with handle bar + padding | Filters, action menus, detail panels |
-| `AppDialog` | `showDialog` wrapper with title/body/actions | Confirm delete, logout prompt |
-| `AppListTile` | Themed `ListTile` with leading icon, subtitle, trailing | Settings, menu items, contact rows |
-| `PinCodeField` | 4/6-digit OTP input row | SMS verification screens |
-| `ExpandableSection` | Collapsible content with animated arrow | FAQ, filter groups, address details |
-| `RatingBar` | Tap-to-rate star row | Product/service reviews |
-
-**Priority first: `AppNetworkImage`, `SectionHeader`, `StatusChip`, `AppDialog`** — these appear on almost every real screen.
-
-#### Template: `AppNetworkImage`
-```dart
-AppNetworkImage(
-  url: user.avatarUrl,
-  width: 48,
-  height: 48,
-  borderRadius: 24,    // circular
-  fit: BoxFit.cover,
-)
-```
-
-#### Template: `SectionHeader`
-```dart
-SectionHeader(
-  title: 'Recent Orders',
-  actionLabel: 'See all',
-  onAction: () => context.goNamed(RouteNames.orders),
-)
-```
-
-#### Template: `StatusChip`
-```dart
-StatusChip(label: order.status, type: StatusType.success)  // green
-StatusChip(label: 'Pending', type: StatusType.warning)      // amber
-StatusChip(label: 'Cancelled', type: StatusType.error)      // red
-```
-
-#### Template: `AppDialog`
-```dart
-AppDialog.confirm(
-  context,
-  title: 'Delete account?',
-  message: 'This cannot be undone.',
-  onConfirm: () => context.read<ProfileBloc>().add(const DeleteAccount()),
-);
-```
-
-### 20.2 Utils to add to `core/utils/`
-
-| Util | Methods | Use case |
-|---|---|---|
-| `ClipboardUtils` | `copy(context, text)` | Copy order ID, promo code — shows toast automatically |
-| `LaunchUtils` | `url(uri)`, `phone(number)`, `email(address)` | Open browser, dialer, mail app |
-| `PermissionUtils` | `requestCamera()`, `requestLocation()`, `requestNotification()` | Feature-gated permission requests |
-| `ImagePickerUtils` | `fromGallery()`, `fromCamera()` → `File?` | Profile photo, attachment upload |
-| `BiometricUtils` | `isAvailable()`, `authenticate()` → `bool` | Fingerprint/Face ID gate |
-
-#### Template: `ClipboardUtils`
-```dart
-// In a view
-ClipboardUtils.copy(context, order.id);  // copies + shows "Copied!" toast
-```
-
-#### Template: `LaunchUtils`
-```dart
-LaunchUtils.url('https://support.yourapp.com');
-LaunchUtils.phone('+923001234567');
-LaunchUtils.email('support@yourapp.com');
-```
-
-### 20.3 Mason bricks to add
-
-| Brick | Command | What it generates |
-|---|---|---|
-| `add_model` | `mason make add_model` | Freezed request + response model pair with `fromJson`/`toJson` in the right feature folder |
-| `add_usecase` | `mason make add_usecase` | Usecase class, wires into DI, adds method stub to repository interface + impl |
-| `add_cubit_screen` | `mason make add_cubit_screen` | Full cubit + state + view for simple local-state screens (no API call needed) |
-| `generate_tests` | `mason make generate_tests` | BLoC test file scaffold with mock repo, happy-path + failure test stubs |
-
-**Priority: `add_model` and `add_usecase`** — they eliminate the most repetitive boilerplate after `create_feature` and `add_screen`.
-
----
-
-## 21. SELF-AUDIT CHECKLIST (run before marking any PR ready)
-
-Use this checklist to audit any view or feature added to the project.
+## 18. SELF-AUDIT CHECKLIST
 
 **Architecture**
-- [ ] No Data layer imports in Presentation layer
-- [ ] Domain layer has zero Flutter/Dio/GetIt imports
+- [ ] No Data layer imports in Presentation
+- [ ] Domain layer: zero Flutter/Dio/GetIt/BLoC imports
 - [ ] All repository methods return `Future<Either<Failure, T>>`
-- [ ] BLoC registered as `registerFactory`, not `registerLazySingleton`
-- [ ] BLoC provided at route level, not inside the widget tree
+- [ ] Datasources extend `BaseRemoteDatasource`; repositories extend `BaseRepository`
+- [ ] BLoCs registered as `sl.registerFactory` (not `registerLazySingleton`)
 
 **UI**
 - [ ] No raw `ElevatedButton`, `TextField`, `AppBar`, `CircularProgressIndicator` in feature views
-- [ ] No `SizedBox(height: x)` — use `heightBox(x)`; no `SizedBox(width: x)` — use `widthBox(x)`
-- [ ] No `Center(child: x)` — use `x.center()`
-- [ ] Colors come from `context.*` or `AppColors.*`, never raw `Colors.*`
-- [ ] Text styles come from `context.bodyMedium` etc., never hardcoded font sizes
-- [ ] Every `const`-eligible widget has the `const` keyword
-- [ ] `ApiStatus.LOADING` state shows `ShimmerLoading` or `LoadingOverlay`, never blank
-- [ ] `ApiStatus.FAILURE` state shows `ErrorStateWidget` with retry
-- [ ] `ApiStatus.SUCCESS` with empty list shows `EmptyStateWidget`
+- [ ] No `SizedBox(height/width: x)` — use `heightBox`/`widthBox`
+- [ ] Colors from `context.*` or `AppColors.*`, never `Colors.*`
+- [ ] Text styles from `context.bodyMedium` etc., never hardcoded sizes
+- [ ] `BlocBuilder` uses `buildWhen` where possible
+- [ ] Loading: `ApiStatus.LOADING` → `LoadingIndicator()`; failure: `ApiStatus.FAILURE` → toast/dialog; empty: `EmptyStateWidget`
 
 **Code quality**
-- [ ] No `print()` calls (use `debugPrint` or remove)
-- [ ] No commented-out code committed
-- [ ] No hardcoded strings — use constants or localization keys
-- [ ] `Navigator.push()` not used — `context.goNamed(RouteNames.x)`
+- [ ] No `print()` — use `appLogger.d/e/w`
+- [ ] No `Navigator.push()` — use `context.go()` / `context.push()`
 - [ ] No business logic inside view widgets
+- [ ] No commented-out code committed
 
 ---
 
-## 22. ARCHITECTURE DECISION LOG
-
-| Decision | Rationale |
-|---|---|
-| Clean Architecture | Testability, team scalability, layer independence |
-| BLoC over Provider/Riverpod | Explicit event flow, easier debugging, team standard |
-| GoRouter | Deep linking, named routes, shell routes for nav bars |
-| fpdart Either | Explicit error handling without try/catch in domain layer |
-| Freezed | Immutable models, copy-with, union types, JSON generation |
-| GetIt | Simple service locator, no widget tree coupling, fast |
-| flutter_secure_storage | Encrypted token storage (Keychain/Keystore) |
-| Dio over http | Interceptors, file upload, cancellation, timeouts |
-| Extension-first UI | Removes nesting, reads like prose, enforces consistency |
-| Custom widgets over raw Material | Design system coherence, one place to update styles |
-
----
-
-*Last updated: 2026-05-19 — Review after each major dependency upgrade.*
+*Last updated: 2026-05-25*
