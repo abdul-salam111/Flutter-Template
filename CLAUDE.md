@@ -38,11 +38,12 @@ dart run build_runner build --delete-conflicting-outputs
 dart run build_runner watch --delete-conflicting-outputs
 
 # Mason scaffolding
-mason make create_feature   # full feature scaffold
-mason make add_screen        # add screen to existing feature
-mason make asset_generator   # regenerate asset constants after adding images/icons
-mason make export_generator  # regenerate barrel exports
-mason make add_constant      # add a constant to core/constants/
+mason make create_feature      # full feature scaffold
+mason make add_screen           # add screen to existing feature
+mason make asset_generator      # regenerate asset constants after adding images/icons
+mason make export_generator     # regenerate barrel exports
+mason make add_constant         # add a constant to core/constants/
+mason make flutter_architecture # scaffold the full core architecture from scratch
 ```
 
 ---
@@ -58,8 +59,10 @@ lib/
 │   ├── error/failures.dart           # Sealed Failure hierarchy (domain-only, no imports)
 │   ├── local_storage/storage.dart    # LocalStorage singleton + StorageKeys
 │   ├── networks/                     # DioHelper, interceptors, AppException types, exception_mapper
-│   ├── services/session_manager.dart # SessionController singleton
-│   ├── shared/                       # Base classes + executeUseCase helper
+│   ├── services/session_manager.dart # SessionController singleton (access via SessionController.instance)
+│   ├── services/splash_services.dart # SplashServices — handles post-splash navigation
+│   ├── shared/                       # Base classes, base usecase/repo/datasource interfaces
+│   ├── utils/usecase_executor.dart   # executeUseCase helper (core/shared re-exports this)
 │   ├── theme/                        # ThemeController, AppColors, BuildContext extensions
 │   ├── utils/                        # extensions.dart, widget_utils.dart, validators, toasts
 │   └── widgets/                      # All reusable UI components
@@ -247,6 +250,8 @@ export 'presentation/product/views/...';
 Registration order in `Binding`: DataSource → Repository → Usecase → ViewModel.
 Never call `Get.put` inside `build()`.
 
+> **`SessionController` is a Dart singleton** — use `SessionController.instance` directly, not `Get.find<SessionController>()`. It is registered with `Get.put(..., permanent: true)` in `AppBindings` only to satisfy Dio's `AuthInterceptor` which reads the token from the singleton.
+
 ---
 
 ## 7. `executeUseCase` HELPER
@@ -423,6 +428,7 @@ CustomTextFormField(label: 'Email', hintText: '...', controller: ctrl, validator
 CustomAppBar(title: 'Screen')
 CustomDropdown(...)
 CustomSearchField(onChanged: fn)
+DebouncedTextField(onChanged: fn, debounceDuration: Duration(milliseconds: 500))
 
 // State
 LoadingIndicator()                                    // inline spinner
@@ -430,7 +436,9 @@ LoadingPopup()                                        // blocking overlay popup
 EmptyStateWidget(title: '...', icon: Icons.inbox, subtitle: '...', action: widget)
 ErrorStateWidget(message: '...', onRetry: fn)
 LoadingStack(isLoading: bool, child: ...)             // Stack overlay
+LoadingOverlay(isLoading: bool, child: ...)           // Stack overlay with custom color/widget
 ShimmerLoading(isLoading: bool, child: ...)           // skeleton shimmer
+PlaceholderBox(width: ..., height: ..., text: ...)    // dev placeholder           // skeleton shimmer
 
 // Layout helpers
 UnfocusWrapper(child: Scaffold(...))                  // dismiss keyboard on tap outside
@@ -536,4 +544,4 @@ tearDown(() => Get.reset());  // always reset GetX between tests
 
 ---
 
-*Last updated: 2026-05-25*
+*Last updated: 2026-05-25 (verified against codebase)*
