@@ -126,12 +126,21 @@ There's exactly one hardcoded `baseUrl` (see §1.3) and no concept of dev/stagin
 
 **Fix:** introduce a small `AppConfig`/`EnvConfig` (via `--dart-define` + `String.fromEnvironment`, or `flutter_flavorizr`/native flavors if you want app-icon/name-per-flavor too) that `ApiEndPoints.baseUrl` reads from, with sane local defaults.
 
-### 2.5 No global error handling / crash reporting hook
+### 2.5 No global error handling / crash reporting hook ✅ FIXED
 There's no `runZonedGuarded`, no `FlutterError.onError` override, and no integration point for Crashlytics/Sentry. `DioHelper` logs every request/response/error via `debugPrint`-style calls (`prints.dart`) **unconditionally** — not gated behind `kDebugMode`. That means full request bodies, headers (including `Authorization: Bearer <token>`), and response payloads get logged in **release builds** too. That's a real data-leak risk (tokens and PII in device logs / crash log scrapers) and it costs nothing to fix.
 
 **Fix:**
 - Wrap the interceptor's `printValue` calls in `if (kDebugMode)`.
 - Add a `runZonedGuarded` + `FlutterError.onError` scaffold in `main.dart` with a documented place to plug in Crashlytics/Sentry later.
+
+**Resolution (logging half only):** replaced the hand-rolled `printValue`/`prints.dart` interceptor with [`pretty_dio_logger`](https://pub.dev/packages/pretty_dio_logger), added in `core/networks/network_manager/dio_client.dart`. Critically, the interceptor is now only attached `if (kDebugMode)` — in a release build, `dio.interceptors` never gets the logger at all, so request/response headers and bodies (which can contain the auth token and PII) are never written to device logs in production, closing the leak described above. Deleted `prints.dart` (its only caller) and dropped its export from `networks_exports.dart`. Verified: `flutter analyze` → 0 errors (same 5 pre-existing lint infos), `flutter test` → 2 passed.
+
+**Resolution (crash-reporting half):** `main()` now runs inside `runZonedGuarded`, with `WidgetsFlutterBinding.ensureInitialized()` and `runApp()` both inside the same zone (required — Flutter's guard only catches errors raised within the zone it was called from). Three hooks now cover the whole error surface:
+- `FlutterError.onError` — widget build/layout/paint errors.
+- `PlatformDispatcher.instance.onError` — errors from outside the Flutter framework (platform channel callbacks, isolate errors) that would otherwise crash the app with zero report.
+- The `runZonedGuarded` error callback itself — uncaught errors from async code that isn't awaited anywhere (e.g. a fire-and-forget `Future`).
+
+All three funnel into one `_reportError()` function with a `// TODO: forward to your crash reporter, e.g. FirebaseCrashlytics.instance.recordError(...)` — a single, obvious place to wire up Crashlytics/Sentry/etc. when a real project needs one. Until then, errors are logged via `debugPrint` in debug builds only (`kDebugMode`), so nothing is silently swallowed during development, and nothing spams release-build logs either. Verified: `flutter analyze` → 0 errors (same 5 pre-existing lint infos), `flutter test` → 2 passed (the test suite pumps `MyApp` directly rather than calling `main()`, so it's unaffected by this change, as expected).
 
 ### 2.6 `DioHelper` error handling is inconsistent between verbs
 - `deleteApi`'s `on DioException` branch calls `_handleDioError(error)` (which always throws) but **does not `rethrow`**, and its generic `catch (error)` returns `null` instead of propagating. Every other verb (`get/post/put/patch`) rethrows properly. A `delete` call that fails will silently return `null` instead of surfacing the error to the repository/usecase layer — callers can't distinguish "delete succeeded with empty body" from "delete failed."

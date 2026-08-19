@@ -160,8 +160,9 @@ class DioHelper {
       return response.data;
     } on DioException catch (error) {
       _handleDioError(error);
+      rethrow;
     } catch (error) {
-      return null;
+      throw FetchDataException(error.toString());
     }
   }
 
@@ -326,6 +327,7 @@ class DioHelper {
       return response.data;
     } on DioException catch (error) {
       _handleDioError(error);
+      rethrow;
     } catch (error) {
       rethrow;
     }

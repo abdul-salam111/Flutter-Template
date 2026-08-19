@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,11 +8,48 @@ import 'core/di/di_exports.dart';
 import 'core/routes/routes_exports.dart';
 import 'core/theme/theme_exports.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await setupLocator();
-  await sl<ThemeController>().loadTheme();
-  runApp(const MyApp());
+/// Global error handling. Every uncaught error in the app funnels through
+/// one of these three hooks — this is the place to wire up a crash
+/// reporter (Crashlytics, Sentry, etc.) for a real project. Until one is
+/// added, errors are just logged to the console in debug builds so they
+/// aren't silently swallowed in release builds.
+void main() {
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+
+      // Framework errors: exceptions thrown while building/laying out/
+      // painting a widget.
+      FlutterError.onError = (FlutterErrorDetails details) {
+        FlutterError.presentError(details);
+        // TODO: forward to your crash reporter, e.g.:
+        // FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+      };
+
+      // Errors from outside the Flutter framework (e.g. platform channel
+      // callbacks, isolate errors) that would otherwise crash the app
+      // silently with no report at all.
+      PlatformDispatcher.instance.onError = (error, stack) {
+        _reportError(error, stack);
+        return true; // handled — don't crash the app
+      };
+
+      await setupLocator();
+      await sl<ThemeController>().loadTheme();
+      runApp(const MyApp());
+    },
+    // Errors from uncaught async code (e.g. a Future that's never
+    // awaited) that fall outside both hooks above.
+    _reportError,
+  );
+}
+
+void _reportError(Object error, StackTrace stack) {
+  // TODO: forward to your crash reporter, e.g.:
+  // FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+  if (kDebugMode) {
+    debugPrint('Uncaught error: $error\n$stack');
+  }
 }
 
 class MyApp extends StatelessWidget {

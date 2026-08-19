@@ -1,8 +1,8 @@
-import 'dart:convert';
 import 'dart:io'; // <-- Add this for HttpClient
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart'; // <-- Add this for IOHttpClientAdapter
-import 'prints.dart';
+import 'package:flutter/foundation.dart';
+import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 
 Dio getDio() {
   Dio dio = Dio(
@@ -23,31 +23,20 @@ Dio getDio() {
     },
   );
 
-  dio.interceptors.add(
-    InterceptorsWrapper(
-      onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
-        printValue(tag: 'API URL:', '${options.uri}');
-        printValue(tag: 'HEADER:', options.headers);
-        try {
-          printValue(tag: 'REQUEST BODY:', jsonEncode(options.data));
-        } catch (e) {
-          printValue(tag: "Request Body", e.toString());
-        }
-        return handler.next(options);
-      },
-
-      onResponse: (Response response, ResponseInterceptorHandler handler) {
-        printValue(tag: 'API RESPONSE:', response.data);
-        return handler.next(response);
-      },
-
-      onError: (DioException e, ErrorInterceptorHandler handler) {
-        printValue(tag: 'STATUS CODE:', "${e.response?.statusCode ?? ""}");
-        printValue(tag: 'ERROR DATA:', "${e.response?.data ?? ""}");
-        return handler.next(e);
-      },
-    ),
-  );
+  // Request/response logging — debug builds only. Headers and bodies can
+  // contain auth tokens and PII, so this must never run in release builds.
+  if (kDebugMode) {
+    dio.interceptors.add(
+      PrettyDioLogger(
+        requestHeader: true,
+        requestBody: true,
+        responseHeader: false,
+        responseBody: true,
+        error: true,
+        compact: true,
+      ),
+    );
+  }
 
   return dio;
 }
