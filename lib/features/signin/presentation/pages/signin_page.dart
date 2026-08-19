@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-
 import '../../../../core/di/di_exports.dart';
-import '../../../../core/routes/routes_exports.dart';
 import '../../../../core/theme/theme_exports.dart';
 import '../../../../core/utils/utils_exports.dart';
 import '../../../../core/widgets/widgets_exports.dart';
@@ -75,12 +73,6 @@ class _SigninPageState extends State<SigninPage> {
                             text: "Sign In",
                           );
                         },
-                      ),
-                      CustomButton(
-                        onPressed: () {
-                          AppNavigator.pushNamed(RouteNames.signup);
-                        },
-                        text: "Don't have an account? Sign Up",
                       ),
                     ],
                   ),
