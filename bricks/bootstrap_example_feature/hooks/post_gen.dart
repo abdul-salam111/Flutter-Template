@@ -417,8 +417,7 @@ class RemoteSigninDataSourceImpl extends BaseRemoteDatasource
   // ✅ UseCase
   File('${featureDir.path}/domain/usecases/signin_usecase.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../core/networks/networks_exports.dart';
-import '../../../../core/shared/shared_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
 import '../repositories/signin_repository.dart';
 
 class SigninUsecase implements Usecase<UserToken, LoginUserById> {
@@ -427,7 +426,7 @@ class SigninUsecase implements Usecase<UserToken, LoginUserById> {
   SigninUsecase({required this.repository});
 
   @override
-  Future<Either<AppException, UserToken>> call(LoginUserById loginUserById) {
+  Future<Result<UserToken>> call(LoginUserById loginUserById) {
     return repository.signinUserById(loginUserById: loginUserById);
   }
 }
@@ -438,11 +437,10 @@ class SigninUsecase implements Usecase<UserToken, LoginUserById> {
   // ✅ Repository Interface
   File('${featureDir.path}/domain/repositories/signin_repository.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../core/networks/networks_exports.dart';
-import '../../../../core/shared/shared_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
 
 abstract interface class ISigninRepository {
-  Future<Either<AppException, UserToken>> signinUserById({
+  Future<Result<UserToken>> signinUserById({
     required LoginUserById loginUserById,
   });
 }
@@ -453,8 +451,7 @@ abstract interface class ISigninRepository {
   // ✅ Repository Implementation
   File('${featureDir.path}/data/repository_impl/signin_repository_impl.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../core/networks/networks_exports.dart';
-import '../../../../core/shared/shared_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
 import '../datasources/remote_signin_datasource.dart';
 import '../../domain/repositories/signin_repository.dart';
 
@@ -464,7 +461,7 @@ class SigninRepositoryImpl extends BaseRepository implements ISigninRepository {
   SigninRepositoryImpl({required this.dataSource});
 
   @override
-  Future<Either<AppException, UserToken>> signinUserById({
+  Future<Result<UserToken>> signinUserById({
     required LoginUserById loginUserById,
   }) {
     return execute(

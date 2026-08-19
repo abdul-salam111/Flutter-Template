@@ -1,4 +1,3 @@
-import '../../../../core/networks/networks_exports.dart';
 import '../../../../core/shared/shared_exports.dart';
 import '../datasources/remote_{{fileName}}_datasource.dart';
 import '../models/request_models/{{fileName}}_params.dart';
@@ -11,7 +10,7 @@ class {{className}}RepositoryImpl extends BaseRepository implements I{{className
   {{className}}RepositoryImpl({required this.dataSource});
 
   @override
-  Future<Either<AppException, {{className}}Response>> performAction({
+  Future<Result<{{className}}Response>> performAction({
     required {{className}}Params params,
   }) {
     return execute(

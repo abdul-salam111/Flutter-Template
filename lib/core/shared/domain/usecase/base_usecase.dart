@@ -1,9 +1,7 @@
-import 'package:fpdart/fpdart.dart' hide State;
-
-import '../../../networks/networks_exports.dart';
+import '../result/result.dart';
 
 abstract interface class Usecase<SuccessType, Params> {
-  Future<Either<AppException, SuccessType>> call(Params params);
+  Future<Result<SuccessType>> call(Params params);
 }
 
 class NoParams {}

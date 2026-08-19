@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:fpdart/fpdart.dart' hide State;
 
 import '../../../networks/networks_exports.dart';
 import '../../../utils/utils_exports.dart';
+import '../result/result.dart';
 
 /// Mixin for automatic state management
 mixin UseCaseExecutor on ChangeNotifier {
@@ -18,7 +18,7 @@ mixin UseCaseExecutor on ChangeNotifier {
   /// Execute UseCase - Automatic loading management! 🔥
   /// ✨ NO CONTEXT NEEDED ANYMORE!
   Future<T?> execute<T>({
-    required Future<Either<AppException, T>> Function() call,
+    required Future<Result<T>> Function() call,
     Function(T data)? onSuccess,
     Function(AppException error)? onError,
     bool showError = true,
@@ -32,7 +32,7 @@ mixin UseCaseExecutor on ChangeNotifier {
       final result = await call();
 
       return result.fold(
-        (error) {
+        onFailure: (error) {
           _status = ApiStatus.error;
           _error = error;
           notifyListeners();
@@ -43,7 +43,7 @@ mixin UseCaseExecutor on ChangeNotifier {
           onError?.call(error);
           return null;
         },
-        (data) {
+        onSuccess: (data) {
           _status = ApiStatus.success;
           _error = null;
           notifyListeners();
@@ -71,7 +71,7 @@ mixin UseCaseExecutor on ChangeNotifier {
 
   /// Multiple calls without changing loading state
   Future<T?> executeQuiet<T>({
-    required Future<Either<AppException, T>> Function() call,
+    required Future<Result<T>> Function() call,
     Function(T data)? onSuccess,
     Function(AppException error)? onError,
     bool showError = false,
@@ -81,14 +81,14 @@ mixin UseCaseExecutor on ChangeNotifier {
       final result = await call();
 
       return result.fold(
-        (error) {
+        onFailure: (error) {
           if (showError) {
             AppToastsUtils.error(error.toString());
           }
           onError?.call(error);
           return null;
         },
-        (data) {
+        onSuccess: (data) {
           if (successMessage != null) {
             AppToastsUtils.success(successMessage);
           }

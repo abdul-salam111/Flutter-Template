@@ -1,4 +1,3 @@
-import '../../../../core/networks/networks_exports.dart';
 import '../../../../core/shared/shared_exports.dart';
 import '../datasources/remote_signin_datasource.dart';
 import '../models/request_models/login_user/login_user.dart';
@@ -11,9 +10,7 @@ class SigninRepositoryImpl extends BaseRepository implements ISigninRepository {
   SigninRepositoryImpl({required this.dataSource});
 
   @override
-  Future<Either<AppException, UserModel>> signinUser({
-    required LoginUser loginUser,
-  }) {
+  Future<Result<UserModel>> signinUser({required LoginUser loginUser}) {
     return execute(call: () => dataSource.loginUser(loginUser: loginUser));
   }
 }
