@@ -1,6 +1,6 @@
 name: create_feature
 description: Create a new feature with MVC/MVVM/Clean architecture
-version: 0.1.0+1
+version: 0.2.0
 
 vars:
   page_name:
