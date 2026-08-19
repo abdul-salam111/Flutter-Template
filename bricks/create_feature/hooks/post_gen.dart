@@ -22,6 +22,11 @@ Future<void> run(HookContext context) async {
   _updateDependencyInjection(libDir, className, fileName, camelName, logger);
 
   logger.success('\n✅ $className feature wired into routes and DI!');
+  logger.info(
+    '💡 The generated Params/Response models use freezed — run '
+    "'dart run build_runner build --delete-conflicting-outputs' before "
+    'building the app.',
+  );
 }
 
 // ------------------------------------------------------------------

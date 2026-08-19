@@ -7,7 +7,6 @@ export 'data/datasources/remote_{{fileName}}_datasource.dart';
 export 'data/models/request_models/{{fileName}}_params.dart';
 export 'data/models/response_models/{{fileName}}_response.dart';
 export 'data/repository_impl/{{fileName}}_repository_impl.dart';
-export 'domain/entities/{{fileName}}_entity.dart';
 export 'domain/repositories/{{fileName}}_repository.dart';
 export 'domain/usecases/{{fileName}}_usecase.dart';
 export 'presentation/pages/{{fileName}}_page.dart';

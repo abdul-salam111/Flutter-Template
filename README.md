@@ -27,10 +27,12 @@ git branch -M main
 git push -u origin main
 
 
-# 9 create project architecture
-mason make flutter_architecture
+# 9 scaffold the example signin feature into a brand-new/empty project
+# (only needed if you didn't clone this template with lib/ already in it —
+# skip this if lib/features/signin already exists)
+mason make bootstrap_example_feature
 
 
-# 10 create any page or screen
-mason make create_page
+# 10 create any new feature
+mason make create_feature
 

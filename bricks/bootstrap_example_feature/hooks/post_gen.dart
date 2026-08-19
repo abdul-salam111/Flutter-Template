@@ -2,10 +2,17 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:mason/mason.dart';
 
+// Scaffolds a single, fixed "signin" example feature (Clean Architecture +
+// Provider + GetIt + GoRouter) into lib/. This is meant for a brand-new/
+// empty project that doesn't already have this structure — it is NOT a
+// general architecture generator, and it does not take a feature name
+// (see create_feature for that). Running it against a project that already
+// has lib/features/signin, core/di, or core/routes will overwrite those
+// files with this brick's hardcoded versions.
 Future<void> run(HookContext context) async {
   final logger = context.logger;
 
-  logger.info('🔧 Setting up Clean Architecture with Provider...');
+  logger.info('🔧 Scaffolding the example "signin" feature...');
   await _installProviderDependencies(logger);
   final currentDir = Directory.current;
   final libDir = Directory('${currentDir.path}/lib');
@@ -15,10 +22,12 @@ Future<void> run(HookContext context) async {
 
   _createCleanFeature(libDir, logger);
 
-  logger.success('✅ Clean Architecture setup complete!');
+  logger.success('✅ Example signin feature scaffolded!');
 
   logger.info('''
 📦 Provider, GetIt, and GoRouter packages have been added to your pubspec.yaml.
+💡 To add further features, use "mason make create_feature" instead — this
+   brick only ever recreates the fixed signin example.
 ''');
 }
 
@@ -63,10 +72,14 @@ Future<void> _installProviderDependencies(Logger logger) async {
     }
   }
 
+  // Keep these in lockstep with the root pubspec.yaml's provider/get_it/
+  // go_router versions — this brick has no automated check against drift,
+  // so bumping one without the other will silently pull an incompatible
+  // major version into a project already using the template's DI/router code.
   final packagesToAdd = <String>[];
-  if (!hasProvider) packagesToAdd.add('  provider: ^6.1.1');
-  if (!hasGetIt) packagesToAdd.add('  get_it: ^7.6.7');
-  if (!hasGoRouter) packagesToAdd.add('  go_router: ^13.0.0');
+  if (!hasProvider) packagesToAdd.add('  provider: ^6.1.5+1');
+  if (!hasGetIt) packagesToAdd.add('  get_it: ^9.2.0');
+  if (!hasGoRouter) packagesToAdd.add('  go_router: ^17.0.1');
 
   if (packagesToAdd.isEmpty) {
     logger.info('✅ All required packages are already installed');

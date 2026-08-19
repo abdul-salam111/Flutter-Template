@@ -1,31 +1,17 @@
-class {{className}}Response {
-  final String id;
-  final String name;
-  final String description;
-  final bool success;
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-  {{className}}Response({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.success,
-  });
+part '{{fileName}}_response.freezed.dart';
+part '{{fileName}}_response.g.dart';
 
-  factory {{className}}Response.fromJson(Map<String, dynamic> json) {
-    return {{className}}Response(
-      id: json['id'] ?? '',
-      name: json['name'] ?? '',
-      description: json['description'] ?? '',
-      success: json['success'] ?? false,
-    );
-  }
+@freezed
+abstract class {{className}}Response with _${{className}}Response {
+  const factory {{className}}Response({
+    @JsonKey(name: 'id') String? id,
+    @JsonKey(name: 'name') String? name,
+    @JsonKey(name: 'description') String? description,
+    @JsonKey(name: 'success') bool? success,
+  }) = _{{className}}Response;
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'description': description,
-      'success': success,
-    };
-  }
+  factory {{className}}Response.fromJson(Map<String, dynamic> json) =>
+      _${{className}}ResponseFromJson(json);
 }

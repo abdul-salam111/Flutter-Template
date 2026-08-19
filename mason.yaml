@@ -1,6 +1,6 @@
 bricks:
-  flutter_architecture:
-    path: "bricks\\flutter_architecture"
+  bootstrap_example_feature:
+    path: "bricks\\bootstrap_example_feature"
   create_feature:
     path: "bricks\\create_feature"
   asset_generator:

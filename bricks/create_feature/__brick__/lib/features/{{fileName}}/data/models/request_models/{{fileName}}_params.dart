@@ -1,16 +1,15 @@
-class {{className}}Params {
-  final String param1;
-  final String param2;
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-  {{className}}Params({
-    required this.param1,
-    required this.param2,
-  });
+part '{{fileName}}_params.freezed.dart';
+part '{{fileName}}_params.g.dart';
 
-  Map<String, dynamic> toJson() {
-    return {
-      'param1': param1,
-      'param2': param2,
-    };
-  }
+@freezed
+abstract class {{className}}Params with _${{className}}Params {
+  const factory {{className}}Params({
+    @JsonKey(name: 'param1') required String param1,
+    @JsonKey(name: 'param2') required String param2,
+  }) = _{{className}}Params;
+
+  factory {{className}}Params.fromJson(Map<String, dynamic> json) =>
+      _${{className}}ParamsFromJson(json);
 }
