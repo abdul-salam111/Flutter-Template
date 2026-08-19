@@ -19,6 +19,7 @@ part 'app_router.g.dart';
 class SigninRoute extends GoRouteData with $SigninRoute {
   const SigninRoute();
 
+
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SigninPage();
