@@ -20,11 +20,6 @@ Each item has: what I found → why it matters → what to do. Numbering is kept
 ## 2. 🟠 High-priority (will bite every project built on this)
 
 
-### 2.8 UI kit bypasses the theme system it defines
-`core/theme/theme.dart` carefully defines `elevatedButtonThemeData`, `inputDecorationTheme`, etc. — but `CustomButton` and `CustomTextFormField` don't use them. `CustomButton` builds its own `ElevatedButton.styleFrom(...)` inline with a hardcoded `Colors.white` text/icon color and calls `GoogleFonts.roboto()` directly instead of reading `Theme.of(context).textTheme`. Net effect: there are **two independent sources of truth** for button appearance. Changing `AppColors.primary` updates the theme's button style, but not necessarily every place `CustomButton` is used with its own defaults, and rebranding a cloned project means hunting through widget defaults *and* the theme file.
-
-**Fix:** have `CustomButton`/`CustomTextFormField` pull from `Theme.of(context)` for anything that already has a theme extension (colors, text styles) and only accept overrides as optional parameters. The theme file should be the only place brand colors are declared.
-
 ### 2.9 `LoadingIndicator` branches on `Platform.isAndroid`, which crashes on web
 ```dart
 Platform.isAndroid ? CircularProgressIndicator(...) : CupertinoActivityIndicator(...)

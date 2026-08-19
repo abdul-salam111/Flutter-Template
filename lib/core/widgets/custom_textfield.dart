@@ -59,10 +59,19 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
 
   @override
   Widget build(BuildContext context) {
-    // Default colors based on theme
-    final defaultFillColor = widget.fillColor ?? context.surface;
-    final defaultBorderColor = widget.borderColor ?? context.border;
     final defaultLabelColor = widget.labelColor ?? context.textSecondary;
+
+    // Only build an explicit border when the caller overrides borderColor —
+    // otherwise leave it unset so Theme.of(context).inputDecorationTheme
+    // (core/theme/theme.dart) drives shape/radius/color, keeping theming
+    // in one place instead of duplicated here.
+    OutlineInputBorder? borderWith(Color color, {double width = 1}) {
+      if (widget.borderColor == null) return null;
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,39 +119,15 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
             prefixIcon: widget.prefixIcon != null
                 ? Icon(widget.prefixIcon, color: context.grey500, size: 20)
                 : null,
-            fillColor: defaultFillColor,
-            filled: true,
+            filled: widget.fillColor != null ? true : null,
+            fillColor: widget.fillColor,
             contentPadding: const EdgeInsets.only(left: 10),
 
-            // Default border
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: defaultBorderColor),
-            ),
-
-            // Enabled border
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: defaultBorderColor),
-            ),
-
-            // Focused border
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.primary, width: 2),
-            ),
-
-            // Error border
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.error, width: 1),
-            ),
-
-            // Focused error border
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.error, width: 2),
-            ),
+            border: borderWith(widget.borderColor ?? context.border),
+            enabledBorder: borderWith(widget.borderColor ?? context.border),
+            focusedBorder: borderWith(context.primary, width: 2),
+            errorBorder: borderWith(context.error),
+            focusedErrorBorder: borderWith(context.error, width: 2),
 
             // Suffix icon for password visibility toggle
             suffixIcon: widget.obscureText

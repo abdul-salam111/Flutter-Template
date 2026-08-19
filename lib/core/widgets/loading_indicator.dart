@@ -1,5 +1,5 @@
-import 'dart:io';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class LoadingIndicator extends StatelessWidget {
@@ -12,17 +12,23 @@ class LoadingIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // defaultTargetPlatform (not dart:io's Platform) so this is safe to
+    // build on web — Platform.isAndroid throws there.
+    final isCupertino =
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+
     return Center(
       child: SizedBox(
         height: size,
         width: size,
-        child: Platform.isAndroid
-            ? CircularProgressIndicator(
-                strokeWidth: 4,
+        child: isCupertino
+            ? CupertinoActivityIndicator(
+                radius: size / 2,
                 color: Theme.of(context).progressIndicatorTheme.color,
               )
-            : CupertinoActivityIndicator(
-                radius: size / 2,
+            : CircularProgressIndicator(
+                strokeWidth: 4,
                 color: Theme.of(context).progressIndicatorTheme.color,
               ),
       ),
