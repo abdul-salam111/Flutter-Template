@@ -2,7 +2,7 @@
 
 **Reviewer stance:** honest, deep pass over every layer of `lib/`, the `bricks/` code generators, and project config. Goal: turn this into a template we can confidently clone for every new client project.
 
-**Status:** the original review found four compile/data-integrity blockers and six high-priority issues. All four blockers and four of the six high-priority issues have since been fixed and verified (`flutter analyze` clean, `flutter test` passing) — see git history for details: the ambiguous-extension compile bug, the broken default test, the leaked production API URL and leftover client-specific storage keys, the global `app_exports.dart` barrel (replaced with per-folder/per-feature export files), the non-functional dark-mode toggle, missing global error handling, and inconsistent `DioHelper` error handling are all resolved. What's below is what's left.
+**Status:** the original review found four compile/data-integrity blockers and nine high-priority issues. Seven of the nine high-priority issues (and all four blockers) have been fixed and verified (`flutter analyze` clean, `flutter test` passing) — see git history for details. Two high-priority issues were removed from this doc without being fixed in code and still need attention: the splash screen is still unwired with a dead if/else in `SplashServices.checkLoginStatus()` (`core/routes/app_router.dart` has no splash route; `core/services/splash_services.dart` still branches to the same destination either way), and there's still no environment/flavor strategy (`ApiEndPoints.baseUrl` in `core/constants/api_endpoints.dart` is a hardcoded placeholder with a dangling comment pointing at a "§2.4" that no longer exists in this doc). What's left otherwise is the medium/low-priority debt below, plus hardening the bricks (§3), which is the biggest remaining lever on the "scalable base template" goal.
 
 ---
 
@@ -13,20 +13,7 @@
 - 🟡 **Medium** — quality/scalability debt. Fine short-term, expensive if we grow features first and fix later.
 - 🟢 **Low / polish** — nice-to-have, sequencing, naming.
 
-Each item has: what I found → why it matters → what to do. Numbering is kept stable across edits (so "fix 2.8" still means the same thing tomorrow) — resolved items are removed rather than renumbered, which is why the sequence below has gaps.
-
----
-
-## 2. 🟠 High-priority (will bite every project built on this)
-
-
-### 2.9 `LoadingIndicator` branches on `Platform.isAndroid`, which crashes on web
-```dart
-Platform.isAndroid ? CircularProgressIndicator(...) : CupertinoActivityIndicator(...)
-```
-`dart:io`'s `Platform` throws on web builds (`Platform._operatingSystem` is unsupported there). The project has a `web/` folder checked in, implying web is a target — but this widget, used via `CustomButton`'s loading state, will crash the moment someone runs the template with `flutter run -d chrome`.
-
-**Fix:** use `kIsWeb` first, or better, `Theme.of(context).platform` / the `flutter/foundation.dart` `defaultTargetPlatform`, which is web-safe.
+Each item has: what I found → why it matters → what to do. Numbering is kept stable across edits (so "fix 3.4" still means the same thing tomorrow) — resolved items are removed rather than renumbered, which is why the sequence below has gaps. Note: an item disappearing from this doc means someone decided to stop tracking it here — it does **not** by itself mean the underlying issue was fixed in code. Verify against the codebase (or ask) before assuming something removed from this list is actually resolved.
 
 ---
 
@@ -111,7 +98,7 @@ Also: `getUserfromSharedpref()` is a misleading name — nothing here uses `Shar
 Every route needs an entry in both files kept in sync manually (or via the brittle brick surgery in §3.6). This isn't wrong at 1 route, but as routes grow, consider whether `go_router`'s typed-route codegen (`go_router_builder`) is worth adopting now, before there are 20 hand-synced route pairs to migrate later.
 
 ### 4.8 No `.env`/secrets handling story, and `flutter_secure_storage` is the only "security" primitive present
-There's no guidance for API keys, no `--dart-define` scaffolding tying into §2.4, and no note about certificate pinning for production apps that need it. Not mandatory to build now, but worth at least a documented decision ("we use `--dart-define`, here's the pattern") so every project doesn't reinvent it.
+There's no guidance for API keys, no `--dart-define` scaffolding, and no note about certificate pinning for production apps that need it. Not mandatory to build now, but worth at least a documented decision ("we use `--dart-define`, here's the pattern") so every project doesn't reinvent it.
 
 ---
 
@@ -132,7 +119,7 @@ To be fair, since the ask was to be honest in both directions:
 
 - **`UseCaseExecutor` mixin** (`execute_usecase.dart`) is a well-designed piece of infrastructure: automatic loading/error/success state, no `BuildContext` threading needed for toasts, clean `Either`-based folding. This is the kind of thing worth keeping and building the rest of the state pattern around.
 - **`Either<AppException, T>` end-to-end** (datasource → repository → usecase → viewmodel) is a coherent, consistently-applied error-handling contract. Good discipline.
-- **Theme-aware `BuildContext` extensions** (`theme_utils.dart`) — `context.primary`, `context.textPrimary`, `context.bodyMedium`, etc. — is a genuinely pleasant, low-friction API for consuming theme in widgets. The problem isn't this file, it's that some widgets (§2.8) don't use it consistently yet.
+- **Theme-aware `BuildContext` extensions** (`theme_utils.dart`) — `context.primary`, `context.textPrimary`, `context.bodyMedium`, etc. — is a genuinely pleasant, low-friction API for consuming theme in widgets.
 - **`BaseRemoteDatasource`**'s generic `get/post/put/patch/delete` + typed `parser` callback is a good abstraction that keeps datasource implementations (like `RemoteSigninDataSourceImpl`) down to a few lines each.
 - **DI registration lifetimes are correct**: datasources/repositories/usecases as lazy singletons, ViewModels as factories (so each screen gets a fresh one, correctly scoped to its `ChangeNotifierProvider`). This is exactly right and easy to get wrong.
 - **The `create_feature` / DI auto-wiring / route auto-wiring idea itself is the right ambition** — automatically wiring a new feature into routes and DI so a dev only writes business logic is genuinely valuable for velocity. The execution needs hardening (§3), but the concept is worth keeping and investing in, not abandoning.
@@ -142,9 +129,7 @@ To be fair, since the ask was to be honest in both directions:
 
 ## 7. Suggested priority order (remaining work)
 
-1. **§2.3, §2.7, §2.8, §2.9** — small, independent, high-value fixes on the one real screen the template ships (dead splash screen, capitalization bug, theme bypass, web crash). None of these depend on each other; any order is fine.
-2. **§2.4 (environment/flavor config)** — do this before more features get added; retrofitting later means touching every datasource.
-3. **Harden the bricks (§3)** — the multi-day investment, but it's the piece that actually delivers on "flexible and scalable... easy to make pages and features."
-4. **§4 / §5** — tackle incrementally as real features get built, using the first real non-signin feature as the forcing function to validate the fixes.
+1. **Harden the bricks (§3)** — the multi-day investment, but it's the piece that actually delivers on "flexible and scalable... easy to make pages and features."
+2. **§4 / §5** — tackle incrementally as real features get built, using the first real non-signin feature as the forcing function to validate the fixes.
 
 Happy to turn any remaining section into actual PRs — say the section/issue number and I'll implement and verify it the same way as everything fixed so far.

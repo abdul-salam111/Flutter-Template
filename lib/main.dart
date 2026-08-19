@@ -8,11 +8,6 @@ import 'core/di/di_exports.dart';
 import 'core/routes/routes_exports.dart';
 import 'core/theme/theme_exports.dart';
 
-/// Global error handling. Every uncaught error in the app funnels through
-/// one of these three hooks — this is the place to wire up a crash
-/// reporter (Crashlytics, Sentry, etc.) for a real project. Until one is
-/// added, errors are just logged to the console in debug builds so they
-/// aren't silently swallowed in release builds.
 void main() {
   runZonedGuarded(
     () async {
@@ -22,13 +17,10 @@ void main() {
       // painting a widget.
       FlutterError.onError = (FlutterErrorDetails details) {
         FlutterError.presentError(details);
-        // TODO: forward to your crash reporter, e.g.:
-        // FirebaseCrashlytics.instance.recordFlutterFatalError(details);
       };
 
       // Errors from outside the Flutter framework (e.g. platform channel
-      // callbacks, isolate errors) that would otherwise crash the app
-      // silently with no report at all.
+      // callbacks, isolate errors)
       PlatformDispatcher.instance.onError = (error, stack) {
         _reportError(error, stack);
         return true; // handled — don't crash the app
@@ -45,8 +37,6 @@ void main() {
 }
 
 void _reportError(Object error, StackTrace stack) {
-  // TODO: forward to your crash reporter, e.g.:
-  // FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
   if (kDebugMode) {
     debugPrint('Uncaught error: $error\n$stack');
   }
