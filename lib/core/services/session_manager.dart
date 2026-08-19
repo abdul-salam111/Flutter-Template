@@ -4,20 +4,19 @@ import '../local_storage/local_storage_exports.dart';
 import '../../features/signin/signin_exports.dart';
 
 class SessionController {
-  UserModel getUserDetails = UserModel();
-
-  static final SessionController _session = SessionController._internal();
-  bool islogin = false;
-  String? userId;
-  String? userToken;
+  static final SessionController _instance = SessionController._internal();
 
   SessionController._internal();
 
-  static SessionController get instance => _session;
+  /// The one sanctioned way to reach this singleton — there is no bare
+  /// `SessionController()` constructor, so there's only one access pattern
+  /// to remember.
+  static SessionController get instance => _instance;
 
-  factory SessionController() {
-    return _session;
-  }
+  UserModel userDetails = UserModel();
+  bool islogin = false;
+  String? userId;
+  String? userToken;
 
   Future<void> saveUserInStorage(UserModel user) async {
     await storage.setValues(StorageKeys.userDetails, jsonEncode(user));
@@ -28,16 +27,17 @@ class SessionController {
     );
   }
 
-  Future<void> getUserfromSharedpref() async {
+  /// Loads the persisted user/login state from secure storage (see
+  /// core/local_storage/storage.dart — not SharedPreferences, despite the
+  /// old name of this method).
+  Future<void> loadUserFromStorage() async {
     try {
       final userData = await storage.readValues(StorageKeys.userDetails);
       if (userData != null) {
-        SessionController().getUserDetails = UserModel.fromJson(
-          jsonDecode(userData),
-        );
+        userDetails = UserModel.fromJson(jsonDecode(userData));
       }
       final isLoggedIn = await storage.readValues(StorageKeys.loggedIn);
-      SessionController().islogin = (isLoggedIn == 'true' ? true : false);
+      islogin = isLoggedIn == 'true';
     } catch (e) {
       throw Exception(e);
     }

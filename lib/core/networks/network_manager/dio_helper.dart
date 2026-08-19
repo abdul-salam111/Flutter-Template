@@ -2,13 +2,32 @@ import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:http_parser/http_parser.dart';
+import 'package:internet_connection_checker/internet_connection_checker.dart';
 import '../exceptions/app_exceptions.dart';
 
 class DioHelper {
   final Dio dio;
+  final InternetConnectionChecker _connectionChecker;
 
   // Constructor injection
-  DioHelper(this.dio);
+  DioHelper(this.dio, {InternetConnectionChecker? connectionChecker})
+    : _connectionChecker = connectionChecker ?? InternetConnectionChecker.instance;
+
+  /// Checks connectivity before firing a request, so "no internet" is
+  /// reported immediately via [NoInternetException] instead of only
+  /// reactively after a request already times out. Trade-off: this adds
+  /// a small HTTP HEAD probe (see package:internet_connection_checker)
+  /// before every request — if that per-request latency matters for your
+  /// project, swap this for a cached value fed by
+  /// `_connectionChecker.onStatusChange` instead.
+  Future<void> _ensureConnected() async {
+    final hasConnection = await _connectionChecker.hasConnection;
+    if (!hasConnection) {
+      throw NoInternetException(
+        'Please check your network settings and try again.',
+      );
+    }
+  }
 
   Options get options => Options(
     receiveDataWhenStatusError: true,
@@ -22,6 +41,8 @@ class DioHelper {
     String? authToken,
     Object? requestBody,
   }) async {
+    await _ensureConnected();
+
     Options requestOptions = isAuthRequired
         ? options.copyWith(
             headers: {
@@ -52,6 +73,8 @@ class DioHelper {
     String? authToken,
     Object? requestBody,
   }) async {
+    await _ensureConnected();
+
     Options requestOptions = isAuthRequired
         ? options.copyWith(
             headers: {
@@ -82,6 +105,8 @@ class DioHelper {
     Object? requestBody,
     String? authToken,
   }) async {
+    await _ensureConnected();
+
     Options requestOptions = isAuthRequired
         ? options.copyWith(
             headers: {
@@ -112,6 +137,8 @@ class DioHelper {
     Object? requestBody,
     String? authToken,
   }) async {
+    await _ensureConnected();
+
     Options requestOptions = isAuthRequired
         ? options.copyWith(
             headers: {
@@ -142,6 +169,8 @@ class DioHelper {
     Object? requestBody,
     String? authToken,
   }) async {
+    await _ensureConnected();
+
     Options requestOptions = isAuthRequired
         ? options.copyWith(
             headers: {
@@ -272,6 +301,8 @@ class DioHelper {
     String? authToken,
     ProgressCallback? onSendProgress,
   }) async {
+    await _ensureConnected();
+
     try {
       // Create FormData
       FormData formData = FormData();
@@ -385,6 +416,8 @@ class DioHelper {
     bool isAuthRequired = false,
     String? authToken,
   }) async {
+    await _ensureConnected();
+
     Options requestOptions = Options(
       headers: {
         if (isAuthRequired && authToken != null)

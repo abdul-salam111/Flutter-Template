@@ -2,14 +2,6 @@
 
 ## 4. 🟡 Medium — architecture, state, and organization debt
 
-### 4.4 No repository/datasource-level caching or offline strategy
-`base_datasource.dart` and `base_repository.dart` are clean pass-throughs to the network with no caching layer, no offline-first consideration, and `internet_connection_checker` is a dependency that isn't actually wired into `DioHelper` or `BaseRepository` anywhere I found — it's in `pubspec.yaml` but unused. Either use it (e.g., check connectivity before firing requests and throw a friendlier `NoInternetException` proactively, rather than only reactively via `DioExceptionType.connectionError`) or drop the dependency.
-
-### 4.5 `SessionController` (`lib/core/services/session_manager.dart`) mixes responsibilities and has a naming footgun
-`getUserDetails` (line 7: `UserModel getUserDetails = UserModel();`) is a **field**, not a method — the name reads like a verb/getter but it's a mutable public field, mutated directly elsewhere in the same file. Access to the singleton is inconsistent across the codebase: `signin_viewmodel.dart` uses `SessionController.instance.saveUserInStorage(...)` while `splash_services.dart` uses `SessionController().getUserfromSharedpref()` / `SessionController().islogin` for the same underlying singleton — pick one access pattern (`.instance` or the bare factory constructor) and use it everywhere.
-
-Also: `getUserfromSharedpref()` is a misleading name — nothing here uses `SharedPreferences`; storage goes through `flutter_secure_storage` (`core/local_storage/storage.dart`). Leftover naming from an earlier iteration of the template.
-
 ### 4.6 No `Either`-aware UI state contract for lists/pagination
 `UseCaseExecutor` (in `execute_usecase.dart`) is a nice, well-built mixin — genuinely one of the better pieces of this codebase (automatic loading state + toast-on-error + no `BuildContext` needed). But it's designed for single-request/single-result flows only. There's no pattern yet for paginated lists (very common — nearly every real app has at least one list screen) — no `PagingController`-equivalent, no "loading more" state. Given how much of the rest of the template anticipates future features, it's worth adding this now, once, well, rather than every feature reinventing pagination state.
 
@@ -23,6 +15,7 @@ There's no guidance for API keys, no `--dart-define` scaffolding, and no note ab
 
 ## 5. 🟢 Low / polish
 
+- **Still no repository/datasource-level caching or offline-first strategy.** The old §4.4's concrete, actionable half — `internet_connection_checker` sitting in `pubspec.yaml` unused — is fixed: `DioHelper` now checks connectivity via `InternetConnectionChecker.instance.hasConnection` before every request (injectable via a new optional `connectionChecker` constructor param, for testability) and throws `NoInternetException` proactively instead of only reactively via `DioExceptionType.connectionError`. But `base_datasource.dart`/`base_repository.dart` are still clean network pass-throughs with no caching layer or offline-first data strategy — that's a bigger, separate design decision (what to cache, invalidation, etc.) that wasn't in scope for "wire up this unused dependency."
 - **`analysis_options.yaml`** only pulls in `flutter_lints` defaults with nothing added — for a shared template, consider a stricter rule set (`prefer_const_constructors`, `always_use_package_imports` or consistently *not* — the codebase mixes relative imports (e.g. `../../../../core/theme/theme_exports.dart`) with would-be package imports; pick one and lint for it).
 - **Mixed relative-import depths** (e.g. `../../../../core/...` in feature files) are fragile to move files around; consider switching to `package:flutter_template/...` absolute imports project-wide (and make sure the brick generators emit the same style).
 - **`README.md`** is just a 10-step CLI cheat-sheet, no explanation of the architecture, folder conventions, how DI/routing/error-handling work, or how the bricks fit together. For a template meant to onboard other devs, this needs a real "Getting Started" + "Architecture" doc — this review can seed that.

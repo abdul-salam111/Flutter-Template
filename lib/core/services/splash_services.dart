@@ -13,9 +13,9 @@ class SplashServices {
 
   Future<void> checkLoginStatus() async {
     try {
-      await SessionController().getUserfromSharedpref();
+      await SessionController.instance.loadUserFromStorage();
 
-      if (SessionController().islogin == true) {
+      if (SessionController.instance.islogin == true) {
         AppNavigator.goNamed(RouteNames.signin);
       } else {
         AppNavigator.goNamed(RouteNames.signin);
