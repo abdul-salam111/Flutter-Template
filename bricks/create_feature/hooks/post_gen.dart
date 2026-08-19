@@ -9,6 +9,12 @@ import 'package:mason/mason.dart';
 // this run — route_names.dart, route_paths.dart, app_router.dart, and
 // injection_container.dart — which Mason's template step can't touch
 // since they aren't part of this brick's own output tree.
+//
+// All insertions below use `// GENERATED_..._START` / `_END` marker
+// comments (already present in the shipped template's route/DI files) as
+// stable anchors, instead of brace-counting or substring-searching for
+// things like `routes: [` — that broke the moment those files grew route
+// guards, nested routes, or a stray brace inside a string literal.
 Future<void> run(HookContext context) async {
   final logger = context.logger;
 
@@ -17,9 +23,18 @@ Future<void> run(HookContext context) async {
   final camelName = context.vars['camelName'] as String;
 
   final libDir = Directory('${Directory.current.path}/lib');
+  final touchedFiles = <File>[];
 
-  _updateRoutes(libDir, className, fileName, logger);
-  _updateDependencyInjection(libDir, className, fileName, camelName, logger);
+  touchedFiles.addAll(_updateRoutes(libDir, className, fileName, logger));
+  touchedFiles.addAll(
+    _updateDependencyInjection(libDir, className, fileName, camelName, logger),
+  );
+
+  // Also format the feature Mason just generated from __brick__ — Mason
+  // doesn't run a formatter itself, so left alone this drifts from the
+  // project's style the same way the manual file-surgery above used to.
+  final featureDir = Directory('${libDir.path}/features/$fileName');
+  await _formatPaths([...touchedFiles.map((f) => f.path), if (featureDir.existsSync()) featureDir.path], logger);
 
   logger.success('\n✅ $className feature wired into routes and DI!');
   logger.info(
@@ -32,13 +47,14 @@ Future<void> run(HookContext context) async {
 // ------------------------------------------------------------------
 // 🧩 UPDATE ROUTES AUTOMATICALLY
 // ------------------------------------------------------------------
-void _updateRoutes(
+List<File> _updateRoutes(
   Directory libDir,
   String className,
   String fileName,
   Logger logger,
 ) {
   final routesDir = Directory('${libDir.path}/core/routes');
+  final touched = <File>[];
 
   // ✅ 1. Update route_names.dart
   final namesFile = File('${routesDir.path}/route_names.dart');
@@ -46,15 +62,22 @@ void _updateRoutes(
     String content = namesFile.readAsStringSync();
 
     if (!content.contains('static const String $fileName')) {
-      final closingBrace = content.lastIndexOf('}');
-      final newName = '  static const String $fileName = "$fileName";\n';
-      content =
-          content.substring(0, closingBrace) +
-          newName +
-          content.substring(closingBrace);
-
-      namesFile.writeAsStringSync(content);
-      logger.success('🧭 Updated: lib/core/routes/route_names.dart');
+      final updated = _insertBeforeMarker(
+        content,
+        'GENERATED_ROUTE_NAMES',
+        '  static const String $fileName = "$fileName";\n',
+      );
+      if (updated != null) {
+        namesFile.writeAsStringSync(updated);
+        touched.add(namesFile);
+        logger.success('🧭 Updated: lib/core/routes/route_names.dart');
+      } else {
+        logger.err(
+          '❌ lib/core/routes/route_names.dart is missing the '
+          '"// GENERATED_ROUTE_NAMES_END" marker — add it inside the '
+          'RouteNames class and re-run.',
+        );
+      }
     } else {
       logger.warn('⚠️  Route name "$fileName" already exists');
     }
@@ -66,15 +89,22 @@ void _updateRoutes(
     String content = pathsFile.readAsStringSync();
 
     if (!content.contains('static const String $fileName')) {
-      final closingBrace = content.lastIndexOf('}');
-      final newPath = '  static const String $fileName = "/$fileName";\n';
-      content =
-          content.substring(0, closingBrace) +
-          newPath +
-          content.substring(closingBrace);
-
-      pathsFile.writeAsStringSync(content);
-      logger.success('🧭 Updated: lib/core/routes/route_paths.dart');
+      final updated = _insertBeforeMarker(
+        content,
+        'GENERATED_ROUTE_PATHS',
+        '  static const String $fileName = "/$fileName";\n',
+      );
+      if (updated != null) {
+        pathsFile.writeAsStringSync(updated);
+        touched.add(pathsFile);
+        logger.success('🧭 Updated: lib/core/routes/route_paths.dart');
+      } else {
+        logger.err(
+          '❌ lib/core/routes/route_paths.dart is missing the '
+          '"// GENERATED_ROUTE_PATHS_END" marker — add it inside the '
+          'RoutePaths class and re-run.',
+        );
+      }
     } else {
       logger.warn('⚠️  Route path "/$fileName" already exists');
     }
@@ -87,15 +117,18 @@ void _updateRoutes(
 
     if (!content.contains('${className}Page()')) {
       // Make sure the new feature's page type is actually importable.
-      content = _addImportIfMissing(
+      final withImport = _insertImportIfMissing(
         content,
         "import '../../features/$fileName/${fileName}_exports.dart';",
       );
-
-      // Find the routes array
-      final routesStart = content.indexOf('routes: [');
-      if (routesStart != -1) {
-        final routesEnd = content.indexOf('],', routesStart);
+      if (withImport == null) {
+        logger.err(
+          '❌ lib/core/routes/app_router.dart is missing the '
+          '"// GENERATED_IMPORTS_END" marker — add it below the existing '
+          'imports and re-run.',
+        );
+      } else {
+        content = withImport;
 
         final newRoute =
             '''
@@ -103,27 +136,38 @@ void _updateRoutes(
         path: RoutePaths.$fileName,
         name: RouteNames.$fileName,
         builder: (context, state) => const ${className}Page(),
-      ),''';
+      ),
+''';
 
-        content =
-            content.substring(0, routesEnd) +
-            newRoute +
-            '\n    ' +
-            content.substring(routesEnd);
-
-        routerFile.writeAsStringSync(content);
-        logger.success('🧭 Updated: lib/core/routes/app_router.dart');
+        final updated = _insertBeforeMarker(
+          content,
+          'GENERATED_ROUTES',
+          newRoute,
+        );
+        if (updated != null) {
+          routerFile.writeAsStringSync(updated);
+          touched.add(routerFile);
+          logger.success('🧭 Updated: lib/core/routes/app_router.dart');
+        } else {
+          logger.err(
+            '❌ lib/core/routes/app_router.dart is missing the '
+            '"// GENERATED_ROUTES_END" marker — add it right before the '
+            'closing "]," of AppRoutes.router\'s routes list and re-run.',
+          );
+        }
       }
     } else {
       logger.warn('⚠️  Route for ${className}Page already exists');
     }
   }
+
+  return touched;
 }
 
 // ------------------------------------------------------------------
 // 🧩 UPDATE DEPENDENCY INJECTION AUTOMATICALLY
 // ------------------------------------------------------------------
-void _updateDependencyInjection(
+List<File> _updateDependencyInjection(
   Directory libDir,
   String className,
   String fileName,
@@ -134,7 +178,7 @@ void _updateDependencyInjection(
 
   if (!diFile.existsSync()) {
     logger.err('❌ injection_container.dart not found');
-    return;
+    return const [];
   }
 
   String content = diFile.readAsStringSync();
@@ -142,20 +186,28 @@ void _updateDependencyInjection(
   // Check if dependencies already exist
   if (content.contains('${camelName}Dependencies')) {
     logger.warn('⚠️  Dependencies for $fileName already exist');
-    return;
+    return const [];
   }
 
   // Make sure the new feature's DataSource/Repository/Usecase/ViewModel
   // types are actually importable before we reference them below.
-  content = _addImportIfMissing(
+  final withImport = _insertImportIfMissing(
     content,
     "import '../../features/$fileName/${fileName}_exports.dart';",
   );
+  if (withImport == null) {
+    logger.err(
+      '❌ lib/core/di/injection_container.dart is missing the '
+      '"// GENERATED_IMPORTS_END" marker — add it below the existing '
+      'imports and re-run.',
+    );
+    return const [];
+  }
+  content = withImport;
 
-  // ✅ 1. Add the dependency function at the end of file (after all functions, before final closing brace)
+  // ✅ 1. Add the dependency function, right before GENERATED_DEPENDENCIES_END
   final newDependencyFunction =
       '''
-
 /// $className Feature Dependencies
 Future<void> ${camelName}Dependencies() async {
   // DataSource
@@ -178,107 +230,90 @@ Future<void> ${camelName}Dependencies() async {
     () => ${className}ViewModel(${camelName}Usecase: sl()),
   );
 }
+
 ''';
 
-  // Find ALL top-level closing braces (}) and add after the last function
-  final lines = content.split('\n');
-  int lastFunctionEnd = -1;
-  int braceCount = 0;
-  bool inFunction = false;
-
-  for (int i = 0; i < lines.length; i++) {
-    final line = lines[i].trim();
-
-    // Check if this is a function start
-    if (line.contains('Future<void>') && line.contains('async')) {
-      inFunction = true;
-      braceCount = 0;
-    }
-
-    if (inFunction) {
-      // Count braces
-      braceCount += '{'.allMatches(line).length;
-      braceCount -= '}'.allMatches(line).length;
-
-      // If braces balanced, function ended
-      if (braceCount == 0 && line.contains('}')) {
-        lastFunctionEnd = i;
-        inFunction = false;
-      }
-    }
+  final withDependencyFunction = _insertBeforeMarker(
+    content,
+    'GENERATED_DEPENDENCIES',
+    newDependencyFunction,
+  );
+  if (withDependencyFunction == null) {
+    logger.err(
+      '❌ lib/core/di/injection_container.dart is missing the '
+      '"// GENERATED_DEPENDENCIES_END" marker — add it at the end of the '
+      'file and re-run.',
+    );
+    return const [];
   }
+  content = withDependencyFunction;
 
-  // Insert new function after last function
-  if (lastFunctionEnd != -1) {
-    lines.insert(lastFunctionEnd + 1, newDependencyFunction);
-    content = lines.join('\n');
-  } else {
-    // Fallback: add before last closing brace
-    final lastBrace = content.lastIndexOf('}');
-    content =
-        content.substring(0, lastBrace) +
-        newDependencyFunction +
-        content.substring(lastBrace);
+  // ✅ 2. Add the function call, right before GENERATED_SETUP_CALLS_END
+  // (inside setupLocator()).
+  final withSetupCall = _insertBeforeMarker(
+    content,
+    'GENERATED_SETUP_CALLS',
+    '  await ${camelName}Dependencies();\n',
+  );
+  if (withSetupCall == null) {
+    logger.err(
+      '❌ lib/core/di/injection_container.dart is missing the '
+      '"// GENERATED_SETUP_CALLS_END" marker — add it at the end of '
+      'setupLocator() and re-run.',
+    );
+    return const [];
   }
-
-  // ✅ 2. Add the function call in setupLocator
-  final setupLocatorMatch = RegExp(
-    r'Future<void> setupLocator\(\) async \{',
-  ).firstMatch(content);
-
-  if (setupLocatorMatch != null) {
-    // Find the end of setupLocator function
-    int braceCount = 0;
-    int searchStart = setupLocatorMatch.end;
-    int setupLocatorEnd = -1;
-
-    for (int i = searchStart; i < content.length; i++) {
-      if (content[i] == '{') {
-        braceCount++;
-      } else if (content[i] == '}') {
-        if (braceCount == 0) {
-          setupLocatorEnd = i;
-          break;
-        }
-        braceCount--;
-      }
-    }
-
-    if (setupLocatorEnd != -1) {
-      final functionCall = '  await ${camelName}Dependencies();\n';
-      content =
-          content.substring(0, setupLocatorEnd) +
-          functionCall +
-          content.substring(setupLocatorEnd);
-    }
-  }
+  content = withSetupCall;
 
   diFile.writeAsStringSync(content);
   logger.success('🧱 Updated: lib/core/di/injection_container.dart');
+  return [diFile];
 }
 
 // ------------------------------------------------------------------
 // 🧩 HELPER FUNCTIONS
 // ------------------------------------------------------------------
 
-/// Inserts [importLine] right after the last top-level `import '...';`
-/// statement in [content], unless it's already present. Used when a
-/// generated feature needs to be referenced from an existing file
-/// (app_router.dart, injection_container.dart) that doesn't know about
-/// it yet.
-String _addImportIfMissing(String content, String importLine) {
+/// Inserts [insertion] immediately before the line containing
+/// `// {marker}_END` in [content]. Returns `null` (instead of guessing via
+/// brace-counting or substring search) if that marker isn't present, so
+/// callers can fail loudly with instructions rather than silently
+/// corrupting a file whose shape doesn't match what was assumed.
+String? _insertBeforeMarker(String content, String marker, String insertion) {
+  final endMarkerLine = RegExp(
+    '^[ \\t]*// ${RegExp.escape(marker)}_END[ \\t]*\$',
+    multiLine: true,
+  ).firstMatch(content);
+  if (endMarkerLine == null) return null;
+
+  final lineStart = content.lastIndexOf('\n', endMarkerLine.start) + 1;
+  return content.substring(0, lineStart) +
+      insertion +
+      content.substring(lineStart);
+}
+
+/// Inserts [importLine] right before the `// GENERATED_IMPORTS_END` marker
+/// in [content], unless it's already present. Returns `null` if that
+/// marker isn't found.
+String? _insertImportIfMissing(String content, String importLine) {
   if (content.contains(importLine)) return content;
+  return _insertBeforeMarker(content, 'GENERATED_IMPORTS', '$importLine\n');
+}
 
-  final importRegex = RegExp(r"^import\s+'[^']+'[^;]*;.*$", multiLine: true);
-  final matches = importRegex.allMatches(content).toList();
+/// Runs `dart format` on every file/directory this hook touched or
+/// generated, so brick-generated code doesn't drift from the project's
+/// formatting standard over time.
+Future<void> _formatPaths(List<String> paths, Logger logger) async {
+  if (paths.isEmpty) return;
 
-  if (matches.isEmpty) {
-    return '$importLine\n\n$content';
+  final result = await Process.run('dart', [
+    'format',
+    ...paths,
+  ], runInShell: true);
+
+  if (result.exitCode == 0) {
+    logger.success('🎨 Formatted generated/updated files');
+  } else {
+    logger.warn('⚠️  dart format failed: ${result.stderr}');
   }
-
-  final lastImportEnd = matches.last.end;
-  return content.substring(0, lastImportEnd) +
-      '\n' +
-      importLine +
-      content.substring(lastImportEnd);
 }
