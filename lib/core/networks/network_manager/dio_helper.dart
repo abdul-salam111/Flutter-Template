@@ -329,7 +329,7 @@ class DioHelper {
       _handleDioError(error);
       rethrow;
     } catch (error) {
-      rethrow;
+      throw FetchDataException(error.toString());
     }
   }
 

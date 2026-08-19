@@ -11,6 +11,7 @@ class CustomTextFormField extends StatefulWidget {
   final TextEditingController? controller;
   final bool obscureText;
   final TextInputType keyboardType;
+  final TextCapitalization textCapitalization;
   final String? Function(String?)? validator;
   final void Function(String)? onChanged;
   final void Function()? onTap;
@@ -35,6 +36,7 @@ class CustomTextFormField extends StatefulWidget {
     this.labelColor,
     this.obscureText = false,
     this.keyboardType = TextInputType.text,
+    this.textCapitalization = TextCapitalization.none,
     this.validator,
     this.labelFontSize = 16,
     this.onChanged,
@@ -95,7 +97,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         // Text Form Field
         TextFormField(
           autofocus: false,
-          textCapitalization: TextCapitalization.words,
+          textCapitalization: widget.textCapitalization,
           readOnly: widget.readOnly,
           style: context.bodySmall.copyWith(color: context.textPrimary),
           controller: widget.controller,

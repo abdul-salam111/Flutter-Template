@@ -46,4 +46,19 @@ void main() {
       ThemeMode.dark,
     );
   });
+
+  testWidgets('Sign-in fields do not force word capitalization', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    final fields = tester.widgetList<CustomTextFormField>(
+      find.byType(CustomTextFormField),
+    );
+    expect(fields, isNotEmpty);
+    for (final field in fields) {
+      expect(field.textCapitalization, TextCapitalization.none);
+    }
+  });
 }
