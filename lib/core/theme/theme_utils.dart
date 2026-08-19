@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 
 import 'colors.dart';
 
-/// Extension to provide quick access to theme properties
-extension ThemeExtension on BuildContext {
+/// Extension to provide quick access to theme text styles.
+/// Named `AppTextStyleExtension` (not `ThemeExtension`) to avoid colliding
+/// with Flutter's own `ThemeExtension` class from material.dart.
+extension AppTextStyleExtension on BuildContext {
   // ============ TEXT STYLES ============
 
   /// Display styles (largest)

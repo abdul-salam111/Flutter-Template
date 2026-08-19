@@ -1,4 +1,9 @@
-import '../../app_exports.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import 'route_names.dart';
+import 'route_paths.dart';
+import '../../features/signin/signin_exports.dart';
 
 class AppNavigator {
   static final GlobalKey<NavigatorState> navigatorKey =

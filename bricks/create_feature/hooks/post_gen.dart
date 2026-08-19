@@ -119,7 +119,46 @@ void _createCleanFeature(
   // ✅ Create Provider files for clean architecture
   _createProviderFiles(featureDir, className, fileName, logger);
 
+  // ✅ Create this feature's own export file
+  _createFeatureExportsFile(featureDir, className, fileName, logger);
+
   logger.info('\n📋 Feature structure created for: $className');
+}
+
+// ------------------------------------------------------------------
+// 🧩 CREATE FEATURE EXPORTS FILE
+// ------------------------------------------------------------------
+// Every feature owns a `<feature>_exports.dart` barrel — this is what
+// OTHER features/core files import to reach this feature's public API
+// (e.g. its page for routing, or its models for a DI registration).
+// Files *inside* this feature should import each other with relative
+// paths, not this file — see lib/features/signin/signin_exports.dart
+// for the hand-written reference example.
+void _createFeatureExportsFile(
+  Directory featureDir,
+  String className,
+  String fileName,
+  Logger logger,
+) {
+  File('${featureDir.path}/${fileName}_exports.dart')
+    ..createSync(recursive: true)
+    ..writeAsStringSync('''// Barrel export for the $fileName feature — this is what OTHER
+// features/core files import to reach $fileName's public API (e.g. its
+// page for routing, or its models for a DI registration). Files *inside*
+// the $fileName feature should import each other with relative paths,
+// not this file.
+export 'data/datasources/remote_${fileName}_datasource.dart';
+export 'data/models/request_models/${fileName}_params.dart';
+export 'data/models/response_models/${fileName}_response.dart';
+export 'data/repository_impl/${fileName}_repository_impl.dart';
+export 'domain/entities/${fileName}_entity.dart';
+export 'domain/repositories/${fileName}_repository.dart';
+export 'domain/usecases/${fileName}_usecase.dart';
+export 'presentation/pages/${fileName}_page.dart';
+export 'presentation/viewmodels/${fileName}_viewmodel.dart';
+''');
+  logger.success(
+      '🧱 Created: lib/features/$fileName/${fileName}_exports.dart');
 }
 
 // ------------------------------------------------------------------
@@ -134,7 +173,11 @@ void _createProviderFiles(
   // ✅ 1. Page File (using Provider)
   File('${featureDir.path}/presentation/pages/${fileName}_page.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import 'package:flutter/material.dart';
+
+import '../../../../core/di/di_exports.dart';
+import '../../../../core/widgets/widgets_exports.dart';
+import '../viewmodels/${fileName}_viewmodel.dart';
 
 class ${className}Page extends StatefulWidget {
   const ${className}Page({super.key});
@@ -191,7 +234,12 @@ class _${className}PageState extends State<${className}Page> {
   // ✅ 2. ViewModel (Provider + UseCaseExecutor) - Using Response Model
   File('${featureDir.path}/presentation/viewmodels/${fileName}_viewmodel.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import 'package:flutter/foundation.dart';
+
+import '../../../../core/shared/shared_exports.dart';
+import '../../data/models/request_models/${fileName}_params.dart';
+import '../../data/models/response_models/${fileName}_response.dart';
+import '../../domain/usecases/${fileName}_usecase.dart';
 
 class ${className}ViewModel extends ChangeNotifier with UseCaseExecutor {
   final ${className}Usecase _${_toCamelCase(fileName)}Usecase;
@@ -229,7 +277,10 @@ class ${className}ViewModel extends ChangeNotifier with UseCaseExecutor {
   // ✅ 3. DataSource
   File('${featureDir.path}/data/datasources/remote_${fileName}_datasource.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/constants/constants_exports.dart';
+import '../../../../core/shared/shared_exports.dart';
+import '../models/request_models/${fileName}_params.dart';
+import '../models/response_models/${fileName}_response.dart';
 
 abstract interface class IRemote${className}DataSource {
   Future<${className}Response> performAction({required ${className}Params params});
@@ -275,7 +326,11 @@ class Remote${className}DataSourceImpl extends BaseRemoteDatasource
   // ✅ 5. UseCase - Using Response Model instead of Entity
   File('${featureDir.path}/domain/usecases/${fileName}_usecase.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/networks/networks_exports.dart';
+import '../../../../core/shared/shared_exports.dart';
+import '../../data/models/request_models/${fileName}_params.dart';
+import '../../data/models/response_models/${fileName}_response.dart';
+import '../repositories/${fileName}_repository.dart';
 
 class ${className}Usecase implements Usecase<${className}Response, ${className}Params> {
   final I${className}Repository repository;
@@ -294,7 +349,10 @@ class ${className}Usecase implements Usecase<${className}Response, ${className}P
   // ✅ 6. Repository Interface - Using Response Model
   File('${featureDir.path}/domain/repositories/${fileName}_repository.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/networks/networks_exports.dart';
+import '../../../../core/shared/shared_exports.dart';
+import '../../data/models/request_models/${fileName}_params.dart';
+import '../../data/models/response_models/${fileName}_response.dart';
 
 abstract interface class I${className}Repository {
   Future<Either<AppException, ${className}Response>> performAction({
@@ -309,7 +367,12 @@ abstract interface class I${className}Repository {
   File(
       '${featureDir.path}/data/repository_impl/${fileName}_repository_impl.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../app_exports.dart';
+    ..writeAsStringSync('''import '../../../../core/networks/networks_exports.dart';
+import '../../../../core/shared/shared_exports.dart';
+import '../datasources/remote_${fileName}_datasource.dart';
+import '../models/request_models/${fileName}_params.dart';
+import '../models/response_models/${fileName}_response.dart';
+import '../../domain/repositories/${fileName}_repository.dart';
 
 class ${className}RepositoryImpl extends BaseRepository implements I${className}Repository {
   final IRemote${className}DataSource dataSource;
@@ -447,6 +510,12 @@ void _updateRoutes(
     String content = routerFile.readAsStringSync();
 
     if (!content.contains('${className}Page()')) {
+      // Make sure the new feature's page type is actually importable.
+      content = _addImportIfMissing(
+        content,
+        "import '../../features/$fileName/${fileName}_exports.dart';",
+      );
+
       // Find the routes array
       final routesStart = content.indexOf('routes: [');
       if (routesStart != -1) {
@@ -496,6 +565,13 @@ void _updateDependencyInjection(
     logger.warn('⚠️  Dependencies for $fileName already exist');
     return;
   }
+
+  // Make sure the new feature's DataSource/Repository/Usecase/ViewModel
+  // types are actually importable before we reference them below.
+  content = _addImportIfMissing(
+    content,
+    "import '../../features/$fileName/${fileName}_exports.dart';",
+  );
 
   // ✅ 1. Add the dependency function at the end of file (after all functions, before final closing brace)
   final newDependencyFunction = '''
@@ -601,6 +677,29 @@ Future<void> ${_toCamelCase(fileName)}Dependencies() async {
 // ------------------------------------------------------------------
 // 🧩 HELPER FUNCTIONS
 // ------------------------------------------------------------------
+
+/// Inserts [importLine] right after the last top-level `import '...';`
+/// statement in [content], unless it's already present. Used when a
+/// generated feature needs to be referenced from an existing file
+/// (app_router.dart, injection_container.dart) that doesn't know about
+/// it yet.
+String _addImportIfMissing(String content, String importLine) {
+  if (content.contains(importLine)) return content;
+
+  final importRegex = RegExp(r"^import\s+'[^']+'[^;]*;.*$", multiLine: true);
+  final matches = importRegex.allMatches(content).toList();
+
+  if (matches.isEmpty) {
+    return '$importLine\n\n$content';
+  }
+
+  final lastImportEnd = matches.last.end;
+  return content.substring(0, lastImportEnd) +
+      '\n' +
+      importLine +
+      content.substring(lastImportEnd);
+}
+
 String _toPascalCase(String text) {
   return text.split('_').map((word) {
     if (word.isEmpty) return '';

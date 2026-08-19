@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:get_it/get_it.dart';
 
-import '../../app_exports.dart';
+import '../networks/networks_exports.dart';
+import '../../features/signin/signin_exports.dart';
 
 final sl = GetIt.instance;
 

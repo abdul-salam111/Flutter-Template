@@ -57,30 +57,21 @@ extension ContextExtensions on BuildContext {
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// Note: validation getters (isValidPassword, isNumeric, isPalindrome, etc.)
+// live in validators.dart's StringValidationExtensions — the single source
+// of truth for validation. Numeric parsing (toDoubleOrNull/toIntOrNull)
+// lives in currency_utils.dart's StringToNumber. Do not redeclare them here:
+// duplicate extension members on the same type cause ambiguous-extension
+// compile errors wherever both are in scope (see TEMPLATE_REVIEW.md §1.1).
 extension StringExtensions on String {
   // Check if the string is empty or blank
   bool get isNullOrEmpty => trim().isEmpty;
-
-  // Check if the string is a valid password (e.g., at least 6 characters)
-  bool get isValidPassword => length >= 6;
-
-  // Check if the string contains only numbers
-  bool get isNumeric {
-    final numericRegex = RegExp(r'^-?[0-9]+$');
-    return numericRegex.hasMatch(this);
-  }
 
   // Capitalize the first letter of the string
   String get capitalize {
     if (isEmpty) return this;
     return this[0].toUpperCase() + substring(1);
   }
-
-  // Convert the string to a double (returns null if invalid)
-  double? get toDoubleOrNull => double.tryParse(this);
-
-  // Convert the string to an int (returns null if invalid)
-  int? get toIntOrNull => int.tryParse(this);
 
   // Truncate the string to a specific length and add an ellipsis
   String truncate(int maxLength) {
@@ -91,19 +82,8 @@ extension StringExtensions on String {
   // Remove all whitespace from the string
   String get removeWhitespace => replaceAll(RegExp(r'\s+'), '');
 
-  // Check if the string is a valid URL
-  bool get isValidUrl {
-    final urlRegex = RegExp(
-      r'^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$',
-    );
-    return urlRegex.hasMatch(this);
-  }
-
   // Reverse the string
   String get reverse => split('').reversed.join();
-
-  // Check if the string is a palindrome
-  bool get isPalindrome => this == reverse;
 
   // Wrap the string in a Text widget
   Text toText({TextStyle? style}) {

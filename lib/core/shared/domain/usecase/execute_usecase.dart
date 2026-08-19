@@ -1,4 +1,8 @@
-import '../../../../app_exports.dart';
+import 'package:flutter/foundation.dart';
+import 'package:fpdart/fpdart.dart' hide State;
+
+import '../../../networks/networks_exports.dart';
+import '../../../utils/utils_exports.dart';
 
 /// Mixin for automatic state management
 mixin UseCaseExecutor on ChangeNotifier {

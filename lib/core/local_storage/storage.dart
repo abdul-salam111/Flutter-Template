@@ -27,15 +27,14 @@ class LocalStorage {
 // Global getter
 final LocalStorage storage = LocalStorage();
 
+/// Generic, project-agnostic storage keys. Add project-specific keys here
+/// as needed — don't leave previous-project business keys (e.g. sector/town/
+/// salesman fields) in the base template; see TEMPLATE_REVIEW.md §1.4.
 class StorageKeys {
   static const String loggedIn = 'loggedIn';
   static const String token = "token";
   static const String userId = 'userId';
-  static const String isDatasynced = "isDatasynced";
   static const String userDetails = 'userDetails';
-   static const String selectedSector = 'selected_sector';
-  static const String selectedTown = 'selected_town';
-  static const String salesmanInfo = 'salesmanInfo';
 }
 
 

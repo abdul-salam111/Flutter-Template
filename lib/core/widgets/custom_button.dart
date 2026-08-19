@@ -1,4 +1,7 @@
-import '../../app_exports.dart';
+import 'package:flutter/material.dart';
+
+import 'loading_indicator.dart';
+import '../theme/theme_exports.dart';
 
 class CustomButton extends StatelessWidget {
   final String text;

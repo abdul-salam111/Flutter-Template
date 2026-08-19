@@ -1,5 +1,8 @@
 import 'dart:async';
-import '../../app_exports.dart';
+import 'package:flutter/foundation.dart';
+
+import 'session_manager.dart';
+import '../routes/routes_exports.dart';
 
 class SplashServices {
   void isLoggedIn() {
