@@ -2,9 +2,6 @@
 
 ## 4. 🟡 Medium — architecture, state, and organization debt
 
-### 4.6 No `Either`-aware UI state contract for lists/pagination
-`UseCaseExecutor` (in `execute_usecase.dart`) is a nice, well-built mixin — genuinely one of the better pieces of this codebase (automatic loading state + toast-on-error + no `BuildContext` needed). But it's designed for single-request/single-result flows only. There's no pattern yet for paginated lists (very common — nearly every real app has at least one list screen) — no `PagingController`-equivalent, no "loading more" state. Given how much of the rest of the template anticipates future features, it's worth adding this now, once, well, rather than every feature reinventing pagination state.
-
 ### 4.7 `route_names.dart` / `route_paths.dart` are hand-maintained parallel string constants
 Every route needs an entry in both files kept in sync manually (or via `create_feature`, which now does this insertion at marker comments rather than brace-counting — see git history). This isn't wrong at 1 route, but as routes grow, consider whether `go_router`'s typed-route codegen (`go_router_builder`) is worth adopting now, before there are 20 hand-synced route pairs to migrate later.
 
@@ -31,8 +28,8 @@ There's no guidance for API keys, no `--dart-define` scaffolding, and no note ab
 
 To be fair, since the ask was to be honest in both directions:
 
-- **`UseCaseExecutor` mixin** (`execute_usecase.dart`) is a well-designed piece of infrastructure: automatic loading/error/success state, no `BuildContext` threading needed for toasts, clean `Either`-based folding. This is the kind of thing worth keeping and building the rest of the state pattern around.
-- **`Either<AppException, T>` end-to-end** (datasource → repository → usecase → viewmodel) is a coherent, consistently-applied error-handling contract. Good discipline.
+- **`UseCaseExecutor` mixin** (`execute_usecase.dart`) is a well-designed piece of infrastructure: automatic loading/error/success state, no `BuildContext` threading needed for toasts, clean folding over the result type. This is the kind of thing worth keeping and building the rest of the state pattern around — and it now has a sibling, `PaginationExecutor<T>`, for paginated lists (loading-first-page/loading-more/hasMore bookkeeping, same `Result`-folding style), so list screens don't each reinvent that state.
+- **`Result<AppException, T>` end-to-end** (datasource → repository → usecase → viewmodel) is a coherent, consistently-applied error-handling contract. Good discipline — and it's now this project's own sealed-class type (`core/shared/domain/result/result.dart`) instead of fpdart's `Either` exposed directly through every domain contract, so the domain layer's public API doesn't leak a specific FP library's types (the `fpdart` dependency has been dropped entirely).
 - **Theme-aware `BuildContext` extensions** (`theme_utils.dart`) — `context.primary`, `context.textPrimary`, `context.bodyMedium`, etc. — is a genuinely pleasant, low-friction API for consuming theme in widgets.
 - **`BaseRemoteDatasource`**'s generic `get/post/put/patch/delete` + typed `parser` callback is a good abstraction that keeps datasource implementations (like `RemoteSigninDataSourceImpl`) down to a few lines each.
 - **DI registration lifetimes are correct**: datasources/repositories/usecases as lazy singletons, ViewModels as factories (so each screen gets a fresh one, correctly scoped to its `ChangeNotifierProvider`). This is exactly right and easy to get wrong.
