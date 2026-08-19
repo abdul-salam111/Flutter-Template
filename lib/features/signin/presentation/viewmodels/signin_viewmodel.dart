@@ -23,7 +23,7 @@ class SigninViewModel extends ChangeNotifier with UseCaseExecutor {
         _userModel = user;
         await SessionController.instance.saveUserInStorage(user);
         await SessionController.instance.loadUserFromStorage();
-        AppNavigator.go(const SigninRoute());
+        AppNavigator.goNamed(RouteNames.signin);
       },
     );
   }

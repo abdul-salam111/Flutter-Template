@@ -496,64 +496,58 @@ export 'presentation/viewmodels/signin_viewmodel.dart';
 }
 
 // ------------------------------------------------------------------
-// 🧩 Create Route Files (GoRouter, typed via go_router_builder)
+// 🧩 Create Route Files (GoRouter)
 // ------------------------------------------------------------------
-// Matches the shape create_feature's post_gen.dart expects to find later
-// (GENERATED_IMPORTS/GENERATED_ROUTES markers, a @TypedGoRoute-annotated
-// GoRouteData class per route) — no route_names.dart/route_paths.dart,
-// since the typed route class is the single source of truth for both a
-// route's identity and its path.
 void _createRouteFiles(Directory libDir, String fileName, String className,
     String pagePath, Logger logger) {
   final routesDir = Directory('${libDir.path}/core/routes');
 
+  // ✅ 1. Create route_names.dart
+  final namesFile = File('${routesDir.path}/route_names.dart');
+  namesFile.writeAsStringSync('''
+class RouteNames {
+  static const String signin = "signin";
+
+  // GENERATED_ROUTE_NAMES_START
+  // GENERATED_ROUTE_NAMES_END
+}
+''');
+  logger.success('🧭 Created: lib/core/routes/route_names.dart');
+
+  // ✅ 2. Create app_router.dart
   final routerFile = File('${routesDir.path}/app_router.dart');
   routerFile.writeAsStringSync('''
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'route_names.dart';
+import 'route_paths.dart';
 import '../../features/signin/signin_exports.dart';
 // GENERATED_IMPORTS_START
 // GENERATED_IMPORTS_END
-
-part 'app_router.g.dart';
-
-// Run `dart run build_runner build --delete-conflicting-outputs` after
-// adding a route here — it generates `\$appRoutes` plus each route's
-// `.location`/`.go(context)`/`.push(context)`/`.replace(context)`.
-@TypedGoRoute<SigninRoute>(path: '/signin')
-class SigninRoute extends GoRouteData with \$SigninRoute {
-  const SigninRoute();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const SigninPage();
-}
-
-// GENERATED_ROUTES_START
-// GENERATED_ROUTES_END
 
 class AppNavigator {
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
 
-  static void go(GoRouteData route) {
+  static void goNamed(String name, {Object? extra}) {
     final context = navigatorKey.currentContext;
     if (context != null) {
-      route.go(context);
+      context.goNamed(name, extra: extra);
     }
   }
 
-  static Future<T?> push<T extends Object?>(GoRouteData route) async {
-    final context = navigatorKey.currentContext;
-    if (context == null) return null;
-    return route.push<T>(context);
-  }
-
-  static void replace(GoRouteData route) {
+  static void pushNamed(String name, {Object? extra}) {
     final context = navigatorKey.currentContext;
     if (context != null) {
-      route.replace(context);
+      context.pushNamed(name, extra: extra);
+    }
+  }
+
+  static void replaceTo(String name, {Object? extra}) {
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      context.replaceNamed(name, extra: extra);
     }
   }
 
@@ -567,13 +561,34 @@ class AppNavigator {
 
 class AppRoutes {
   static final GoRouter router = GoRouter(
-    initialLocation: const SigninRoute().location,
+    initialLocation: RoutePaths.initialRoute,
     navigatorKey: AppNavigator.navigatorKey,
-    routes: \$appRoutes,
+    routes: [
+      GoRoute(
+        path: RoutePaths.signin,
+        name: RouteNames.signin,
+        builder: (context, state) => const SigninPage(),
+      ),
+      // GENERATED_ROUTES_START
+      // GENERATED_ROUTES_END
+    ],
   );
 }
 ''');
   logger.success('🧭 Created: lib/core/routes/app_router.dart');
+
+  // ✅ 3. Create route_paths.dart
+  final pathsFile = File('${routesDir.path}/route_paths.dart');
+  pathsFile.writeAsStringSync('''
+class RoutePaths {
+  static const String initialRoute = signin;
+  static const String signin = "/signin";
+
+  // GENERATED_ROUTE_PATHS_START
+  // GENERATED_ROUTE_PATHS_END
+}
+''');
+  logger.success('🧭 Created: lib/core/routes/route_paths.dart');
 }
 
 // ------------------------------------------------------------------

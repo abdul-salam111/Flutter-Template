@@ -16,9 +16,9 @@ class SplashServices {
       await SessionController.instance.loadUserFromStorage();
 
       if (SessionController.instance.islogin == true) {
-        AppNavigator.go(const SigninRoute());
+        AppNavigator.goNamed(RouteNames.signin);
       } else {
-        AppNavigator.go(const SigninRoute());
+        AppNavigator.goNamed(RouteNames.signin);
       }
     } catch (e) {
       debugPrint('Error in checkLoginStatus: $e');

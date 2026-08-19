@@ -5,6 +5,7 @@ import '../networks/networks_exports.dart';
 import '../theme/theme_exports.dart';
 import '../../features/signin/signin_exports.dart';
 // GENERATED_IMPORTS_START
+
 // GENERATED_IMPORTS_END
 
 final sl = GetIt.instance;
@@ -13,8 +14,6 @@ Future<void> setupLocator() async {
   await coreDependencies();
 
   await authDependencies();
-  // GENERATED_SETUP_CALLS_START
-  // GENERATED_SETUP_CALLS_END
 }
 
 Future<void> coreDependencies() async {
@@ -46,5 +45,4 @@ Future<void> authDependencies() async {
   );
 }
 
-// GENERATED_DEPENDENCIES_START
 // GENERATED_DEPENDENCIES_END
