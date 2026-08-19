@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/di/di_exports.dart';
+import '../../../../core/theme/theme_exports.dart';
 import '../../../../core/utils/utils_exports.dart';
 import '../../../../core/widgets/widgets_exports.dart';
 import '../viewmodels/signin_viewmodel.dart';
@@ -29,52 +30,75 @@ class _SigninPageState extends State<SigninPage> {
       create: (_) => sl<SigninViewModel>(),
       child: UnfocusWrapper(
         child: Scaffold(
-          body: Form(
-            key: formKey,
-            child: Padding(
-              padding: .all(12),
-              child: ListView(
-                children: [
-                  heightBox(context.screenHeight * 0.05),
-                  AppLogo(),
-                  heightBox(context.screenHeight * 0.05),
-                  CustomTextFormField(
-                    prefixIcon: Iconsax.sms,
-                    hintText: "Enter your email",
-                    controller: _userEmailController,
-                    label: "Email",
-                    validator: Validator.validateEmail,
-                    keyboardType: TextInputType.emailAddress,
+          body: Stack(
+            children: [
+              Form(
+                key: formKey,
+                child: Padding(
+                  padding: .all(12),
+                  child: ListView(
+                    children: [
+                      heightBox(context.screenHeight * 0.05),
+                      AppLogo(),
+                      heightBox(context.screenHeight * 0.05),
+                      CustomTextFormField(
+                        prefixIcon: Iconsax.sms,
+                        hintText: "Enter your email",
+                        controller: _userEmailController,
+                        label: "Email",
+                        validator: Validator.validateEmail,
+                        keyboardType: TextInputType.emailAddress,
+                      ),
+                      heightBox(20),
+                      CustomTextFormField(
+                        hintText: "Enter your Password",
+                        prefixIcon: Iconsax.lock,
+                        controller: _passwordController,
+                        obscureText: true,
+                        label: "Password",
+                        validator: Validator.validatePassword,
+                        keyboardType: TextInputType.visiblePassword,
+                      ),
+                      heightBox(40),
+                      Consumer<SigninViewModel>(
+                        builder: (context, vm, _) {
+                          return CustomButton(
+                            radius: 10,
+                            onPressed: vm.isLoading
+                                ? null
+                                : () => vm.signin(
+                                    _userEmailController.text,
+                                    _passwordController.text,
+                                  ),
+                            isLoading: vm.isLoading,
+                            text: "Sign In",
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  heightBox(20),
-                  CustomTextFormField(
-                    hintText: "Enter your Password",
-                    prefixIcon: Iconsax.lock,
-                    controller: _passwordController,
-                    obscureText: true,
-                    label: "Password",
-                    validator: Validator.validatePassword,
-                    keyboardType: TextInputType.visiblePassword,
-                  ),
-                  heightBox(40),
-                  Consumer<SigninViewModel>(
-                    builder: (context, vm, _) {
-                      return CustomButton(
-                        radius: 10,
-                        onPressed: vm.isLoading
-                            ? null
-                            : () => vm.signin(
-                                _userEmailController.text,
-                                _passwordController.text,
-                              ),
-                        isLoading: vm.isLoading,
-                        text: "Sign In",
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: SafeArea(
+                  child: Consumer<ThemeController>(
+                    builder: (context, themeController, _) {
+                      return IconButton(
+                        tooltip: 'Toggle theme',
+                        icon: Icon(
+                          themeController.isDarkMode
+                              ? Iconsax.sun_1
+                              : Iconsax.moon,
+                        ),
+                        onPressed: () => themeController.toggleTheme(context),
                       );
                     },
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

@@ -1,50 +1,60 @@
-// // lib/core/theme/theme_controller.dart
-// import 'package:flutter/material.dart';
-// import 'package:flutter/services.dart';
-// import 'package:get/get.dart';
-// import '../local_storage/storage.dart';
+import 'package:flutter/material.dart';
 
-// class ThemeController extends GetxController {
-//   static ThemeController get to => Get.find();
+import '../local_storage/local_storage_exports.dart';
 
-//   final String _key = 'isDarkMode';
+/// Controls and persists the app's light/dark theme preference.
+///
+/// This is a `ChangeNotifier` (not GetX) to stay consistent with the rest
+/// of the app's state management. Register it once as a DI singleton
+/// (see core/di/injection_container.dart) and provide that same instance
+/// at the root of the widget tree via `ChangeNotifierProvider.value` — see
+/// main.dart — so every screen shares one source of truth for theme.
+class ThemeController extends ChangeNotifier {
+  static const String _storageKey = 'themeMode';
 
-//   final RxBool _isDarkMode = false.obs;
-//   bool get isDarkMode => _isDarkMode.value;
+  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode get themeMode => _themeMode;
 
-//   ThemeMode get themeMode => isDarkMode ? ThemeMode.dark : ThemeMode.light;
+  bool get isDarkMode => _themeMode == ThemeMode.dark;
 
-//   @override
-//   void onInit() {
-//     super.onInit();
-//     _loadTheme();
-//   }
+  /// Loads the persisted theme preference, if any. Call this once before
+  /// the app's first frame (e.g. in `main()` before `runApp`) so there's
+  /// no flash of the wrong theme.
+  Future<void> loadTheme() async {
+    final value = await storage.readValues(_storageKey);
+    switch (value) {
+      case 'dark':
+        _themeMode = ThemeMode.dark;
+      case 'light':
+        _themeMode = ThemeMode.light;
+      default:
+        _themeMode = ThemeMode.system;
+    }
+    notifyListeners();
+  }
 
-//   // Load saved theme preference
-//   Future<void> _loadTheme() async {
-//     final value = await storage.readValues(_key);
-//     _isDarkMode.value = (value == 'true');
-//     _updateSystemUIOverlay();
-//   }
+  /// Flips between light and dark. If the current mode is `system`,
+  /// switches to the opposite of whatever the OS is currently reporting.
+  Future<void> toggleTheme(BuildContext context) async {
+    final isCurrentlyDark = _themeMode == ThemeMode.system
+        ? MediaQuery.platformBrightnessOf(context) == Brightness.dark
+        : isDarkMode;
+    await setTheme(isCurrentlyDark ? ThemeMode.light : ThemeMode.dark);
+  }
 
-//   // Toggle theme
-//   Future<void> toggleTheme() async {
-//     _isDarkMode.value = !_isDarkMode.value;
-//     await storage.setValues(_key, _isDarkMode.value.toString());
-//     _updateSystemUIOverlay();
-//   }
+  Future<void> setTheme(ThemeMode mode) async {
+    // Update in-memory state and notify immediately so the UI reacts
+    // without waiting on disk I/O. Persistence is best-effort: if it
+    // fails, the chosen theme still applies for the rest of this session.
+    _themeMode = mode;
+    notifyListeners();
+    try {
+      await storage.setValues(_storageKey, mode.name);
+    } catch (_) {
+      // Ignore — see comment above.
+    }
+  }
 
-//   // Set a specific theme
-//   Future<void> setTheme(bool isDark) async {
-//     _isDarkMode.value = isDark;
-//     await storage.setValues(_key, isDark.toString());
-//     _updateSystemUIOverlay();
-//   }
-
-//   // Update system UI overlay style
-//   void _updateSystemUIOverlay() {
-//     SystemChrome.setSystemUIOverlayStyle(
-//       isDarkMode ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-//     );
-//   }
-// }
+  /// Resets to following the OS-level light/dark setting.
+  Future<void> useSystemTheme() => setTheme(ThemeMode.system);
+}

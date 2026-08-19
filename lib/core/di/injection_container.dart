@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
 import '../networks/networks_exports.dart';
+import '../theme/theme_exports.dart';
 import '../../features/signin/signin_exports.dart';
 
 final sl = GetIt.instance;
@@ -15,6 +16,7 @@ Future<void> setupLocator() async {
 Future<void> coreDependencies() async {
   sl.registerLazySingleton<Dio>(() => getDio());
   sl.registerLazySingleton(() => DioHelper(sl()));
+  sl.registerLazySingleton(() => ThemeController());
 }
 
 /// SignIn Feature Dependencies
