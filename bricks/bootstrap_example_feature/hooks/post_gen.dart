@@ -616,6 +616,9 @@ import 'package:get_it/get_it.dart';
 
 import '../networks/networks_exports.dart';
 import '../../features/auth/auth_exports.dart';
+// GENERATED_IMPORTS_START
+
+// GENERATED_IMPORTS_END
 
 final sl = GetIt.instance;
 
@@ -623,6 +626,9 @@ Future<void> setupLocator() async {
   await coreDependencies();
 
   await authDependencies();
+  // GENERATED_SETUP_CALLS_START
+
+  // GENERATED_SETUP_CALLS_END
 }
 
 Future<void> coreDependencies() async {
@@ -653,7 +659,7 @@ Future<void> authDependencies() async {
   );
 }
 
-
+// GENERATED_DEPENDENCIES_END
 ''');
   logger.success('🧱 Created: lib/core/di/injection_container.dart');
 }

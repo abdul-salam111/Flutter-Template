@@ -14,6 +14,9 @@ Future<void> setupLocator() async {
   await coreDependencies();
 
   await authDependencies();
+  // GENERATED_SETUP_CALLS_START
+
+  // GENERATED_SETUP_CALLS_END
 }
 
 Future<void> coreDependencies() async {
