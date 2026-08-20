@@ -30,7 +30,8 @@ PART 2 — FRAGILE / WILL BITE EVENTUALLY
     `ApiEndPoints.baseUrl` resolved from it. Document the exact
     `flutter run --dart-define-from-file=...` invocation in the README.
 
-2.2 mason is declared as a runtime dependency of the app, not a dev tool
+2.2 [FIXED] mason is declared as a runtime dependency of the app, not a
+    dev tool
     Where: pubspec.yaml:47 — `mason: ^0.1.1` is under `dependencies:`, not
     `dev_dependencies:`. Confirmed by grep that nothing in `lib/` imports
     `package:mason` — it's not used by the app at all.
@@ -45,6 +46,15 @@ PART 2 — FRAGILE / WILL BITE EVENTUALLY
     CLI package — `mason_cli` is — so this entry doesn't do what it
     probably was meant to do). Document `dart pub global activate
     mason_cli` as a one-time local machine setup step in the README instead.
+    Status: fixed — removed `mason: ^0.1.1` from pubspec.yaml
+    dependencies:, re-ran `flutter pub get` to update pubspec.lock, and
+    added `dart pub global activate mason_cli` as a documented one-time
+    setup step in README.md, before the bootstrap/create_feature steps
+    that need the `mason` command. Confirmed the brick hooks themselves
+    are unaffected — they already correctly declare `package:mason` as
+    their own dependency in bricks/*/hooks/pubspec.yaml (a separate
+    package from the app), which is the legitimate way this project uses
+    Mason's Dart API.
 
 2.3 A generic, reusable widget hardcodes a business-specific validation
     message left over from a previous project

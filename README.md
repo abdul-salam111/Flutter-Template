@@ -27,12 +27,18 @@ git branch -M main
 git push -u origin main
 
 
-# 9 scaffold the example auth feature into a brand-new/empty project
+# 9 one-time setup: install the mason CLI so the `mason` command is
+# available on your machine (it is NOT a project dependency — it's a
+# code-generation tool you run from the terminal, so it's activated
+# globally rather than added to pubspec.yaml)
+dart pub global activate mason_cli
+
+# 10 scaffold the example auth feature into a brand-new/empty project
 # (only needed if you didn't clone this template with lib/ already in it —
 # skip this if lib/features/auth already exists)
 mason make bootstrap_example_feature
 
 
-# 10 create any new feature
+# 11 create any new feature
 mason make create_feature
 
