@@ -3,53 +3,8 @@ Scope: lib/, bricks/, mason config, pubspec.yaml, analysis_options.yaml,
 test/, README.md — everything read directly from the current working tree.
 Branch: clean_mvvm_provider
 
-This review is based entirely on reading the current code myself (grep,
-static read-through, tracing call paths end to end). It does not reference
-or reuse any prior review document.
-
-============================================================================
-PART 1 — WHAT WILL ACTUALLY BREAK, SIX MONTHS IN (fix before reuse)
-============================================================================
 
 
-1.5 create_feature's DI auto-wiring will fail on a project bootstrapped
-    from scratch by this template's own other brick
-    Where: bricks/create_feature/hooks/post_gen.dart
-    (`_updateDependencyInjection`, looks for `// GENERATED_DEPENDENCIES_END`
-    and `// GENERATED_IMPORTS_END` markers in injection_container.dart) vs.
-    bricks/bootstrap_example_feature/hooks/post_gen.dart
-    (`_createDependencyInjection`, ~line 597-645)
-    I read the literal string template bootstrap_example_feature writes to
-    injection_container.dart: it ends right after `authDependencies()`'s
-    closing brace with two blank lines — no `// GENERATED_..._START/_END`
-    markers anywhere in it. create_feature's route-file generation
-    (route_names.dart / route_paths.dart / app_router.dart) does carry the
-    matching markers correctly — only the DI file was missed.
-    Severity: Blocker for the documented onboarding flow (README steps 9→10:
-    run bootstrap_example_feature on an empty project, then create_feature
-    to add a page). Following that literally breaks on step 10 with
-    create_feature's own (correctly fail-loud) error: "❌
-    injection_container.dart is missing the GENERATED_DEPENDENCIES_END
-    marker." It fails loudly rather than corrupting the file, which is
-    good — but the documented path is still broken today.
-    Fix: add the three marker-comment pairs to the injection_container.dart
-    string template inside bootstrap_example_feature's post_gen.dart,
-    matching exactly what create_feature expects. Then add an actual
-    end-to-end test that runs both bricks back-to-back against a scratch
-    directory so this can't silently regress again.
-
-1.6 No CI anywhere in the repo
-    Where: repo root — no .github/workflows, no other CI config of any
-    kind found.
-    Severity: High. Every compile-breaking or logic-breaking issue in this
-    list (1.1-1.5) is exactly the class of bug `flutter analyze` and
-    `flutter test` running on every push would catch before it reaches a
-    downstream project. Right now the only gate is a human remembering to
-    run them locally.
-    Fix: minimal GitHub Actions workflow — `flutter pub get`,
-    `dart format --set-exit-if-changed .`, `flutter analyze --fatal-infos`,
-    `flutter test` — on push and PR. Cheapest, highest-leverage fix on this
-    entire list.
 
 ============================================================================
 PART 2 — FRAGILE / WILL BITE EVENTUALLY
