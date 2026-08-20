@@ -1,5 +1,5 @@
 class RouteNames {
-  static const String signin = "signin";
+  static const String auth = "auth";
 
   // GENERATED_ROUTE_NAMES_START
 

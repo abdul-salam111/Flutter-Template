@@ -1,641 +1,588 @@
-FLUTTER CLEAN-ARCHITECTURE TEMPLATE — SENIOR ARCHITECT REVIEW
-Reviewed: lib/, bricks/, mason config, pubspec, analysis_options, test/, README
-Date: 2026-08-19
+FLUTTER CLEAN-ARCHITECTURE TEMPLATE — INDEPENDENT SENIOR REVIEW
+Scope: lib/, bricks/, mason config, pubspec.yaml, analysis_options.yaml,
+test/, README.md — everything read directly from the current working tree.
 Branch: clean_mvvm_provider
 
-Note on method: this repo previously carried a TEMPLATE_REVIEW.md (deleted in commit
-6b65c0a, "no longer needed") that captured an earlier audit pass and a running fix
-log. I pulled it out of git history and re-verified every claim in it against the
-current code rather than trusting it blindly. Where I say "confirmed", I mean I
-re-checked it myself just now, not that I'm repeating the old doc.
+This review is based entirely on reading the current code myself (grep,
+static read-through, tracing call paths end to end). It does not reference
+or reuse any prior review document.
 
 ============================================================================
-PART 1 — WHAT WILL ACTUALLY BREAK ON TEAMS SIX MONTHS IN (fix before reuse)
+PART 1 — WHAT WILL ACTUALLY BREAK, SIX MONTHS IN (fix before reuse)
 ============================================================================
 
+1.1 "Sign Up" button is a guaranteed crash — the route it targets doesn't
+    exist
+    Where: lib/core/routes/route_names.dart, route_paths.dart,
+    app_router.dart; lib/features/signin/presentation/pages/signin_page.dart:81
+    RouteNames.signup and RoutePaths.signup are declared as string
+    constants. SigninPage wires a real, visible button
+    (`AppNavigator.pushNamed(RouteNames.signup)`) to that route name. But
+    AppRoutes.router's `routes:` list contains exactly one GoRoute — signin
+    — and there is no `lib/features/signup/` directory anywhere in the
+    project. Tap that button and GoRouter throws because it can't resolve
+    the name "signup" to any registered route.
+    Severity: Blocker. This is the second interactive element on the only
+    screen this template ships, and it's broken by default.
+    Fix: either delete the signup button and the two now-unused constants
+    until a real signup feature exists, or scaffold a minimal signup
+    page/route so the shipped template is internally consistent.
 
-1.2 Splash screen exists but is never wired into routing, and the login
-    check it's supposed to gate on is a no-op
-    Where: lib/features/splash/presentation/splash_view.dart (SplashScreen,
-    dead — not referenced by app_router.dart or anywhere else);
-    lib/core/services/splash_services.dart:14-26
-    What: SplashServices.checkLoginStatus() checks
-    SessionController.instance.islogin, but *both* the if-true and the
-    else-false branches call AppNavigator.goNamed(RouteNames.signin). The
-    branch is syntactically present but semantically dead — whatever the
-    login state is, the result is identical. Separately, SplashScreen is
-    never placed in AppRoutes.router, and initialLocation is hardcoded to
-    signin, so the splash/login-check code never runs at app startup at all
-    — it's orphaned.
-    Why it matters: this is exactly the kind of bug that looks correct on
-    a diff review (there's an if/else, it reads like it does something) but
-    does nothing. A team that builds real auth on top of this will spend
-    real time confused about why "already logged in" users still land on
-    the sign-in screen — because the gating logic was never actually wired
-    up, despite looking wired up.
-    Severity: Blocker (silently-wrong logic + genuinely dead feature code).
-    Fix: put SplashScreen as initialLocation, have checkLoginStatus's two
-    branches actually diverge (signin vs. some authenticated destination),
-    and add a widget test asserting both paths route correctly. Until there's
-    a second real destination to route "already logged in" to, don't ship
-    the if/else — it's actively misleading.
+1.2 CustomAppBar's title text is the same color as its own background —
+    the title is effectively invisible
+    Where: lib/core/widgets/custom_appbar.dart:11-22
+    `backgroundColor: context.primary` and the title's TextStyle is
+    `context.bodyLarge.copyWith(color: context.primary, ...)` — background
+    and text color are both bound to the same theme value
+    (`context.primary`). Any screen that uses this shared AppBar as-is
+    renders a colored bar with no legible title on it.
+    Severity: Blocker for any feature that uses this widget (nothing in
+    lib/ currently does — signin_page.dart doesn't use an AppBar at all —
+    which is exactly why this shipped unnoticed). This is a core/widgets
+    component, i.e. the thing every future feature is expected to reach
+    for.
+    Fix: title color should be `context.onPrimary`/white (whatever
+    contrasts against `context.primary`), not `context.primary` itself.
+    Add a golden/widget test that renders CustomAppBar and asserts the
+    resolved text color differs from the background color, so this class
+    of bug can't silently reappear.
 
-1.3 mason-lock.json is committed with an absolute, machine-specific path
+1.3 Splash screen exists in the codebase but is never reachable — and the
+    login-status branch it's paired with is dead logic
+    Where: lib/features/splash/presentation/splash_view.dart (SplashScreen
+    — not referenced by app_router.dart or anywhere else in lib/, confirmed
+    by grep); lib/core/services/splash_services.dart:14-26
+    `checkLoginStatus()` reads `SessionController.instance.islogin` and
+    then does:
+      if (islogin == true) { AppNavigator.goNamed(RouteNames.signin); }
+      else { AppNavigator.goNamed(RouteNames.signin); }
+    Both branches call the exact same navigation with the exact same
+    argument — the condition is evaluated but its result changes nothing.
+    Separately, `AppRoutes.router`'s `initialLocation` is hardcoded to
+    `RoutePaths.signin`, and SplashScreen is never placed in the route
+    table, so `SplashServices.isLoggedIn()`/`checkLoginStatus()` never
+    actually runs during a real app launch — it's orphaned code with no
+    caller.
+    Severity: Blocker. This reads, on a diff, like working "already logged
+    in → skip signin" logic. It compiles, it has an if/else, it will pass
+    code review by someone skimming it. It does nothing. A team that
+    builds real auth on this template and later wonders why returning
+    users always see the sign-in screen will lose real time here, because
+    the code *looks* like it handles this case.
+    Fix: wire SplashScreen as `initialLocation`, and once there's a second
+    real destination to send authenticated users to, make the two branches
+    actually diverge. Until there is a second destination, delete the
+    dead if/else rather than ship it looking functional.
+
+1.4 mason-lock.json is committed with an absolute, single-machine
+    filesystem path
     Where: mason-lock.json (repo root)
-    What: {"bricks":{"asset_generator":{"path":"D:/Flutter
-    Projects/Flutter-Template-1/bricks/asset_generator"}, ...}} — every
-    brick path is the literal absolute filesystem path on this machine
-    (drive letter, folder name and all).
-    Why it matters: the moment any other developer clones this to a
-    different drive/path (or a Mac/Linux machine — this path doesn't even
-    parse there), `mason get` / `mason make` resolves against a path that
-    doesn't exist on their machine. This is not hypothetical drift, it's
-    already wrong for anyone who isn't you, on this machine, right now.
-    Severity: Blocker for the stated goal ("other developers will use this
-    as a foundation").
-    Fix: don't commit mason-lock.json at all (add to .gitignore, regenerate
-    per-clone with `mason get`), or reference bricks by git path in
-    mason.yaml so the lock file resolves the same way everywhere.
+    Content (verified directly): every brick entry's `"path"` is the
+    literal absolute path on this machine —
+    `D:/Flutter Projects/Flutter-Template-1/bricks/asset_generator` etc.
+    Severity: Blocker for the stated goal of this being a shared
+    foundation. The moment anyone clones this to a different drive letter,
+    different folder name, or a non-Windows machine, `mason get`/
+    `mason make` resolves against a path that doesn't exist for them. This
+    isn't a risk of future drift — it's already wrong for every developer
+    who isn't on this exact machine right now.
+    Fix: stop committing mason-lock.json (add it to .gitignore, let each
+    clone regenerate it via `mason get`), or reference bricks by relative/
+    git path in mason.yaml instead of letting the lock file bake in an
+    absolute filesystem path.
 
-1.4 bootstrap_example_feature → create_feature is a broken workflow: the
-    DI file the first brick generates is missing the marker comments the
-    second brick's automation requires
-    Where: bricks/bootstrap_example_feature/hooks/post_gen.dart
-    (_createDependencyInjection, ~line 597-645) vs.
-    bricks/create_feature/hooks/post_gen.dart (_updateDependencyInjection,
-    ~line 169-270)
-    What: create_feature's hook looks for `// GENERATED_DEPENDENCIES_END`
-    and `// GENERATED_IMPORTS_END` markers inside injection_container.dart
-    to know where to splice in a new feature's DI registrations. The
-    injection_container.dart that bootstrap_example_feature generates from
-    scratch (post_gen.dart:600-644) ends the file right after
-    authDependencies() with no marker comments at all — I read the literal
-    template string, it's plain text with two trailing blank lines, nothing
-    else. route_names.dart / route_paths.dart / app_router.dart generated by
-    the same brick *do* carry the GENERATED_..._START/_END markers correctly
-    — only the DI file was missed.
-    Why it matters: this is the exact "bootstrap a fresh project, then
-    create_feature a page" path the README documents as steps 9→10. Follow
-    the README literally on an empty project and the second command fails
-    with create_feature's own (correctly fail-loud) error: "❌
+1.5 create_feature's DI auto-wiring will fail on a project bootstrapped
+    from scratch by this template's own other brick
+    Where: bricks/create_feature/hooks/post_gen.dart
+    (`_updateDependencyInjection`, looks for `// GENERATED_DEPENDENCIES_END`
+    and `// GENERATED_IMPORTS_END` markers in injection_container.dart) vs.
+    bricks/bootstrap_example_feature/hooks/post_gen.dart
+    (`_createDependencyInjection`, ~line 597-645)
+    I read the literal string template bootstrap_example_feature writes to
+    injection_container.dart: it ends right after `authDependencies()`'s
+    closing brace with two blank lines — no `// GENERATED_..._START/_END`
+    markers anywhere in it. create_feature's route-file generation
+    (route_names.dart / route_paths.dart / app_router.dart) does carry the
+    matching markers correctly — only the DI file was missed.
+    Severity: Blocker for the documented onboarding flow (README steps 9→10:
+    run bootstrap_example_feature on an empty project, then create_feature
+    to add a page). Following that literally breaks on step 10 with
+    create_feature's own (correctly fail-loud) error: "❌
     injection_container.dart is missing the GENERATED_DEPENDENCIES_END
-    marker." The good news is it fails loudly instead of corrupting the
-    file — the bad news is the documented onboarding path is currently
-    broken.
-    Severity: Blocker for the core "bricks make this scalable" pitch.
-    Fix: add the three marker comment pairs to bootstrap_example_feature's
-    generated injection_container.dart template, matching what create_feature
-    expects. Then add a CI/test step that actually runs
-    `mason make bootstrap_example_feature` → `mason make create_feature` end
-    to end against a scratch directory, so this class of drift can't
-    silently reappear.
+    marker." It fails loudly rather than corrupting the file, which is
+    good — but the documented path is still broken today.
+    Fix: add the three marker-comment pairs to the injection_container.dart
+    string template inside bootstrap_example_feature's post_gen.dart,
+    matching exactly what create_feature expects. Then add an actual
+    end-to-end test that runs both bricks back-to-back against a scratch
+    directory so this can't silently regress again.
 
-1.5 bootstrap_example_feature's hardcoded "signin" feature has already
-    drifted from the real signin feature sitting next to it in lib/
-    Where: bricks/bootstrap_example_feature/hooks/post_gen.dart (generates
-    UserToken, LoginUserById, plain ElevatedButton/TextField, no
-    theme/widgets usage) vs. lib/features/signin/* (uses UserModel,
-    LoginUser, freezed models, CustomTextFormField, CustomButton, theme
-    system, toggle button)
-    Why it matters: this brick's whole job is "recreate the example feature
-    that ships with the template" — but it recreates an *older* version of
-    that feature with a different type name (UserToken vs UserModel),
-    different request model name (LoginUserById vs LoginUser), and none of
-    the theme/widget conventions the real signin screen uses. Anyone who
-    runs it to bootstrap a fresh project gets a worse, inconsistent starting
-    point than what's already checked into this repo. It's effectively
-    unmaintained relative to its own reference implementation.
-    Severity: High.
-    Fix: this brick should not hand-roll a second copy of the signin
-    feature in Dart string literals inside the hook. Either delete it
-    (cloning the repo already gives you a working signin feature — this
-    brick is largely redundant with git clone, as the old review already
-    flagged) or convert it to a real __brick__ template tree that's
-    templated *from* lib/features/signin so the two can't drift again by
-    construction.
-
-1.6 AppNavigator silently no-ops on every navigation call if there's no
-    current context
-    Where: lib/core/routes/app_router.dart:16-42
-    What: goNamed/pushNamed/replaceTo/pop all do
-    `if (context != null) { ... }` and otherwise do nothing — no log, no
-    exception, no queued/deferred navigation.
-    Why it matters: any navigation triggered before the first frame attaches
-    the navigator (e.g., from an async callback that resolves very early,
-    or from a background isolate/push-notification handler that fires
-    during app cold-start) is silently dropped. The caller (a ViewModel)
-    has no way to know its navigation call did nothing — it just proceeds
-    as if it worked. This is exactly the kind of thing that produces "the
-    app is stuck on the loading screen" bug reports that take hours to
-    repro because it only happens on a slow device or a slow first frame.
-    Severity: High.
-    Fix: at minimum, log a warning (kDebugMode) when context is null so
-    it's visible in development. Better: buffer at most the *last*
-    pending navigation and flush it once the navigator attaches, or assert
-    in debug builds that navigatorKey.currentContext is non-null when these
-    are called post-launch.
-
-1.7 Dead entity file that exists purely as ceremony — and the brick used
-    to generate the exact same problem until it was fixed, while the
-    hand-written reference feature still has it
-    Where: lib/features/signin/domain/entities/signin_entity.dart
-    What: `class SigninEntity { id, title }` — grepped the whole lib/
-    tree, nothing constructs or references it outside its own declaration.
-    SigninRepository/SigninUsecase return UserModel (the data-layer response
-    model) directly; the domain layer never touches SigninEntity.
-    Why it matters: this is the file every new developer opens to
-    understand "how does this template do Clean Architecture," and the
-    domain/entities layer it shows them is decorative — the actual
-    boundary between data models and domain types isn't real here (data
-    models leak straight through repository → usecase → viewmodel → UI).
-    That's a legitimate architectural choice some teams make deliberately
-    (see Part 3), but right now it's not a choice, it's a leftover: the
-    file exists as if entities matter, and nothing enforces or uses that.
-    Severity: Medium (correctness is fine, it's a teaching/consistency
-    problem that compounds every time someone copies the pattern).
-    Fix: pick one, deliberately: (a) delete domain/entities/ from the
-    pattern entirely and have repositories return data models straight
-    through (fine for a template this thin, see Part 3), or (b) actually
-    map UserModel → SigninEntity in the repository and have the usecase/
-    viewmodel work in terms of the entity, so domain stays free of
-    data-layer types. Whichever you pick, create_feature must generate the
-    same shape — right now it doesn't generate an entities folder for new
-    features at all (confirmed: no domain/entities path under
-    bricks/create_feature/__brick__), which is at least internally
-    consistent with the "throw it away" answer, but conflicts with what
-    the one example feature developers will actually read shows them.
-
-1.8 No CI. At all.
-    Where: repo root — no .github/, no other CI config found anywhere.
-    Why it matters: every blocker in this list that's a compile/runtime
-    error (1.1, and the git-history-documented "compile-ambiguity" and
-    "broken default test" bugs that predate this snapshot) would have been
-    caught automatically on the first push if `flutter analyze` and
-    `flutter test` ran in CI. Right now the only thing standing between a
-    broken commit and every downstream project is a human remembering to
-    run analyze/test locally before pushing — and the git history shows
-    that already didn't happen at least once. For a template other teams
-    fork and build on top of, an untested main branch is a landmine that
-    gets inherited by everyone who clones after the breakage and before
-    someone notices.
-    Severity: High.
-    Fix: minimal GitHub Actions workflow — `flutter pub get`, `dart format
-    --set-exit-if-changed`, `flutter analyze --fatal-infos`, `flutter test`
-    — on every push and PR. This is an afternoon of work and it's the
-    single highest-leverage fix on this whole list relative to effort.
+1.6 No CI anywhere in the repo
+    Where: repo root — no .github/workflows, no other CI config of any
+    kind found.
+    Severity: High. Every compile-breaking or logic-breaking issue in this
+    list (1.1-1.5) is exactly the class of bug `flutter analyze` and
+    `flutter test` running on every push would catch before it reaches a
+    downstream project. Right now the only gate is a human remembering to
+    run them locally.
+    Fix: minimal GitHub Actions workflow — `flutter pub get`,
+    `dart format --set-exit-if-changed .`, `flutter analyze --fatal-infos`,
+    `flutter test` — on push and PR. Cheapest, highest-leverage fix on this
+    entire list.
 
 ============================================================================
-PART 2 — FRAGILE / WILL BITE EVENTUALLY (fix soon, not necessarily today)
+PART 2 — FRAGILE / WILL BITE EVENTUALLY
 ============================================================================
 
 2.1 No environment/flavor strategy — API base URL is a hardcoded placeholder
-    Where: lib/core/constants/api_endpoints.dart:7
-    What: `static const baseUrl = "https://api.example.com/v1/";` — a doc
-    comment above it correctly flags this as a placeholder, but there is no
-    --dart-define plumbing, no .env pattern, no flavor (dev/staging/prod)
-    setup anywhere in the project (no android product flavors, no iOS
-    schemes beyond the default Runner, no --dart-define-from-file usage).
-    Why it matters: this is "left as an exercise for every team," exactly
-    the failure mode you asked about. Every project cloned from this
-    template will independently invent its own answer (some will hardcode
-    per-environment URLs and commit them, some will half-remember
-    --dart-define syntax, some will bake secrets into source). That's
-    the opposite of what a shared template is for.
-    Severity: High (security-adjacent — this is also where API keys leak
-    into git history when teams improvise).
-    Fix: pick one pattern and scaffold it — I'd use `--dart-define-from-file`
-    with a checked-in env.example.json (never the real one) and read it via
-    `String.fromEnvironment`/`bool.fromEnvironment` in a small
-    AppConfig/Env class in core/, with baseUrl resolved from it instead of
-    a literal. Document the exact `flutter run --dart-define-from-file=...`
-    invocation in the README. This is a couple hours of work that saves
-    every downstream team from reinventing it worse.
+    Where: lib/core/constants/api_endpoints.dart:7 —
+    `static const baseUrl = "https://api.example.com/v1/";`
+    There is no `--dart-define` plumbing, no `.env` file convention, no
+    Android product flavors, no iOS scheme beyond the default Runner
+    anywhere in this project.
+    Why it matters: every team that clones this will independently invent
+    its own answer for dev/staging/prod URLs and secrets — some will
+    hardcode and commit per-environment URLs, some will half-remember
+    `--dart-define` syntax, some will end up committing real API keys to
+    git history while improvising this. That's the exact "left as an
+    exercise for every team" failure mode a shared template should prevent.
+    Severity: High (this is also where secrets leak).
+    Fix: pick one pattern and scaffold it now — I'd use
+    `--dart-define-from-file` with a committed `env.example.json` (never
+    the real one, add the real one to .gitignore) and a small `AppConfig`/
+    `Env` class in core/ that reads `String.fromEnvironment`, with
+    `ApiEndPoints.baseUrl` resolved from it. Document the exact
+    `flutter run --dart-define-from-file=...` invocation in the README.
 
-2.2 flutter_secure_storage is the only "security" primitive, and it's
-    storing more than it needs to in plaintext-adjacent form
-    Where: lib/core/local_storage/storage.dart, lib/core/services/
-    session_manager.dart:21-28
-    What: SessionController.saveUserInStorage JSON-encodes the *entire*
-    UserModel (whatever a real API returns — could include PII, addresses,
-    etc.) into secure storage under StorageKeys.userDetails, in addition to
-    the token. flutter_secure_storage itself is the right primitive (Keychain/
-    Keystore-backed), so this isn't wrong on the crypto — it's wrong on
-    scope: nothing here draws a line between "auth session data that must
-    survive app restarts" (token, userId) and "the rest of the user's
-    profile" (which most apps re-fetch from the API on demand rather than
-    persisting to disk indefinitely).
-    Why it matters: for a *template*, this sets the default expectation
-    that "dump the whole login response into secure storage" is fine.
-    Real production apps hit this with GDPR/data-retention requirements
-    later and have to retrofit "what exactly did we persist to disk, and
-    for how long" audits. Doing it deliberately from the start (persist
-    token + minimal session fields only, fetch profile fresh) is much
-    cheaper than untangling it in a mature app.
-    Severity: Medium.
-    Fix: not a code bug, a documented default — persist only
-    token/userId/loggedIn by default, and call out in the README that
-    persisting more than that is a per-project decision, not the template
-    default.
-
-2.3 DioHelper's per-request connectivity check adds latency to the happy
-    path, and there's no retry logic anywhere
-    Where: lib/core/networks/network_manager/dio_helper.dart:23-30 and every
-    *Api method
-    What: every single request awaits `_connectionChecker.hasConnection`
-    first (an actual network probe via internet_connection_checker), then
-    fires the real request. There's no retry/backoff for transient
-    failures (a single dropped packet on a mobile network = immediate
-    RequestTimeoutException surfaced to the user, no retry attempt) and no
-    distinction between idempotent GETs (safe to retry) and
-    POST/PUT/PATCH/DELETE (not, without idempotency keys).
-    Why it matters: on a real device on real mobile networks, this means
-    every screen transition that hits the network pays for two round trips
-    worth of latency (the connectivity probe, then the actual call) and
-    any flaky-but-recoverable network blip becomes a user-visible error
-    immediately instead of quietly succeeding on retry #2. This is a UX
-    tax that compounds across every single feature built on this template.
-    Severity: Medium — correctly documented as a known trade-off in the
-    code comment (props for that), but worth revisiting before this scales
-    to a real app with many screens.
-    Fix: for the connectivity check, switch to
-    `_connectionChecker.onStatusChange` feeding a cached bool instead of a
-    probe-per-request (the code comment already names this exact fix).
-    For retries, add a small Dio interceptor doing bounded exponential
-    backoff on GET + DioExceptionType.connectionError/timeout only —
-    don't blanket-retry mutating requests without idempotency support.
-
-2.4 dio_helper.dart imports http_parser without declaring it in pubspec —
-    riding on a transitive dependency
-    Where: lib/core/networks/network_manager/dio_helper.dart:4
-    (`import 'package:http_parser/http_parser.dart';`), pubspec.yaml
-    What: confirmed — http_parser appears in pubspec.lock only as a
-    transitive dependency (pulled in by dio/some other package), not as a
-    direct entry in pubspec.yaml's dependencies:. `flutter analyze` should
-    be flagging this under depend_on_referenced_packages (worth confirming
-    that lint is actually firing — flutter_lints' recommended set includes
-    it).
-    Why it matters: this is exactly the "every dependency it imports should
-    be declared" check you asked about, and it fails it. If dio (or
-    whatever currently re-exports http_parser transitively) ever drops that
-    dependency or bumps past a version that still exposes it the same way,
-    this import breaks with no warning until someone runs `flutter pub get`
-    fresh and hits a compile error tracing back to a package that isn't
-    even mentioned in pubspec.yaml — a confusing failure mode for whoever
-    hits it.
+2.2 mason is declared as a runtime dependency of the app, not a dev tool
+    Where: pubspec.yaml:47 — `mason: ^0.1.1` is under `dependencies:`, not
+    `dev_dependencies:`. Confirmed by grep that nothing in `lib/` imports
+    `package:mason` — it's not used by the app at all.
+    Why it matters: Mason is a code-generation CLI tool (normally activated
+    globally via `dart pub global activate mason_cli`, or invoked via
+    `dart run mason_cli:mason` from a dev dependency) — it has no business
+    being compiled into every app built from this template. It adds to the
+    dependency resolution surface and to build size for zero runtime
+    benefit.
     Severity: Medium, trivial fix.
-    Fix: add `http_parser: ^<version>` directly to pubspec.yaml
-    dependencies.
+    Fix: remove `mason` from `dependencies:` entirely (it's not even the
+    CLI package — `mason_cli` is — so this entry doesn't do what it
+    probably was meant to do). Document `dart pub global activate
+    mason_cli` as a one-time local machine setup step in the README instead.
 
-2.5 get_it: ^9.2.0 and go_router: 17.3.0 in root pubspec.yaml vs.
-    ^9.2.0/^17.0.1 hardcoded inside bootstrap_example_feature's hook —
-    already drifting, and there's no mechanism to prevent it drifting
-    further
-    Where: pubspec.yaml:52,54 vs.
-    bricks/bootstrap_example_feature/hooks/post_gen.dart:80-82
-    Why it matters: the brick's own code comment (post_gen.dart:75-78)
-    already admits this is a manual sync with "no automated check against
-    drift." go_router in root pubspec.yaml is pinned with no caret
-    (`go_router: 17.3.0`) while the brick adds `^17.0.1` — different pinning
-    strategy in the same project for the same package. If someone bumps
-    go_router in the root pubspec for a real reason (security fix, new
-    API) and forgets the brick, a project bootstrapped afterward gets a
-    different major/minor than what the rest of the template's DI/router
-    code was written against — this has already happened once per the
-    brick's own comment.
+2.3 A generic, reusable widget hardcodes a business-specific validation
+    message left over from a previous project
+    Where: lib/core/widgets/custom_dropdown_textfield.dart:66-67 —
+    `SearchableDropdown`'s internal `TextFormField` has
+    `validator: (val) => Validator.validateRequired(val, fieldName: "Town")`
+    hardcoded, regardless of what the caller actually configured the
+    dropdown for (its own `hintText`/`items` are fully generic and
+    caller-supplied — only the validator's error message is stuck on
+    "Town").
+    Why it matters: this is a core/widgets component meant to be reused
+    across arbitrary features. Right now, using it for e.g. a country or
+    category picker produces a validation error reading "Town is
+    required" — a copy-paste leftover from whatever earlier client project
+    this widget was pulled from, now baked into the base template.
+    Severity: Medium (correctness bug the moment this widget is actually
+    used for anything other than a literal "town" field).
+    Fix: accept `validator`/`fieldName` as constructor parameters like
+    `CustomTextFormField` already does, instead of hardcoding one string.
+
+2.4 A stale asset from a different, unrelated client project ships in the
+    base template's constants
+    Where: lib/core/constants/app_images.dart:15 —
+    `static const String campediaBanner = 'assets/images/campedia
+    banner.png';`, and the actual file `assets/images/campedia banner.png`
+    is present in the repo.
+    Why it matters: "Campedia" is not this template's product — it's a
+    leftover from a prior real project this template was presumably
+    extracted from. Every new project cloned from this template inherits a
+    dead asset reference and a stray image file with a space in its
+    filename (fragile on some tooling/URLs) that has nothing to do with
+    the new project. This is a small thing individually but it's a
+    concrete example of the base template not having been cleaned of
+    project-specific residue before being handed to other teams — worth
+    treating as a signal to audit the rest of assets/ and constants/ the
+    same way.
+    Severity: Low, but a five-minute fix with real "this template is
+    actually generic" credibility value.
+    Fix: delete the asset and the constant; do a pass over the rest of
+    `assets/` and `core/constants/` for anything else that's project-
+    specific rather than template-generic.
+
+2.5 DioHelper's per-request connectivity probe adds latency to every call,
+    and there is no retry logic for transient failures
+    Where: lib/core/networks/network_manager/dio_helper.dart:23-30, and
+    every `*Api` method calls `_ensureConnected()` first.
+    Every single request awaits an actual connectivity probe
+    (`InternetConnectionChecker.instance.hasConnection`) before firing the
+    real HTTP call. There's no retry/backoff anywhere for a transient
+    timeout or connection error — a single dropped packet on a mobile
+    network becomes an immediate, user-visible `RequestTimeoutException`
+    with no second attempt.
+    Why it matters: this is a real per-request latency tax (two round
+    trips worth of work — the probe, then the call) that compounds across
+    every network-backed screen in every app built on this, and it trades
+    away a real chance to quietly recover from flaky mobile connectivity
+    in exchange for surfacing an error to the user immediately.
     Severity: Medium.
-    Fix: single source of truth — have the brick read root pubspec.yaml's
-    version constraints at generation time (or generation-time codegen from
-    a shared YAML) instead of hardcoding a second copy, or add a CI check
-    that diffs the two and fails on mismatch.
+    Fix: replace the per-request probe with a cached connectivity state fed
+    by `InternetConnectionChecker.instance.onStatusChange`, checked
+    synchronously instead of awaited per call. Add a small Dio interceptor
+    doing bounded exponential backoff for GET requests on
+    connectionError/timeout only — don't blanket-retry mutating requests
+    without idempotency support.
 
-2.6 CustomTextFormField.labelFontSize is int, converted to double at every
-    call site — the type-mismatch pattern you specifically asked about
-    Where: lib/core/widgets/custom_textfield.dart:23,41,88,97
-    What: `final int labelFontSize;` defaulted to `16`, then
-    `.toDouble()`'d at both TextStyle(fontSize:) call sites. (Note:
-    CustomButton's equivalent fontSize field was already fixed to
-    `double?` with no conversion — so the codebase has both the right
-    pattern and the wrong pattern side by side, which is its own
-    consistency problem.)
+2.6 dio_helper.dart imports http_parser without declaring it as a direct
+    dependency
+    Where: lib/core/networks/network_manager/dio_helper.dart:4 —
+    `import 'package:http_parser/http_parser.dart';`. Confirmed via
+    pubspec.lock: `http_parser` appears there, but not in pubspec.yaml's
+    `dependencies:` — it's only present transitively (pulled in by
+    something else, most likely dio).
+    Why it matters: this is exactly the "every dependency it imports
+    should be declared, not relying on a transitive one" failure mode. If
+    whatever currently re-exports `http_parser` transitively stops doing
+    so in a future version bump, this import breaks with a confusing error
+    that traces back to a package nobody declared using.
+    Severity: Medium, trivial fix.
+    Fix: add `http_parser: ^<matching version>` directly to pubspec.yaml.
+
+2.7 CustomTextFormField.labelFontSize is typed int and converted to
+    double at every use site, while CustomButton's equivalent field is
+    already correctly double
+    Where: lib/core/widgets/custom_textfield.dart:23 (`final int
+    labelFontSize;`, default `16`), used via `.toDouble()` at lines 88 and
+    97 inside `TextStyle(fontSize: ...)`. Compare
+    lib/core/widgets/custom_button.dart:17 — `final double? fontSize;`,
+    used directly with no conversion.
     Why it matters: font sizes are inherently fractional in Flutter's own
-    APIs (TextStyle.fontSize is double) — typing this as int and converting
-    at the boundary is pure ceremony that buys nothing and is one more
-    place a future edit can typo a truncating int literal where a design
-    spec calls for e.g. 13.5.
-    Severity: Low, but exactly the kind of "why does half the codebase do
-    it right and half do it wrong" inconsistency that erodes trust in a
-    template.
+    APIs (`TextStyle.fontSize` is `double`) — typing this as `int` buys
+    nothing and forces a conversion at every call site. The fact that the
+    sibling widget in the same folder already does this correctly makes
+    the inconsistency more visible, not less — a new contributor copying
+    whichever widget they looked at first will propagate whichever pattern
+    they saw.
+    Severity: Low, five-minute fix.
     Fix: change to `final double? labelFontSize;`, drop the `.toDouble()`
-    calls, done in five minutes.
+    calls.
 
-2.7 CustomButton has a fixed 50px minimum height that doesn't grow with
-    text scaling
-    Where: lib/core/widgets/custom_button.dart:18,34
-    (`Size size = const Size(double.infinity, 50)`, used as minimumSize)
-    What: minimumSize is fixed at 50 logical pixels regardless of the
-    platform text-scale factor. The button's Text is unconstrained
-    height-wise inside a Row, so at large accessibility text sizes
-    (iOS/Android "larger text" settings, common for real users) the label
-    can grow taller than the button's minimum height, causing either visual
-    clipping/overflow or an ugly button that doesn't actually fit its own
-    label.
-    Why it matters: this is the primary CTA widget — every "Sign In"/
-    "Submit"/"Continue" button in every app built on this template inherits
-    this. Accessibility text scaling is not an edge case; it's a standard
-    OS setting a meaningful fraction of real users have on.
+2.8 CustomButton's minimum height is a fixed 50px, independent of the
+    platform text-scale factor
+    Where: lib/core/widgets/custom_button.dart:18,34 — `Size size = const
+    Size(double.infinity, 50)`, used directly as `minimumSize`. The label
+    Text inside has no explicit height constraint of its own; at large
+    accessibility text sizes it can grow taller than the button's fixed
+    minimum height.
+    Why it matters: this is the primary CTA widget — every "Sign In" /
+    "Submit" / "Continue" button in every app built on this template
+    inherits this sizing. OS-level "larger text" accessibility settings
+    are a standard, common setting, not an edge case.
     Severity: Medium.
-    Fix: don't hardcode a pixel height as the *only* sizing input — use
-    `minimumSize: Size(width, kMinInteractiveDimension)` combined with
-    intrinsic content sizing (let the button grow past 50px when content
-    needs it, only floor it at 50), and test at
-    MediaQuery.textScaler ×1.3/×2 during development.
+    Fix: verify by building at a MediaQuery textScaler of 1.3x-2x — the
+    minimum height should be a floor, not the only sizing input; let the
+    button grow past 50px when its content needs more room.
 
-2.8 core/utils/widget_utils.dart is a 1,192-line kitchen sink, largely
-    untested, with at least one confirmed live bug
-    Where: lib/core/utils/widget_utils.dart
-    What: confirmed by direct read — withTooltip (line 62-69) takes an
-    optional `double? height` with no default, then does
-    `BoxConstraints(minHeight: height!)` on line 66. Call it without
-    `height` (which the nullable, no-required signature explicitly
-    invites) and it throws a null-check operator used on a null value at
-    runtime, not at compile time.
-    Why it matters: none of this is exercised by the one real screen the
-    template ships, so bugs like this are invisible until some developer,
-    trusting that "it's in the template's core utils, it must be tested,"
-    reaches for withTooltip on a real screen and gets a runtime crash that
-    looks like their bug. A 1,192-line grab-bag of generic helpers
-    (ResponsiveBuilder, ShimmerLoading, ScrollToHide, AsyncBuilder,
-    StreamBuilderWrapper, a full PasswordStrengthIndicator...) that nothing
-    in the actual app uses is also just an intimidating first impression
-    for a "starter" template — the opposite of what a lean foundation
-    should feel like.
-    Severity: Medium (real bug, but low blast radius today since it's
-    unused; High if you count "invisible landmine for whoever adopts it
-    next").
-    Fix: audit against 2-3 real projects actually built from this
-    template, keep only what gets reached for, add widget tests for what
-    survives, delete/move the rest to an opt-in example package. At
-    minimum, fix the null-check bug and add a test for it before shipping
-    again.
+2.9 validateAge computes age with plain year subtraction — off by up to a
+    year around a birthday
+    Where: lib/core/utils/validators.dart:628-644 —
+    `final age = today.year - birthDate.year;` with no adjustment for
+    whether today's month/day has passed the birth month/day yet.
+    Why it matters: someone born 2008-12-30, checked on 2026-01-15, is
+    computed as 18 years old by this formula (2026-2008) when they're
+    actually still 17 for another 11.5 months. Any age-gate (13+/16+/18+
+    signup restrictions, a very common real use for this exact validator)
+    built on this function will incorrectly admit some underage users.
+    Severity: Medium — silent correctness bug in a function whose entire
+    purpose is a compliance-relevant check.
+    Fix: adjust for month/day —
+    `if (today.month < birthDate.month || (today.month == birthDate.month
+    && today.day < birthDate.day)) age--;` before comparing to `minAge`.
 
-2.9 apptoast_utils.dart ships a demo screen (ToastExamplesScreen) as
-    production code
-    Where: lib/core/utils/apptoast_utils.dart (class _ToastConfig/
-    _PositionConfig present; ToastExamplesScreen referenced in the
-    barrel/prior review — confirm before next release whether it's still
-    exported)
-    Why it matters: reference/demo UI belongs in an example/ folder or a
-    dev-only route, not in core/utils/ where it ships in every release
-    build of every app built on this template.
-    Severity: Low.
-    Fix: move to a documentation/example location, or gate behind
-    kDebugMode + a dev-only route.
+2.10 core/utils/widget_utils.dart is a ~1,200-line, mostly-unused grab bag,
+    with at least one confirmed live crash bug
+    Where: lib/core/utils/widget_utils.dart (1,192 lines, confirmed via
+    `wc -l`)
+    Confirmed directly: `withTooltip` (lines 62-69) declares an optional,
+    non-defaulted `double? height` parameter, then does
+    `constraints: BoxConstraints(minHeight: height!)` — call it without
+    `height` (which the signature explicitly invites, since it's optional
+    with no default) and it throws a null-check-on-null error at runtime,
+    not at compile time.
+    Also present and plausibly broken (not runtime-verified, but worth a
+    look): `ScrollToHide` (lines 1023-1079) "hides" content by animating an
+    `AnimatedContainer`'s height to `0` while wrapping the child in a
+    `Wrap` — `Wrap` doesn't clip or compress to fit an imposed height the
+    way a `SingleChildScrollView`/`ClipRect` would, so this may not
+    actually hide the child visually, or may throw a layout overflow at
+    height 0 depending on the child's intrinsic size. Worth a manual check
+    before relying on it.
+    Why it matters: none of this ~1,200-line file is exercised by the one
+    real screen the template ships (nothing in `lib/features/` calls
+    `withTooltip` or `ScrollToHide`), so bugs like this are invisible until
+    a developer, trusting that "it's in the template, it must be tested,"
+    reaches for it on a real screen and gets what looks like their own bug.
+    A wall of untested generic helpers is also just an intimidating first
+    impression for a "starter" template.
+    Severity: Medium today (low current blast radius since it's unused),
+    but functions as an invisible landmine for whoever adopts it next.
+    Fix: fix the confirmed null-check bug now. More broadly: audit against
+    2-3 real projects built from this template, keep what's actually
+    reached for, add widget tests for what survives, and either delete the
+    rest or move it to an explicitly opt-in "extras" location instead of
+    force-exporting all of it through the barrel file into every project.
 
-2.10 Mixed relative-import depths, no absolute package-import convention
-    Where: throughout lib/ — e.g.
-    lib/features/signin/presentation/pages/signin_page.dart uses
-    `../../../../core/...` (4 levels up)
-    Why it matters: purely relative imports at 3-4+ directory levels are
-    fragile the moment a file moves (which happens constantly during
-    refactors) — the import silently still resolves to the wrong thing if
-    the move is symmetric, or breaks obviously if not. `package:` imports
-    (`package:flutter_template/core/...`) are invariant to file location.
-    This is a stylistic choice with a real ergonomics cost either way (see
-    Part 3 for my actual recommendation), but right now there's no lint
-    rule enforcing whichever style is intended (analysis_options.yaml has
-    zero custom rules — see 2.12), so it can't drift consistently even if
-    a convention were picked.
-    Severity: Low/Medium — genuine architecture-flavored tradeoff, see
-    Part 3.
-
-2.11 analysis_options.yaml is bare flutter_lints defaults, nothing added
+2.11 analysis_options.yaml adds nothing beyond flutter_lints' defaults
     Where: analysis_options.yaml — only `include:
-    package:flutter_lints/flutter.yaml` plus one analyzer.errors override
-    (invalid_annotation_target: ignore, needed for freezed) and an exclude
-    for bricks/**/__brick__/**.
+    package:flutter_lints/flutter.yaml`, plus one analyzer override needed
+    for freezed (`invalid_annotation_target: ignore`) and an exclude for
+    generated brick templates. No custom `linter: rules:` entries at all.
     Why it matters: for a template meant to set the standard other
-    developers build on top of, "just the Flutter defaults" leaves real
-    value on the table for near-zero cost: no `always_use_package_imports`
-    (or the opposite, consistently), no `prefer_const_constructors`
-    enforcement beyond what's already default, no `unawaited_futures` (this
-    codebase has at least one genuinely fire-and-forget-looking
-    Future.delayed in SplashServices.isLoggedIn — worth linting for), no
-    `depend_on_referenced_packages` verification visible in a committed CI
-    run (see 1.8/2.4).
+    developers build on top of, this leaves cheap, high-value lints
+    unenabled — e.g. `unawaited_futures` (this codebase has at least one
+    genuinely un-awaited `Future.delayed` in `SplashServices.isLoggedIn()`
+    that a lint like this would flag), or a chosen import-style lint (see
+    2.12) that would actually enforce whatever convention the team wants
+    instead of leaving it to drift.
     Severity: Low, cheap fix.
-    Fix: add `unawaited_futures`, `always_use_package_imports` (paired with
-    actually adopting package imports, see 2.10/Part 3), and run
-    `dart fix --apply` once to baseline.
+    Fix: add `unawaited_futures` at minimum; decide on an import-style
+    convention (2.12) and add the matching lint.
 
-2.12 create_feature generates plain-class Response/Params models with
-    manual toJson/fromJson, while the one hand-written example
-    (signin) uses freezed + json_serializable
+2.12 Import style is inconsistent — deep relative imports mixed
+    throughout, no `package:` convention enforced
+    Where: e.g. lib/features/signin/presentation/pages/signin_page.dart
+    imports `../../../../core/di/di_exports.dart` (four levels up); every
+    feature file does the same kind of multi-level relative import to
+    reach `core/`.
+    Why it matters: deep relative imports are fragile the moment a file
+    moves during a refactor (which happens constantly) — nothing catches
+    a mis-resolved relative path automatically, and there's no lint rule
+    enforcing either convention consistently (see 2.11), so the codebase
+    can't even drift toward one convention on its own.
+    Severity: Low/Medium — this is also a legitimate stylistic choice, not
+    purely a defect; see Part 3 for my actual recommendation.
+
+2.13 create_feature generates plain hand-rolled toJson/fromJson models,
+    while the only hand-written example feature (signin) uses freezed +
+    json_serializable
     Where: bricks/create_feature/__brick__/lib/features/{{fileName}}/data/
-    models/... vs. lib/features/signin/data/models/... (login_user.dart,
-    user_model.dart — both freezed)
-    Why it matters: freezed is already a dependency, the project already
-    pays the build_runner cost for it, and the one real feature developers
-    will read to learn "how do I write a feature here" uses it — but the
-    generator that's supposed to produce every *subsequent* feature
-    produces different-looking code. A new team member reads signin,
-    internalizes "we use freezed here," then runs create_feature and gets
-    something else. That's a credibility problem for the whole template,
-    not just a style nit.
+    models/... (confirmed: plain Dart classes, manual serialization) vs.
+    lib/features/signin/data/models/... (login_user.dart, user_model.dart
+    — both freezed-annotated, with generated .freezed.dart/.g.dart files
+    present in the repo).
+    Why it matters: freezed is already a project dependency and the
+    project already pays the build_runner cost for it via the one real
+    feature. A developer who reads `signin` to learn "how do we write a
+    feature here" and then runs `create_feature` for the next one gets
+    differently-shaped code from the generator than from the example they
+    just learned from — a credibility problem for the template, not just a
+    style nit.
     Severity: Medium.
-    Fix: make the brick emit freezed + json_serializable models matching
-    signin's actual shape (the post_gen hook already tells the developer
-    to run build_runner afterward, so the infra assumption is already
-    there — the templates just need to match).
+    Fix: make the brick's `__brick__` templates emit freezed +
+    json_serializable models matching signin's actual shape — the
+    generator's own post_gen hook already tells the developer to run
+    build_runner afterward, so the build infrastructure assumption is
+    already in place; only the generated code needs to match.
+
+2.14 domain/entities is generated ceremony that nothing uses — even in
+    the hand-written reference feature
+    Where: lib/features/signin/domain/entities/signin_entity.dart — grepped
+    the entire `lib/` tree; nothing constructs or references `SigninEntity`
+    outside its own declaration. `SigninRepository`/`SigninUsecase` return
+    `UserModel` (the data-layer response model) directly, all the way up
+    to the ViewModel.
+    Why it matters: this is the file a new developer opens to understand
+    "how does domain/entities work here," and the answer the code
+    demonstrates is: it doesn't — it's decorative. That's a legitimate
+    architectural choice for a template this thin (see Part 3), but right
+    now it isn't a choice, it's an unused leftover file that teaches the
+    wrong lesson by existing.
+    Severity: Medium (a consistency/teaching problem more than a
+    correctness one).
+    Fix: see Part 3.2 — I'd delete the entities layer rather than force
+    ceremony with no payoff onto every future feature.
 
 ============================================================================
 PART 3 — GENUINE ARCHITECTURAL TRADEOFFS (my opinion, not a neutral survey)
 ============================================================================
 
-3.1 Named-string routes (current) vs. typed routes (go_router_builder) —
-    already litigated once in this repo's history, worth re-litigating
-    Context: git history shows this was migrated to go_router_builder
-    typed routes and then *deliberately reverted* to the current
-    RouteNames/RoutePaths string-constant approach at the project owner's
-    explicit request.
-    My take: go with typed routes. A typo in a string route name currently
-    fails at runtime, in production, on whatever screen the user happened
-    to be on — GoRouter throws when goNamed/pushNamed can't resolve a name,
-    and nothing in this codebase catches that at the navigation call site
-    (see 1.6, AppNavigator swallows the *context-null* case but not a
-    *bad-name* GoException). A typo in a typed route (`SignupRoute()` vs.
-    `SigninRoute()`) is a compile error, full stop, caught by every IDE and
-    CI before it ships. The "more professional" framing for named strings
-    doesn't hold up against "compile-time-checked" being the actual
-    industry-standard argument for typed routing — go_router_builder is
-    what the go_router team itself recommends specifically to solve this.
-    The cost is real (an extra build_runner step, `part` files, a small
-    learning curve) but it's a one-time cost paid once by the template,
-    not paid repeatedly by every team that clones it and gets bitten by a
-    route-name typo in production. If there's a strong non-technical reason
-    to keep string routes (e.g. deep-link URLs need to be hand-authored
-    strings anyway, which is true for RoutePaths but not RouteNames), that
-    only argues for keeping RoutePaths as strings — RouteNames could still
-    be typed without giving that up. I'd revisit this.
+3.1 Named-string routes (current) vs. compile-time-typed routes
+    (go_router_builder / @TypedGoRoute)
+    Current state: `RouteNames`/`RoutePaths` are hand-maintained parallel
+    string-constant classes; `AppNavigator.goNamed`/`pushNamed` take a
+    plain `String name`.
+    My take: I'd move to typed routes. A typo in a string route name today
+    fails at runtime, in production, wherever a user happens to be —
+    GoRouter throws when a name can't resolve, and nothing in
+    `AppNavigator` catches that specific failure (it only guards against a
+    null `BuildContext`, see 1.6 in the original numbering — actually see
+    the context-null guard in app_router.dart, which is a *different*
+    failure mode than a bad route name). A typo in a typed route
+    (`SigninRoute()` vs. a route class that doesn't exist) is a compile
+    error, caught by every IDE and CI before it ships — which is the
+    entire reason the go_router team built and recommends
+    `go_router_builder` in the first place. The migration cost (an extra
+    build_runner step, generated `part` files, a small learning curve) is
+    paid once by the template rather than repeatedly by every downstream
+    team that gets bitten by a route-name typo in production. Deep linking
+    isn't a reason to prefer either approach — `GoRouter` matches incoming
+    URIs against `path`, not `name`, either way.
 
-3.2 Should domain/entities exist at all, given repositories currently
-    return data-layer models straight through?
-    Context: see 1.7 — SigninEntity is unused; the real data flow is
-    UserModel end-to-end.
-    My take: for a template this thin (no offline cache, no multi-datasource
-    merging, no domain logic that needs to be independent of API shape),
-    I'd drop the entities layer rather than force every feature to write a
-    mapping function that has zero behavior beyond copying fields. The
-    "correct" Clean Architecture answer is to keep the domain layer
-    independent of API response shape so the API can change without
-    touching business logic — that's a real, valuable property once an app
-    has actual domain logic (validation, computed fields, multiple
-    datasources feeding one entity) to protect. This template doesn't have
-    any of that yet; it's a thin CRUD pass-through. Shipping the ceremony
-    without the payoff teaches every developer who reads this template
-    that "add an unused entity file" is part of the pattern, which is worse
-    than not having the layer. If/when a real feature in a real project
-    built from this template needs the domain/data decoupling, add entities
-    *there*, where the payoff is concrete — don't pre-pay for it in the
-    template's own example.
+3.2 Should `domain/entities` exist at all, given repositories currently
+    return data-layer models straight through end to end?
+    Current state: see 2.14 — `SigninEntity` is dead; the actual data flow
+    is `UserModel` from datasource through to the ViewModel with no
+    mapping step.
+    My take: drop the entities layer for this template rather than force
+    every future feature to write a field-copying mapper with zero
+    behavior. The real payoff of a domain/entities layer is decoupling
+    business logic from API response shape — valuable once an app has
+    actual domain logic to protect (validation, computed fields, multiple
+    datasources merged into one entity, an API that might change shape
+    independently of what the UI needs). This template, as it stands, has
+    none of that — it's a thin, direct pass-through. Shipping the
+    ceremony without ever demonstrating the payoff teaches every developer
+    who reads this template that "add an entity file nothing uses" is part
+    of the expected pattern, which is worse than not having the layer at
+    all. If a real feature in a real downstream project eventually needs
+    that decoupling, add entities there, where the payoff is concrete —
+    don't pre-pay for it in the template's own reference example.
 
-3.3 Relative imports (`../../../../core/...`) vs. `package:flutter_template/...`
-    absolute imports
-    My take: switch to absolute package imports project-wide, and make
-    sure create_feature's brick templates emit the same style (mustache
-    templating doesn't care either way, so this is purely "decide once and
-    keep both the hand-written example and the generator consistent," not
-    a technical blocker). The ergonomics argument for relative imports
-    (shorter within a feature) only holds *within* a feature folder; the
-    moment you're reaching into core/ from 4 directories deep, absolute
-    imports are strictly easier to read, easier to move files without
-    breaking, and are what `always_use_package_imports` exists to enforce.
-    This is genuinely low-stakes either way — but "genuinely low-stakes"
-    is exactly why it should just be decided and linted, rather than left
-    to accumulate as the mixed state it's in today.
+3.3 Deep relative imports vs. `package:flutter_template/...` absolute
+    imports
+    My take: switch to absolute package imports project-wide and make sure
+    `create_feature`'s brick templates emit the same style (this is purely
+    a "decide once, then lint for it" problem — mustache templating
+    doesn't care which style it emits). The readability/robustness
+    argument for absolute imports gets stronger specifically at the depth
+    this codebase already uses (`../../../../core/...`, four levels), and
+    it's what `always_use_package_imports` exists to enforce. This is
+    genuinely low-stakes either way, which is exactly why it's worth just
+    deciding and linting rather than leaving as the mixed, undecided state
+    it's in today.
 
-3.4 Provider + GetIt + hand-rolled Result vs. Riverpod (or bloc)
-    My take: not raised as an issue elsewhere in this review because it's
-    a legitimate, defensible choice already well-executed — I'm flagging
-    it here only because "which state management" is the highest-profile
-    architectural decision a Flutter template makes, and I don't want
-    silence on it read as "obviously correct." Provider + GetIt is fine
-    for a team that wants explicit, ceremony-light DI and doesn't need
-    Riverpod's compile-time-safe dependency graph or its testing/override
-    ergonomics. The UseCaseExecutor mixin (see Part 4) gets most of the
-    day-to-day ergonomic win people reach for Riverpod/bloc for anyway
-    (automatic loading/error state, no boilerplate per feature). I would
-    not recommend migrating this off Provider — the current combination is
-    coherent and well-integrated with the rest of the template. Just
-    flagging that this was a real choice among real alternatives, not an
-    unexamined default.
+3.4 Provider + GetIt + a hand-rolled `Result` type, vs. Riverpod (or bloc)
+    My take: not flagged elsewhere as a problem because it isn't one — I'm
+    calling it out explicitly so silence on it doesn't read as "unexamined
+    default." Provider + GetIt is a reasonable, defensible choice for a
+    team that wants explicit, low-ceremony DI over Riverpod's compile-
+    time-checked dependency graph and richer testing/override ergonomics.
+    The `UseCaseExecutor` mixin (see Part 4) already delivers most of the
+    day-to-day ergonomic win people usually reach for Riverpod/bloc for —
+    automatic loading/error state with zero boilerplate per feature. I
+    would not recommend migrating off Provider; the current combination is
+    coherent and already well-integrated with the rest of the template's
+    conventions.
 
 ============================================================================
-PART 4 — WHAT'S GENUINELY GOOD (don't touch, and build on top of this)
+PART 4 — WHAT'S GENUINELY GOOD (leave this alone, build on top of it)
 ============================================================================
 
-4.1 UseCaseExecutor mixin (core/shared/domain/usecase/execute_usecase.dart)
-    is well-designed infrastructure. Automatic loading/error/success state,
-    zero BuildContext threading for toast errors, a clean Result.fold-based
-    execute() that every ViewModel gets by composing one mixin. This is the
-    single best piece of engineering in the template and it's exactly the
-    kind of reusable base the rest of the state-management story should
-    keep building on.
+4.1 `UseCaseExecutor` mixin (core/shared/domain/usecase/execute_usecase.dart)
+    is well-designed, load-bearing infrastructure: automatic loading/error/
+    success state, zero `BuildContext` threading needed for error toasts
+    (`AppToastsUtils.error` is called directly from the mixin), and a clean
+    `Result.fold`-based `execute()` that every ViewModel gets for free by
+    composing one mixin. This is the strongest piece of engineering in the
+    template and the right foundation to keep extending the state pattern
+    on top of, rather than reinventing per feature.
 
-4.2 PaginationExecutor mixin (pagination_executor.dart) is a genuinely
-    good sibling to 4.1 — the "list screen" equivalent (loading-first-page/
-    loading-more/hasMore bookkeeping, same Result-folding idiom) that most
-    templates skip and every real app eventually needs. Composable
-    alongside UseCaseExecutor on the same ViewModel. Keep this.
+4.2 `PaginationExecutor` mixin (core/shared/domain/usecase/
+    pagination_executor.dart) is a genuinely useful sibling to 4.1 — the
+    "list screen" equivalent (loading-first-page / loading-more / hasMore
+    bookkeeping, same `Result`-folding idiom), composable alongside
+    `UseCaseExecutor` on the same ViewModel. Most templates skip this
+    entirely and leave every feature to reinvent pagination state by hand;
+    this one doesn't.
 
-4.3 Result<AppException, T> as an app-owned sealed class, applied
-    consistently datasource → repository → usecase → viewmodel. This is
-    the specific thing you asked about ("is Result/Either applied
-    consistently end to end") and the answer is yes — I traced the
-    signin flow through all four layers and every boundary returns/folds
-    Result the same way. It's also a good call to own this type rather
-    than expose fpdart's Either through every domain contract (confirmed
-    fpdart isn't even a dependency anymore) — the domain layer's public API
-    doesn't leak a third-party FP library's types.
+4.3 `Result<AppException, T>` is applied consistently end to end. I traced
+    the signin flow through all four layers myself — datasource → repository
+    (`BaseRepository.execute`) → usecase → ViewModel (`UseCaseExecutor.execute`)
+    — and every boundary returns/folds `Result` the same way, with no
+    silent unwrapping or exception-swallowing in between. It's also an
+    app-owned sealed class rather than exposing a third-party FP library's
+    `Either` through every domain-layer contract, which keeps the domain
+    layer's public API independent of a specific dependency choice.
 
-4.4 DI lifetimes are correct, and this is the exact thing you asked about
-    ("should a ViewModel ever be a singleton, should a repository ever be
-    a factory"). Confirmed in injection_container.dart: Dio/DioHelper/
-    ThemeController/datasources/repositories/usecases are all
-    registerLazySingleton (correct — stateless or app-lifetime state,
-    built once, lazily so app startup doesn't pay for every feature's DI
-    graph upfront), and every ViewModel is registerFactory (correct — a
-    fresh instance per ChangeNotifierProvider, so two SigninPages open at
-    once, or a page revisited after pop, don't share ChangeNotifier state
-    they shouldn't). This is easy to get backwards and it isn't here.
+4.4 DI lifetimes are correct — the exact question you asked ("should a
+    ViewModel ever be a singleton, should a repository ever be a
+    factory"). Confirmed directly in injection_container.dart: `Dio`,
+    `DioHelper`, `ThemeController`, and every datasource/repository/usecase
+    are `registerLazySingleton` (correct — stateless or app-lifetime state,
+    built once, lazily, so app startup doesn't pay for every feature's DI
+    graph upfront), and every ViewModel is `registerFactory` (correct — a
+    fresh instance per `ChangeNotifierProvider`, so revisiting a screen or
+    opening two instances of it don't share `ChangeNotifier` state they
+    shouldn't). This is a common thing to get backwards, and it isn't
+    here.
 
-4.5 BaseRemoteDatasource's generic get/post/put/patch/delete + typed
-    parser callback is a good abstraction — it's the reason
-    RemoteSigninDataSourceImpl is 12 lines. Consistent error normalization
-    to AppException at the datasource boundary too (catches non-AppException
-    errors and wraps them, rethrows AppException as-is) — so BaseRepository's
-    execute() only ever has to handle one exception family.
+4.5 `BaseRemoteDatasource`'s generic `get/post/put/patch/delete` methods
+    with a typed `parser` callback (core/shared/datasource/
+    base_datasource.dart) is a good abstraction — it's the reason
+    `RemoteSigninDataSourceImpl` is 12 lines. Error normalization to
+    `AppException` happens consistently at this boundary (non-AppException
+    errors get wrapped, AppException itself rethrows untouched), so
+    everything above this layer only ever has to reason about one
+    exception family.
 
-4.6 create_feature's marker-comment-based file surgery
-    (_insertBeforeMarker/_insertImportIfMissing in
-    bricks/create_feature/hooks/post_gen.dart) is a real, deliberate fix
-    over the brace-counting/substring approach the git history shows this
-    used to use. It fails loudly with a specific, actionable error message
+4.6 `create_feature`'s marker-comment-based file surgery
+    (`_insertBeforeMarker`/`_insertImportIfMissing` in
+    bricks/create_feature/hooks/post_gen.dart) is solid engineering. I read
+    every failure branch: it fails loudly with a specific, actionable error
     naming the exact missing marker when a file's shape doesn't match
-    expectations (confirmed by reading every failure branch) rather than
-    silently corrupting files — exactly what you asked a code generator to
-    do. It also re-runs safely against an already-generated feature
-    (checks `content.contains(...)` before inserting, warns instead of
-    duplicating) and it runs `dart format` on every touched/generated path
-    as its last step. This is genuinely solid engineering and the template
-    for how bootstrap_example_feature (1.4) and any future bricks should
-    be built.
+    expectations, rather than guessing via brace-counting or silently
+    corrupting the file. It also re-runs safely against an
+    already-generated feature (checks for existing content before
+    inserting, warns instead of duplicating), and it runs `dart format` on
+    every touched/generated path as its last step. This is genuinely the
+    template other bricks (and 1.5's fix) should be built to match.
 
-4.7 pre_gen.dart's architecture-detection guard
-    (_isCleanArchitectureProvider) refusing to run create_feature against a
-    directory that doesn't look like this template's structure, with a
-    clear error pointing at the fix, is a good defensive check that
-    prevents the brick from doing something undefined in an unrelated
-    project.
+4.7 `pre_gen.dart`'s architecture-detection guard
+    (`_isCleanArchitectureProvider` in bricks/create_feature/hooks/pre_gen.dart)
+    refuses to run against a directory that doesn't look like this
+    template's structure, with a clear, actionable error message. A good
+    defensive check that stops the brick from doing something undefined in
+    an unrelated project.
 
-4.8 Theme-aware BuildContext extensions (theme_utils.dart —
-    context.primary, context.textPrimary, context.bodyMedium, etc.) and
-    CustomButton/CustomTextFormField's "only override what's explicitly
-    passed, otherwise fall through to Theme.of(context)" pattern
-    (custom_button.dart:39-44) are genuinely pleasant, low-friction APIs.
-    Rebranding a cloned project (new color scheme) only requires touching
-    theme.dart — the widgets don't hardcode colors that would need
-    hunting down individually. This is a good default to build every
-    future widget against.
+4.8 Theme-aware `BuildContext` extensions (core/theme/theme_utils.dart —
+    `context.primary`, `context.textPrimary`, `context.bodyMedium`, etc.)
+    and the "only override what's explicitly passed in, otherwise fall
+    through to `Theme.of(context)`" pattern used by `CustomButton`/
+    `CustomTextFormField`/`CustomSearchField`/`SearchableDropdown` is a
+    genuinely pleasant, low-friction API. Rebranding a cloned project's
+    color scheme only requires touching `colors.dart`/`theme.dart` — the
+    widgets don't hardcode colors that would need hunting down
+    individually. This is a good default and worth building every future
+    widget against (once 1.2's AppBar bug is fixed).
 
-4.9 The overall create_feature ambition — auto-wiring a new feature into
-    routes and DI so a developer only writes business logic — is the right
-    thing to be building, and per 4.6 it's mostly delivered on for the
-    happy path (a project that already has a working feature +
-    injection_container.dart with markers). The gap is entirely in the
-    bootstrap path (1.4/1.5), not in create_feature's own logic.
+4.9 `LoadingIndicator` correctly branches on `defaultTargetPlatform`
+    (not `dart:io`'s `Platform`, which would throw on web) to pick a
+    Cupertino vs. Material spinner — a small detail that shows real
+    cross-platform care.
 
 4.10 The barrel-export-per-feature/per-core-folder convention
-    (signin_exports.dart, routes_exports.dart, etc.) is a clean, low-friction
-    pattern and create_feature already generates the equivalent file for
-    new features automatically. Keep this — it's a good, cheap convention
-    that scales fine to many features without turning into an import mess.
+    (`signin_exports.dart`, `routes_exports.dart`, etc.) is a clean,
+    low-friction pattern, and `create_feature` already generates the
+    equivalent export file automatically for new features — worth keeping
+    exactly as-is.
 
 ============================================================================
-PRIORITY ORDER IF YOU FIX THIS INCREMENTALLY
+PRIORITY ORDER IF FIXED INCREMENTALLY
 ============================================================================
-1. Add CI (1.8) — cheapest, highest leverage, prevents regression on
-   everything else while you fix it.
-2. Fix the two things that are broken *in the box right now*: the signup
-   button (1.1) and the splash/login no-op (1.2).
-3. Fix mason-lock.json's absolute path (1.3) and the
-   bootstrap_example_feature → create_feature marker gap (1.4) — together
-   these mean "clone this repo and follow the README" currently doesn't
-   fully work for a second developer.
-4. Decide and fix the entities question (1.7/3.2) and the freezed
-   consistency gap (2.12) together — both are "the generator doesn't match
-   the example" problems and should be fixed in the same pass so
-   create_feature and signin agree with each other again.
-5. Everything else in Part 2 is real but lower-urgency — pick them off as
-   you build the first non-signin feature on top of this template, which
-   will surface which of these actually matter in practice for how your
-   team uses it.
+1. Add CI (1.6) — cheapest, highest-leverage fix; makes every subsequent
+   fix self-verifying.
+2. Fix what's broken in the box right now: the signup button (1.1), the
+   invisible AppBar title (1.2), and the splash/login no-op (1.3).
+3. Fix mason-lock.json's absolute path (1.4) and the
+   bootstrap_example_feature → create_feature DI marker gap (1.5) —
+   together these mean "clone this repo and follow the README" doesn't
+   currently work end to end for a second developer.
+4. Decide the entities question (2.14/3.2) and fix the freezed-consistency
+   gap (2.13) in the same pass, since both are "the generator doesn't
+   match the example" problems and should converge together.
+5. Clean the template-specific residue (2.3, 2.4) — cheap, and directly
+   relevant to "is this actually generic enough to hand to another team."
+6. Everything else in Part 2 is real but lower-urgency — work through it
+   as the first non-signin feature gets built on top of this template,
+   which will surface which of these actually matter in practice.

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import '../local_storage/local_storage_exports.dart';
-import '../../features/signin/signin_exports.dart';
+import '../../features/auth/auth_exports.dart';
 
 class SessionController {
   static final SessionController _instance = SessionController._internal();

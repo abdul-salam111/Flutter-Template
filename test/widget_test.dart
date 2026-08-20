@@ -9,7 +9,7 @@ import 'package:flutter_template/main.dart';
 import 'package:flutter_template/core/di/di_exports.dart';
 import 'package:flutter_template/core/theme/theme_exports.dart';
 import 'package:flutter_template/core/widgets/widgets_exports.dart';
-import 'package:flutter_template/features/signin/signin_exports.dart';
+import 'package:flutter_template/features/auth/auth_exports.dart';
 
 void main() {
   setUp(() async {
@@ -23,7 +23,7 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
 
-    expect(find.byType(SigninPage), findsOneWidget);
+    expect(find.byType(AuthPage), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
     expect(find.byType(CustomTextFormField), findsNWidgets(2));
   });

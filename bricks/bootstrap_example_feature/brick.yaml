@@ -1,6 +1,6 @@
 name: bootstrap_example_feature
 description: >-
-  Scaffolds a fixed "signin" example feature (Clean Architecture + Provider +
+  Scaffolds a fixed "auth" example feature (Clean Architecture + Provider +
   GetIt + GoRouter) into a brand-new/empty Flutter project. Not a general
   architecture generator and not parameterized by feature name — for adding
   further features to a project that already has this structure, use
@@ -10,5 +10,5 @@ environment:
   mason: ">=0.1.0 <0.2.0"
 
 # Deliberately no vars section: this brick always scaffolds the same
-# hardcoded "signin" example, it does not generate an arbitrarily-named
+# hardcoded "auth" example, it does not generate an arbitrarily-named
 # feature. See create_feature for that.

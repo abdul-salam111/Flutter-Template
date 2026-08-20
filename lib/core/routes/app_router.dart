@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
 import 'route_paths.dart';
-import '../../features/signin/signin_exports.dart';
+import '../../features/auth/auth_exports.dart';
 // GENERATED_IMPORTS_START
 
 // GENERATED_IMPORTS_END
@@ -48,12 +48,12 @@ class AppRoutes {
     navigatorKey: AppNavigator.navigatorKey,
     routes: [
       GoRoute(
-        path: RoutePaths.signin,
-        name: RouteNames.signin,
-        builder: (context, state) => const SigninPage(),
+        path: RoutePaths.auth,
+        name: RouteNames.auth,
+        builder: (context, state) => const AuthPage(),
       ),
       // GENERATED_ROUTES_START
-   
+
       // GENERATED_ROUTES_END
     ],
   );

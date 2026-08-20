@@ -3,7 +3,7 @@ import 'package:get_it/get_it.dart';
 
 import '../networks/networks_exports.dart';
 import '../theme/theme_exports.dart';
-import '../../features/signin/signin_exports.dart';
+import '../../features/auth/auth_exports.dart';
 // GENERATED_IMPORTS_START
 
 // GENERATED_IMPORTS_END
@@ -22,26 +22,26 @@ Future<void> coreDependencies() async {
   sl.registerLazySingleton(() => ThemeController());
 }
 
-/// SignIn Feature Dependencies
+/// Auth Feature Dependencies
 Future<void> authDependencies() async {
   // DataSource
-  sl.registerLazySingleton<IRemoteSigninDataSource>(
-    () => RemoteSigninDataSourceImpl(dioHelper: sl()),
+  sl.registerLazySingleton<IRemoteAuthDataSource>(
+    () => RemoteAuthDataSourceImpl(dioHelper: sl()),
   );
 
   // Repository
-  sl.registerLazySingleton<ISigninRepository>(
-    () => SigninRepositoryImpl(dataSource: sl()),
+  sl.registerLazySingleton<IAuthRepository>(
+    () => AuthRepositoryImpl(dataSource: sl()),
   );
 
   // UseCase
-  sl.registerLazySingleton<SigninUsecase>(
-    () => SigninUsecase(repository: sl()),
+  sl.registerLazySingleton<AuthUsecase>(
+    () => AuthUsecase(repository: sl()),
   );
 
   // provider
-  sl.registerFactory<SigninViewModel>(
-    () => SigninViewModel(signinUsecase: sl()),
+  sl.registerFactory<AuthViewModel>(
+    () => AuthViewModel(authUsecase: sl()),
   );
 }
 

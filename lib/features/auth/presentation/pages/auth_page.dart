@@ -3,16 +3,16 @@ import '../../../../core/di/di_exports.dart';
 import '../../../../core/theme/theme_exports.dart';
 import '../../../../core/utils/utils_exports.dart';
 import '../../../../core/widgets/widgets_exports.dart';
-import '../viewmodels/signin_viewmodel.dart';
+import '../viewmodels/auth_viewmodel.dart';
 
-class SigninPage extends StatefulWidget {
-  const SigninPage({super.key});
+class AuthPage extends StatefulWidget {
+  const AuthPage({super.key});
 
   @override
-  State<SigninPage> createState() => _SigninPageState();
+  State<AuthPage> createState() => _AuthPageState();
 }
 
-class _SigninPageState extends State<SigninPage> {
+class _AuthPageState extends State<AuthPage> {
   final _userEmailController = TextEditingController();
   final _passwordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
@@ -26,7 +26,7 @@ class _SigninPageState extends State<SigninPage> {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => sl<SigninViewModel>(),
+      create: (_) => sl<AuthViewModel>(),
       child: UnfocusWrapper(
         child: Scaffold(
           body: Stack(
@@ -59,7 +59,7 @@ class _SigninPageState extends State<SigninPage> {
                         keyboardType: TextInputType.visiblePassword,
                       ),
                       heightBox(40),
-                      Consumer<SigninViewModel>(
+                      Consumer<AuthViewModel>(
                         builder: (context, vm, _) {
                           return CustomButton(
                             radius: 10,

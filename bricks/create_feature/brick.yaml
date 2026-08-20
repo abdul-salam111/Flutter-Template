@@ -6,5 +6,5 @@ vars:
   page_name:
     type: string
     description: What is the name of your feature?
-    default: signin
-    prompt: Enter feature name (e.g., signin, home, profile)
+    default: profile
+    prompt: Enter feature name (e.g., profile, home, settings)

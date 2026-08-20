@@ -27,9 +27,9 @@ git branch -M main
 git push -u origin main
 
 
-# 9 scaffold the example signin feature into a brand-new/empty project
+# 9 scaffold the example auth feature into a brand-new/empty project
 # (only needed if you didn't clone this template with lib/ already in it —
-# skip this if lib/features/signin already exists)
+# skip this if lib/features/auth already exists)
 mason make bootstrap_example_feature
 
 

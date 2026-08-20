@@ -1,6 +1,6 @@
-class SigninEntity {
+class AuthEntity {
   final String id;
   final String title;
 
-  SigninEntity({required this.id, required this.title});
+  AuthEntity({required this.id, required this.title});
 }

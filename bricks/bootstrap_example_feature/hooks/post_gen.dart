@@ -2,17 +2,17 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:mason/mason.dart';
 
-// Scaffolds a single, fixed "signin" example feature (Clean Architecture +
+// Scaffolds a single, fixed "auth" example feature (Clean Architecture +
 // Provider + GetIt + GoRouter) into lib/. This is meant for a brand-new/
 // empty project that doesn't already have this structure — it is NOT a
 // general architecture generator, and it does not take a feature name
 // (see create_feature for that). Running it against a project that already
-// has lib/features/signin, core/di, or core/routes will overwrite those
+// has lib/features/auth, core/di, or core/routes will overwrite those
 // files with this brick's hardcoded versions.
 Future<void> run(HookContext context) async {
   final logger = context.logger;
 
-  logger.info('🔧 Scaffolding the example "signin" feature...');
+  logger.info('🔧 Scaffolding the example "auth" feature...');
   await _installProviderDependencies(logger);
   final currentDir = Directory.current;
   final libDir = Directory('${currentDir.path}/lib');
@@ -22,12 +22,12 @@ Future<void> run(HookContext context) async {
 
   _createCleanFeature(libDir, logger);
 
-  logger.success('✅ Example signin feature scaffolded!');
+  logger.success('✅ Example auth feature scaffolded!');
 
   logger.info('''
 📦 Provider, GetIt, and GoRouter packages have been added to your pubspec.yaml.
 💡 To add further features, use "mason make create_feature" instead — this
-   brick only ever recreates the fixed signin example.
+   brick only ever recreates the fixed auth example.
 ''');
 }
 
@@ -181,7 +181,7 @@ Future<void> _installProviderDependencies(Logger logger) async {
 // 🧩 CLEAN FEATURE-BASED (with Provider + GetIt + GoRouter)
 // ------------------------------------------------------------------
 void _createCleanFeature(Directory libDir, Logger logger) {
-  final featureName = 'signin';
+  final featureName = 'auth';
   final featureDir = Directory('${libDir.path}/features/$featureName');
   final dataFolders = [
     'datasources',
@@ -236,11 +236,11 @@ void _createCleanFeature(Directory libDir, Logger logger) {
   _createProviderFiles(featureDir, logger);
 
   // ✅ Create this feature's own export file
-  _createSigninExportsFile(featureDir, logger);
+  _createAuthExportsFile(featureDir, logger);
 
   // ✅ Create routing files
-  final className = 'Signin';
-  final fileName = 'signin';
+  final className = 'Auth';
+  final fileName = 'auth';
   _createRouteFiles(libDir, fileName, className,
       'features/$featureName/presentation/pages', logger);
 
@@ -268,23 +268,23 @@ void _createCoreFolders(Directory libDir, Logger logger) {
 // ------------------------------------------------------------------
 void _createProviderFiles(Directory featureDir, Logger logger) {
   // ✅ Page File (using Provider)
-  File('${featureDir.path}/presentation/pages/signin_page.dart')
+  File('${featureDir.path}/presentation/pages/auth_page.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import 'package:flutter/material.dart';
 
 import '../../../../core/di/di_exports.dart';
 import '../../../../core/utils/utils_exports.dart';
 import '../../../../core/widgets/widgets_exports.dart';
-import '../viewmodels/signin_viewmodel.dart';
+import '../viewmodels/auth_viewmodel.dart';
 
-class SigninPage extends StatefulWidget {
-  const SigninPage({super.key});
+class AuthPage extends StatefulWidget {
+  const AuthPage({super.key});
 
   @override
-  State<SigninPage> createState() => _SigninPageState();
+  State<AuthPage> createState() => _AuthPageState();
 }
 
-class _SigninPageState extends State<SigninPage> {
+class _AuthPageState extends State<AuthPage> {
   final _userIdController = TextEditingController();
   final _passwordController = TextEditingController();
   @override
@@ -297,7 +297,7 @@ class _SigninPageState extends State<SigninPage> {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => sl<SigninViewModel>(),
+      create: (_) => sl<AuthViewModel>(),
       child: Scaffold(
         body: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -314,7 +314,7 @@ class _SigninPageState extends State<SigninPage> {
             ),
             heightBox(20),
 
-            Consumer<SigninViewModel>(
+            Consumer<AuthViewModel>(
               builder: (context, vm, _) {
                 return ElevatedButton(
                   onPressed: vm.isLoading
@@ -338,21 +338,21 @@ class _SigninPageState extends State<SigninPage> {
 
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/presentation/pages/signin_page.dart');
+      '🧱 Created: lib/features/auth/presentation/pages/auth_page.dart');
 
   // ✅ ViewModel (Provider + UseCaseExecutor)
-  File('${featureDir.path}/presentation/viewmodels/signin_viewmodel.dart')
+  File('${featureDir.path}/presentation/viewmodels/auth_viewmodel.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import 'package:flutter/foundation.dart';
 
 import '../../../../core/shared/shared_exports.dart';
-import '../../domain/usecases/signin_usecase.dart';
+import '../../domain/usecases/auth_usecase.dart';
 
-class SigninViewModel extends ChangeNotifier with UseCaseExecutor {
-  final SigninUsecase _signinUsecase;
+class AuthViewModel extends ChangeNotifier with UseCaseExecutor {
+  final AuthUsecase _authUsecase;
 
-  SigninViewModel({required SigninUsecase signinUsecase})
-    : _signinUsecase = signinUsecase;
+  AuthViewModel({required AuthUsecase authUsecase})
+    : _authUsecase = authUsecase;
 
   UserToken? _userToken;
   UserToken? get userToken => _userToken;
@@ -360,7 +360,7 @@ class SigninViewModel extends ChangeNotifier with UseCaseExecutor {
   Future<void> signin(String userId, String password) async {
     await execute(
       call: () =>
-          _signinUsecase(LoginUserById(uid: userId, password: password)),
+          _authUsecase(LoginUserById(uid: userId, password: password)),
       onSuccess: (token) {
         _userToken = token;
       },
@@ -370,21 +370,21 @@ class SigninViewModel extends ChangeNotifier with UseCaseExecutor {
 
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/presentation/viewmodels/signin_viewmodel.dart');
+      '🧱 Created: lib/features/auth/presentation/viewmodels/auth_viewmodel.dart');
 
   // ✅ DataSource
-  File('${featureDir.path}/data/datasources/remote_signin_datasource.dart')
+  File('${featureDir.path}/data/datasources/remote_auth_datasource.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../core/constants/constants_exports.dart';
 import '../../../../core/shared/shared_exports.dart';
 
-abstract interface class IRemoteSigninDataSource {
+abstract interface class IRemoteAuthDataSource {
   Future<UserToken> loginUserById({required LoginUserById loginUserById});
 }
 
-class RemoteSigninDataSourceImpl extends BaseRemoteDatasource
-    implements IRemoteSigninDataSource {
-  RemoteSigninDataSourceImpl({required super.dioHelper});
+class RemoteAuthDataSourceImpl extends BaseRemoteDatasource
+    implements IRemoteAuthDataSource {
+  RemoteAuthDataSourceImpl({required super.dioHelper});
 
   @override
   Future<UserToken> loginUserById({
@@ -399,31 +399,31 @@ class RemoteSigninDataSourceImpl extends BaseRemoteDatasource
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/data/datasources/remote_signin_datasource.dart');
+      '🧱 Created: lib/features/auth/data/datasources/remote_auth_datasource.dart');
 
   // ✅ Entity
-  File('${featureDir.path}/domain/entities/signin_entity.dart')
+  File('${featureDir.path}/domain/entities/auth_entity.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''class SigninEntity {
+    ..writeAsStringSync('''class AuthEntity {
   final String id;
   final String title;
 
-  SigninEntity({required this.id, required this.title});
+  AuthEntity({required this.id, required this.title});
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/domain/entities/signin_entity.dart');
+      '🧱 Created: lib/features/auth/domain/entities/auth_entity.dart');
 
   // ✅ UseCase
-  File('${featureDir.path}/domain/usecases/signin_usecase.dart')
+  File('${featureDir.path}/domain/usecases/auth_usecase.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
-import '../repositories/signin_repository.dart';
+import '../repositories/auth_repository.dart';
 
-class SigninUsecase implements Usecase<UserToken, LoginUserById> {
-  final ISigninRepository repository;
+class AuthUsecase implements Usecase<UserToken, LoginUserById> {
+  final IAuthRepository repository;
 
-  SigninUsecase({required this.repository});
+  AuthUsecase({required this.repository});
 
   @override
   Future<Result<UserToken>> call(LoginUserById loginUserById) {
@@ -432,33 +432,33 @@ class SigninUsecase implements Usecase<UserToken, LoginUserById> {
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/domain/usecases/signin_usecase.dart');
+      '🧱 Created: lib/features/auth/domain/usecases/auth_usecase.dart');
 
   // ✅ Repository Interface
-  File('${featureDir.path}/domain/repositories/signin_repository.dart')
+  File('${featureDir.path}/domain/repositories/auth_repository.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
 
-abstract interface class ISigninRepository {
+abstract interface class IAuthRepository {
   Future<Result<UserToken>> signinUserById({
     required LoginUserById loginUserById,
   });
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/domain/repositories/signin_repository.dart');
+      '🧱 Created: lib/features/auth/domain/repositories/auth_repository.dart');
 
   // ✅ Repository Implementation
-  File('${featureDir.path}/data/repository_impl/signin_repository_impl.dart')
+  File('${featureDir.path}/data/repository_impl/auth_repository_impl.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
-import '../datasources/remote_signin_datasource.dart';
-import '../../domain/repositories/signin_repository.dart';
+import '../datasources/remote_auth_datasource.dart';
+import '../../domain/repositories/auth_repository.dart';
 
-class SigninRepositoryImpl extends BaseRepository implements ISigninRepository {
-  final IRemoteSigninDataSource dataSource;
+class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
+  final IRemoteAuthDataSource dataSource;
 
-  SigninRepositoryImpl({required this.dataSource});
+  AuthRepositoryImpl({required this.dataSource});
 
   @override
   Future<Result<UserToken>> signinUserById({
@@ -471,28 +471,28 @@ class SigninRepositoryImpl extends BaseRepository implements ISigninRepository {
 }
 ''');
   logger.success(
-      '🧱 Created: lib/features/signin/data/repository_impl/signin_repository_impl.dart');
+      '🧱 Created: lib/features/auth/data/repository_impl/auth_repository_impl.dart');
 }
 
 // ------------------------------------------------------------------
 // 🧩 Create this feature's export file
 // ------------------------------------------------------------------
-void _createSigninExportsFile(Directory featureDir, Logger logger) {
-  File('${featureDir.path}/signin_exports.dart')
+void _createAuthExportsFile(Directory featureDir, Logger logger) {
+  File('${featureDir.path}/auth_exports.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''// Barrel export for the signin feature — this is what OTHER
-// features/core files import to reach signin's public API. Files
-// *inside* the signin feature should import each other with relative
+    ..writeAsStringSync('''// Barrel export for the auth feature — this is what OTHER
+// features/core files import to reach auth's public API. Files
+// *inside* the auth feature should import each other with relative
 // paths, not this file.
-export 'data/datasources/remote_signin_datasource.dart';
-export 'data/repository_impl/signin_repository_impl.dart';
-export 'domain/entities/signin_entity.dart';
-export 'domain/repositories/signin_repository.dart';
-export 'domain/usecases/signin_usecase.dart';
-export 'presentation/pages/signin_page.dart';
-export 'presentation/viewmodels/signin_viewmodel.dart';
+export 'data/datasources/remote_auth_datasource.dart';
+export 'data/repository_impl/auth_repository_impl.dart';
+export 'domain/entities/auth_entity.dart';
+export 'domain/repositories/auth_repository.dart';
+export 'domain/usecases/auth_usecase.dart';
+export 'presentation/pages/auth_page.dart';
+export 'presentation/viewmodels/auth_viewmodel.dart';
 ''');
-  logger.success('🧱 Created: lib/features/signin/signin_exports.dart');
+  logger.success('🧱 Created: lib/features/auth/auth_exports.dart');
 }
 
 // ------------------------------------------------------------------
@@ -506,7 +506,7 @@ void _createRouteFiles(Directory libDir, String fileName, String className,
   final namesFile = File('${routesDir.path}/route_names.dart');
   namesFile.writeAsStringSync('''
 class RouteNames {
-  static const String signin = "signin";
+  static const String auth = "auth";
 
   // GENERATED_ROUTE_NAMES_START
   // GENERATED_ROUTE_NAMES_END
@@ -522,7 +522,7 @@ import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
 import 'route_paths.dart';
-import '../../features/signin/signin_exports.dart';
+import '../../features/auth/auth_exports.dart';
 // GENERATED_IMPORTS_START
 // GENERATED_IMPORTS_END
 
@@ -565,9 +565,9 @@ class AppRoutes {
     navigatorKey: AppNavigator.navigatorKey,
     routes: [
       GoRoute(
-        path: RoutePaths.signin,
-        name: RouteNames.signin,
-        builder: (context, state) => const SigninPage(),
+        path: RoutePaths.auth,
+        name: RouteNames.auth,
+        builder: (context, state) => const AuthPage(),
       ),
       // GENERATED_ROUTES_START
       // GENERATED_ROUTES_END
@@ -581,8 +581,8 @@ class AppRoutes {
   final pathsFile = File('${routesDir.path}/route_paths.dart');
   pathsFile.writeAsStringSync('''
 class RoutePaths {
-  static const String initialRoute = signin;
-  static const String signin = "/signin";
+  static const String initialRoute = auth;
+  static const String auth = "/auth";
 
   // GENERATED_ROUTE_PATHS_START
   // GENERATED_ROUTE_PATHS_END
@@ -601,7 +601,7 @@ void _createDependencyInjection(Directory libDir, Logger logger) {
 import 'package:get_it/get_it.dart';
 
 import '../networks/networks_exports.dart';
-import '../../features/signin/signin_exports.dart';
+import '../../features/auth/auth_exports.dart';
 
 final sl = GetIt.instance;
 
@@ -616,26 +616,26 @@ Future<void> coreDependencies() async {
   sl.registerLazySingleton(() => DioHelper(sl()));
 }
 
-/// SignIn Feature Dependencies
+/// Auth Feature Dependencies
 Future<void> authDependencies() async {
   // DataSource
-  sl.registerLazySingleton<IRemoteSigninDataSource>(
-    () => RemoteSigninDataSourceImpl(dioHelper: sl()),
+  sl.registerLazySingleton<IRemoteAuthDataSource>(
+    () => RemoteAuthDataSourceImpl(dioHelper: sl()),
   );
 
   // Repository
-  sl.registerLazySingleton<ISigninRepository>(
-    () => SigninRepositoryImpl(dataSource: sl()),
+  sl.registerLazySingleton<IAuthRepository>(
+    () => AuthRepositoryImpl(dataSource: sl()),
   );
 
   // UseCase
-  sl.registerLazySingleton<SigninUsecase>(
-    () => SigninUsecase(repository: sl()),
+  sl.registerLazySingleton<AuthUsecase>(
+    () => AuthUsecase(repository: sl()),
   );
 
   // provider
-  sl.registerFactory<SigninViewModel>(
-    () => SigninViewModel(signinUsecase: sl()),
+  sl.registerFactory<AuthViewModel>(
+    () => AuthViewModel(authUsecase: sl()),
   );
 }
 
