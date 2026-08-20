@@ -11,23 +11,6 @@ or reuse any prior review document.
 PART 1 — WHAT WILL ACTUALLY BREAK, SIX MONTHS IN (fix before reuse)
 ============================================================================
 
-1.1 "Sign Up" button is a guaranteed crash — the route it targets doesn't
-    exist
-    Where: lib/core/routes/route_names.dart, route_paths.dart,
-    app_router.dart; lib/features/signin/presentation/pages/signin_page.dart:81
-    RouteNames.signup and RoutePaths.signup are declared as string
-    constants. SigninPage wires a real, visible button
-    (`AppNavigator.pushNamed(RouteNames.signup)`) to that route name. But
-    AppRoutes.router's `routes:` list contains exactly one GoRoute — signin
-    — and there is no `lib/features/signup/` directory anywhere in the
-    project. Tap that button and GoRouter throws because it can't resolve
-    the name "signup" to any registered route.
-    Severity: Blocker. This is the second interactive element on the only
-    screen this template ships, and it's broken by default.
-    Fix: either delete the signup button and the two now-unused constants
-    until a real signup feature exists, or scaffold a minimal signup
-    page/route so the shipped template is internally consistent.
-
 1.2 CustomAppBar's title text is the same color as its own background —
     the title is effectively invisible
     Where: lib/core/widgets/custom_appbar.dart:11-22
@@ -47,32 +30,6 @@ PART 1 — WHAT WILL ACTUALLY BREAK, SIX MONTHS IN (fix before reuse)
     resolved text color differs from the background color, so this class
     of bug can't silently reappear.
 
-1.3 Splash screen exists in the codebase but is never reachable — and the
-    login-status branch it's paired with is dead logic
-    Where: lib/features/splash/presentation/splash_view.dart (SplashScreen
-    — not referenced by app_router.dart or anywhere else in lib/, confirmed
-    by grep); lib/core/services/splash_services.dart:14-26
-    `checkLoginStatus()` reads `SessionController.instance.islogin` and
-    then does:
-      if (islogin == true) { AppNavigator.goNamed(RouteNames.signin); }
-      else { AppNavigator.goNamed(RouteNames.signin); }
-    Both branches call the exact same navigation with the exact same
-    argument — the condition is evaluated but its result changes nothing.
-    Separately, `AppRoutes.router`'s `initialLocation` is hardcoded to
-    `RoutePaths.signin`, and SplashScreen is never placed in the route
-    table, so `SplashServices.isLoggedIn()`/`checkLoginStatus()` never
-    actually runs during a real app launch — it's orphaned code with no
-    caller.
-    Severity: Blocker. This reads, on a diff, like working "already logged
-    in → skip signin" logic. It compiles, it has an if/else, it will pass
-    code review by someone skimming it. It does nothing. A team that
-    builds real auth on this template and later wonders why returning
-    users always see the sign-in screen will lose real time here, because
-    the code *looks* like it handles this case.
-    Fix: wire SplashScreen as `initialLocation`, and once there's a second
-    real destination to send authenticated users to, make the two branches
-    actually diverge. Until there is a second destination, delete the
-    dead if/else rather than ship it looking functional.
 
 1.4 mason-lock.json is committed with an absolute, single-machine
     filesystem path

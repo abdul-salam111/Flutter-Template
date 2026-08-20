@@ -48,9 +48,9 @@ class AppRoutes {
     navigatorKey: AppNavigator.navigatorKey,
     routes: [
       GoRoute(
-        path: RoutePaths.auth,
-        name: RouteNames.auth,
-        builder: (context, state) => const AuthPage(),
+        path: RoutePaths.signin,
+        name: RouteNames.signin,
+        builder: (context, state) => const SigninPage(),
       ),
       // GENERATED_ROUTES_START
 

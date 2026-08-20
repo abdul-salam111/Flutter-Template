@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import '../../../../core/di/di_exports.dart';
-import '../../../../core/theme/theme_exports.dart';
-import '../../../../core/utils/utils_exports.dart';
-import '../../../../core/widgets/widgets_exports.dart';
-import '../viewmodels/auth_viewmodel.dart';
+import '../../../../../core/di/di_exports.dart';
+import '../../../../../core/theme/theme_exports.dart';
+import '../../../../../core/utils/utils_exports.dart';
+import '../../../../../core/widgets/widgets_exports.dart';
+import '../viewmodels/signin_viewmodel.dart';
 
-class AuthPage extends StatefulWidget {
-  const AuthPage({super.key});
+class SigninPage extends StatefulWidget {
+  const SigninPage({super.key});
 
   @override
-  State<AuthPage> createState() => _AuthPageState();
+  State<SigninPage> createState() => _SigninPageState();
 }
 
-class _AuthPageState extends State<AuthPage> {
+class _SigninPageState extends State<SigninPage> {
   final _userEmailController = TextEditingController();
   final _passwordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
@@ -26,7 +26,7 @@ class _AuthPageState extends State<AuthPage> {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => sl<AuthViewModel>(),
+      create: (_) => sl<SigninViewModel>(),
       child: UnfocusWrapper(
         child: Scaffold(
           body: Stack(
@@ -59,7 +59,7 @@ class _AuthPageState extends State<AuthPage> {
                         keyboardType: TextInputType.visiblePassword,
                       ),
                       heightBox(40),
-                      Consumer<AuthViewModel>(
+                      Consumer<SigninViewModel>(
                         builder: (context, vm, _) {
                           return CustomButton(
                             radius: 10,

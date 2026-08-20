@@ -35,13 +35,13 @@ Future<void> authDependencies() async {
   );
 
   // UseCase
-  sl.registerLazySingleton<AuthUsecase>(
-    () => AuthUsecase(repository: sl()),
+  sl.registerLazySingleton<SigninUsecase>(
+    () => SigninUsecase(repository: sl()),
   );
 
   // provider
-  sl.registerFactory<AuthViewModel>(
-    () => AuthViewModel(authUsecase: sl()),
+  sl.registerFactory<SigninViewModel>(
+    () => SigninViewModel(signinUsecase: sl()),
   );
 }
 

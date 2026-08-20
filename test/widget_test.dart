@@ -23,7 +23,7 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
 
-    expect(find.byType(AuthPage), findsOneWidget);
+    expect(find.byType(SigninPage), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
     expect(find.byType(CustomTextFormField), findsNWidgets(2));
   });
