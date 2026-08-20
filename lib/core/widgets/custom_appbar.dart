@@ -9,11 +9,11 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      iconTheme: const IconThemeData(color: Colors.white),
+      iconTheme: IconThemeData(color: context.white),
       title: Text(
         title,
         style: context.bodyLarge.copyWith(
-          color: context.primary,
+          color: context.white,
           fontWeight: FontWeight.bold,
         ),
       ),

@@ -11,42 +11,6 @@ or reuse any prior review document.
 PART 1 — WHAT WILL ACTUALLY BREAK, SIX MONTHS IN (fix before reuse)
 ============================================================================
 
-1.2 CustomAppBar's title text is the same color as its own background —
-    the title is effectively invisible
-    Where: lib/core/widgets/custom_appbar.dart:11-22
-    `backgroundColor: context.primary` and the title's TextStyle is
-    `context.bodyLarge.copyWith(color: context.primary, ...)` — background
-    and text color are both bound to the same theme value
-    (`context.primary`). Any screen that uses this shared AppBar as-is
-    renders a colored bar with no legible title on it.
-    Severity: Blocker for any feature that uses this widget (nothing in
-    lib/ currently does — signin_page.dart doesn't use an AppBar at all —
-    which is exactly why this shipped unnoticed). This is a core/widgets
-    component, i.e. the thing every future feature is expected to reach
-    for.
-    Fix: title color should be `context.onPrimary`/white (whatever
-    contrasts against `context.primary`), not `context.primary` itself.
-    Add a golden/widget test that renders CustomAppBar and asserts the
-    resolved text color differs from the background color, so this class
-    of bug can't silently reappear.
-
-
-1.4 mason-lock.json is committed with an absolute, single-machine
-    filesystem path
-    Where: mason-lock.json (repo root)
-    Content (verified directly): every brick entry's `"path"` is the
-    literal absolute path on this machine —
-    `D:/Flutter Projects/Flutter-Template-1/bricks/asset_generator` etc.
-    Severity: Blocker for the stated goal of this being a shared
-    foundation. The moment anyone clones this to a different drive letter,
-    different folder name, or a non-Windows machine, `mason get`/
-    `mason make` resolves against a path that doesn't exist for them. This
-    isn't a risk of future drift — it's already wrong for every developer
-    who isn't on this exact machine right now.
-    Fix: stop committing mason-lock.json (add it to .gitignore, let each
-    clone regenerate it via `mason get`), or reference bricks by relative/
-    git path in mason.yaml instead of letting the lock file bake in an
-    absolute filesystem path.
 
 1.5 create_feature's DI auto-wiring will fail on a project bootstrapped
     from scratch by this template's own other brick

@@ -43,3 +43,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Mason regenerates this from mason.yaml's (relative) brick paths via
+# `mason get` — committing it bakes in the absolute filesystem path of
+# whichever machine last ran that command, which breaks for every other
+# clone. See TEMPLATE_REVIEW.txt §1.4.
+mason-lock.json
