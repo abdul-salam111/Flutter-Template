@@ -30,72 +30,7 @@ PART 2 — FRAGILE / WILL BITE EVENTUALLY
     `ApiEndPoints.baseUrl` resolved from it. Document the exact
     `flutter run --dart-define-from-file=...` invocation in the README.
 
-2.2 [FIXED] mason is declared as a runtime dependency of the app, not a
-    dev tool
-    Where: pubspec.yaml:47 — `mason: ^0.1.1` is under `dependencies:`, not
-    `dev_dependencies:`. Confirmed by grep that nothing in `lib/` imports
-    `package:mason` — it's not used by the app at all.
-    Why it matters: Mason is a code-generation CLI tool (normally activated
-    globally via `dart pub global activate mason_cli`, or invoked via
-    `dart run mason_cli:mason` from a dev dependency) — it has no business
-    being compiled into every app built from this template. It adds to the
-    dependency resolution surface and to build size for zero runtime
-    benefit.
-    Severity: Medium, trivial fix.
-    Fix: remove `mason` from `dependencies:` entirely (it's not even the
-    CLI package — `mason_cli` is — so this entry doesn't do what it
-    probably was meant to do). Document `dart pub global activate
-    mason_cli` as a one-time local machine setup step in the README instead.
-    Status: fixed — removed `mason: ^0.1.1` from pubspec.yaml
-    dependencies:, re-ran `flutter pub get` to update pubspec.lock, and
-    added `dart pub global activate mason_cli` as a documented one-time
-    setup step in README.md, before the bootstrap/create_feature steps
-    that need the `mason` command. Confirmed the brick hooks themselves
-    are unaffected — they already correctly declare `package:mason` as
-    their own dependency in bricks/*/hooks/pubspec.yaml (a separate
-    package from the app), which is the legitimate way this project uses
-    Mason's Dart API.
 
-2.3 A generic, reusable widget hardcodes a business-specific validation
-    message left over from a previous project
-    Where: lib/core/widgets/custom_dropdown_textfield.dart:66-67 —
-    `SearchableDropdown`'s internal `TextFormField` has
-    `validator: (val) => Validator.validateRequired(val, fieldName: "Town")`
-    hardcoded, regardless of what the caller actually configured the
-    dropdown for (its own `hintText`/`items` are fully generic and
-    caller-supplied — only the validator's error message is stuck on
-    "Town").
-    Why it matters: this is a core/widgets component meant to be reused
-    across arbitrary features. Right now, using it for e.g. a country or
-    category picker produces a validation error reading "Town is
-    required" — a copy-paste leftover from whatever earlier client project
-    this widget was pulled from, now baked into the base template.
-    Severity: Medium (correctness bug the moment this widget is actually
-    used for anything other than a literal "town" field).
-    Fix: accept `validator`/`fieldName` as constructor parameters like
-    `CustomTextFormField` already does, instead of hardcoding one string.
-
-2.4 A stale asset from a different, unrelated client project ships in the
-    base template's constants
-    Where: lib/core/constants/app_images.dart:15 —
-    `static const String campediaBanner = 'assets/images/campedia
-    banner.png';`, and the actual file `assets/images/campedia banner.png`
-    is present in the repo.
-    Why it matters: "Campedia" is not this template's product — it's a
-    leftover from a prior real project this template was presumably
-    extracted from. Every new project cloned from this template inherits a
-    dead asset reference and a stray image file with a space in its
-    filename (fragile on some tooling/URLs) that has nothing to do with
-    the new project. This is a small thing individually but it's a
-    concrete example of the base template not having been cleaned of
-    project-specific residue before being handed to other teams — worth
-    treating as a signal to audit the rest of assets/ and constants/ the
-    same way.
-    Severity: Low, but a five-minute fix with real "this template is
-    actually generic" credibility value.
-    Fix: delete the asset and the constant; do a pass over the rest of
-    `assets/` and `core/constants/` for anything else that's project-
-    specific rather than template-generic.
 
 2.5 DioHelper's per-request connectivity probe adds latency to every call,
     and there is no retry logic for transient failures

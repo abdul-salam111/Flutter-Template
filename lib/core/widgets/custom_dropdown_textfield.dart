@@ -12,6 +12,7 @@ class SearchableDropdown extends StatefulWidget {
   final Color? fillColor;
   final Color? borderColor;
   final Color? dropdownBackgroundColor;
+  final String? Function(String?)? validator;
 
   const SearchableDropdown({
     super.key,
@@ -22,6 +23,7 @@ class SearchableDropdown extends StatefulWidget {
     this.fillColor,
     this.borderColor,
     this.dropdownBackgroundColor,
+    this.validator,
   });
 
   @override
@@ -63,8 +65,7 @@ class _SearchableDropdownState extends State<SearchableDropdown> {
         TextFormField(
           style: context.bodySmall.copyWith(color: context.textPrimary),
           controller: widget.controller,
-          validator: (val) =>
-              Validator.validateRequired(val, fieldName: "Town"),
+          validator: widget.validator,
           onTap: () {
             setState(() {
               _isDropdownOpen = !_isDropdownOpen;
