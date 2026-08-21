@@ -85,7 +85,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                   text: widget.label!,
                   style: context.bodySmall.copyWith(
                     color: defaultLabelColor,
-                    fontSize: widget.labelFontSize.toDouble(),
+                    fontSize: widget.labelFontSize,
                   ),
                 ),
                 if (widget.isRequired)
@@ -94,7 +94,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                     style: context.bodyMedium.copyWith(
                       color: context.error,
                       fontWeight: FontWeight.bold,
-                      fontSize: widget.labelFontSize.toDouble(),
+                      fontSize: widget.labelFontSize,
                     ),
                   ),
               ],
