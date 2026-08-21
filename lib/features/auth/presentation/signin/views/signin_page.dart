@@ -65,10 +65,16 @@ class _SigninPageState extends State<SigninPage> {
                             radius: 10,
                             onPressed: vm.isLoading
                                 ? null
-                                : () => vm.signin(
-                                    _userEmailController.text,
-                                    _passwordController.text,
-                                  ),
+                                : () {
+                                    if (!(formKey.currentState?.validate() ??
+                                        false)) {
+                                      return;
+                                    }
+                                    vm.signin(
+                                      _userEmailController.text,
+                                      _passwordController.text,
+                                    );
+                                  },
                             isLoading: vm.isLoading,
                             text: "Sign In",
                           );
