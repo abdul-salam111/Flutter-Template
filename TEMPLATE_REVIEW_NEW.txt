@@ -19,8 +19,20 @@ PART 2 — FRAGILE / WILL BITE EVENTUALLY
 
 --------------------------------------------------------------------------------
 
-2.9 Age-calculation logic is duplicated (and only fixed in one of the two
+2.9 [FIXED 2026-08-21] Age-calculation logic is duplicated (and only fixed in one of the two
 places).
+Fix applied: `Validator.validateAge` (validators.dart) now parses the date
+and calls `birthDate.getAge()` instead of re-implementing the same
+year/month/day logic inline — one implementation left (in date_utils.dart).
+Note: `validators.dart` imports `date_utils.dart` with `show
+DateTimeExtensions` specifically, because `date_utils.dart` also declares
+its own `String.isValidDate` getter (`StringToDateTime` extension) that
+collides with `StringValidationExtensions.isValidDate` already in
+validators.dart — an unqualified import made that ambiguous per the
+analyzer. Also added test/core/utils/date_utils_test.dart, giving
+`getAge()` its own direct regression coverage (previously only exercised
+indirectly through `validateAge`'s tests). Verified with `flutter analyze`
+(clean) and `flutter test` (all 14 tests now pass, up from 12).
 Where: `Validator.validateAge` (lib/core/utils/validators.dart) and
 `DateTime.getAge()` (lib/core/utils/date_utils.dart) implement the same
 "subtract birth year, decrement if this year's birthday hasn't happened
@@ -37,7 +49,7 @@ Fix: have one delegate to the other (e.g. `validateAge` parses the date and
 calls `birthDate.getAge()`), or add the same regression test coverage to
 `date_utils.dart`'s version.
 
-2.10 `analysis_options.yaml`'s exclude list covers `__brick__/**` but not
+2.10 [FIXED 2026-08-21] `analysis_options.yaml`'s exclude list covers `__brick__/**` but not
 `bricks/**/hooks/**`, so a plain `flutter analyze` at the repo root is never
 clean — it always reports ~20 false-positive errors from the bricks' hook
 scripts.
@@ -63,30 +75,20 @@ app), but actively degrades the signal-to-noise of the project's main
 static-analysis gate.
 Fix: add `bricks/**/hooks/**` to `analyzer.exclude` in
 analysis_options.yaml.
+Fix applied: added `bricks/**/hooks/**` to `analyzer.exclude`. Verified the
+root cause directly: temporarily moved aside each brick's `hooks/.dart_tool`
+(gitignored, simulating a fresh clone with no pub cache resolved for those
+sub-packages) and reran `flutter analyze` with the exclude list reverted —
+reproduced the exact 20 errors described above. Re-ran with the fix in
+place (still without `hooks/.dart_tool`) — clean, 0 issues, confirming the
+exclude is what actually eliminates them rather than being masked by a
+locally-resolved pub cache. Restored the `.dart_tool` dirs afterward.
+`flutter test` still passes all 14 tests.
 
 ================================================================================
 PART 3 — GENUINE ARCHITECTURAL TRADEOFFS (opinion, labeled as such)
 ================================================================================
 
-3.1 Named string routes (`RouteNames`/`RoutePaths` + `GoRoute(name:, path:)`)
-vs. typed routes (`go_router_builder`/`@TypedGoRoute`).
-This template uses hand-maintained string constants for both route names
-and paths, kept in sync manually (and, for generated features, by
-`create_feature`'s marker-comment file surgery). The alternative — typed,
-code-generated routes — trades a build_runner step for compile-time safety
-(a typo'd route name becomes a compile error instead of a runtime
-`GoError`, as in §2.4 above). Per git history (commit messages around the
-"signin"→"auth" rename period), this was tried and deliberately reverted
-back to named routes at the project owner's request, on the basis that
-named string routes are "the more professional approach" for a shared
-template other teams will read. That is a legitimate, defensible choice —
-string routes are more approachable to someone unfamiliar with
-`go_router_builder`'s codegen, and don't add another build_runner
-dependency to the critical path. This reviewer's opinion, for the record:
-typed routes are the objectively safer default for exactly the failure mode
-in §2.4, and the tradeoff being made here is legibility/approachability now
-for a category of runtime bug later — but it's a coherent, intentional
-tradeoff, not an oversight, and reasonable teams disagree on this.
 
 3.2 No repository/datasource-level caching or offline-first strategy.
 `BaseRepository`/`BaseRemoteDatasource` are deliberately thin, stateless

@@ -4,6 +4,12 @@
 
 import 'package:flutter/material.dart';
 
+// Only the DateTime-side extension is needed here (for `getAge()`).
+// `date_utils.dart` also declares its own `String.isValidDate` getter
+// (StringToDateTime) which collides with this file's own
+// StringValidationExtensions.isValidDate — hidden to avoid that ambiguity.
+import 'date_utils.dart' show DateTimeExtensions;
+
 extension StringValidationExtensions on String {
   // ========================================================================
   // EMAIL & CONTACT VALIDATIONS 📧
@@ -632,12 +638,7 @@ class Validator {
     }
     try {
       final birthDate = DateTime.parse(value);
-      final today = DateTime.now();
-      var age = today.year - birthDate.year;
-      if (today.month < birthDate.month ||
-          (today.month == birthDate.month && today.day < birthDate.day)) {
-        age--;
-      }
+      final age = birthDate.getAge();
       if (age < minAge) {
         return 'You must be at least $minAge years old';
       }
