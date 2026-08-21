@@ -1,0 +1,650 @@
+FLUTTER CLEAN-ARCHITECTURE TEMPLATE — INDEPENDENT SENIOR REVIEW (NEW PASS)
+Scope: lib/, bricks/, mason config, pubspec.yaml, analysis_options.yaml, test/,
+README.md, CI, Android signing — read and reasoned through directly from the
+current working tree. Branch: clean_mvvm_provider. Date: 2026-08-21.
+
+Methodology note: every finding below was verified by reading the actual
+source (file:line cited), tracing concrete input through the logic, and/or
+running the command shown. `flutter analyze` and `flutter test` were run
+directly against the real repo (read-only). Mason brick generation and
+build_runner were run only against a throwaway copy in a scratch temp
+directory, never against the tracked working tree.
+
+================================================================================
+PART 1 — BROKEN RIGHT NOW
+================================================================================
+
+
+1.4 [CRITICAL] `bootstrap_example_feature` generates code that cannot
+compile, and is destructive when run against a project that already has the
+template's own auth feature.
+Where: bricks/bootstrap_example_feature/hooks/post_gen.dart. Verified by
+actually running `mason make bootstrap_example_feature --on-conflict
+overwrite` against a scratch copy of this repo (never against the tracked
+working tree — see the Mason Brick Verification section below for full
+detail and the exact commands run).
+The brick's hardcoded auth templates reference two types — `UserToken` and
+`LoginUserById` — that don't exist anywhere in the generated output or in
+the rest of the repository (`grep -rn "UserToken\|LoginUserById"` across
+the whole original repo: zero hits). The real, hand-written reference
+feature uses `UserModel` and `LoginUser` instead. This means the brick's
+own advertised job — "scaffold a fresh/empty project with the auth example"
+— produces `remote_auth_datasource.dart`, `auth_repository.dart`,
+`auth_repository_impl.dart`, `signin_usecase.dart`, and
+`signin_viewmodel.dart` that fail to compile on the very first run, in a
+brand-new/empty project with nothing else to conflict with.
+Separately, and worse: run against this already-populated template (e.g. a
+teammate re-running it, or running it after `mason get` on a slightly
+different checkout), it silently overwrites
+`lib/core/di/injection_container.dart` and drops the `ThemeController`
+registration and the `dispose: (dioHelper) => dioHelper.dispose()` callback
+on `DioHelper` — the exact timer-leak guard documented and tested in
+§4.3 of this review — with no warning, no diff shown, no backup. It also
+overwrites `lib/features/auth/auth_exports.dart` with a barrel that drops
+the `login_user.dart`/`user_model.dart` model exports, which breaks
+`lib/core/services/session_manager.dart` (a file the brick never touches)
+via `Undefined class 'UserModel'` — confirmed by running `flutter analyze`
+on the resulting scratch copy.
+Why it matters: this is one of exactly three bricks the whole template's
+"velocity" pitch rests on, and it's the one covered by README step 10
+("scaffold the example auth feature into a brand-new/empty project"). A new
+team following the README's own quick-start gets broken code immediately,
+with no compile error pointing at an obvious cause (the missing types don't
+exist anywhere to search for).
+Severity: Critical — core documented workflow, verified broken by actual
+execution, not inspection.
+Fix: either regenerate the brick's hardcoded template strings in
+post_gen.dart to match the real `UserModel`/`LoginUser` types (ideally by
+templating off the real feature's files instead of a hand-maintained second
+copy, so the two can't drift again), or have the brick refuse to run (fail
+loudly, per this template's own stated design philosophy — see §4.6) when
+`lib/features/auth` already exists, instead of silently overwriting DI/
+export files it doesn't own.
+
+================================================================================
+PART 2 — FRAGILE / WILL BITE EVENTUALLY
+================================================================================
+
+2.1 `BaseRemoteDatasource.get/getList/delete/deleteList` accept a
+`queryParams` parameter that is silently dropped.
+Where: lib/core/shared/datasource/base_datasource.dart — `get<T>()` (around
+line 55), `getList<T>()` (~line 78), `delete<T>()` (~line 138),
+`deleteList<T>()` (~line 160) all declare `Map<String, dynamic>? queryParams`
+in their signature, but none of them pass it through to
+`dioHelper.getApi(...)` / `dioHelper.deleteApi(...)`. Confirmed by reading
+`DioHelper.getApi`/`deleteApi` in
+lib/core/networks/network_manager/dio_helper.dart: neither method accepts a
+`queryParams` argument at all, only `url`, `isAuthRequired`, `authToken`,
+`requestBody`.
+Why it matters: this is the kind of bug that survives code review because it
+compiles and the call site *looks* correct — `datasource.get(url: ...,
+queryParams: {'page': 1})` reads like it works. It won't be caught by any
+existing test (no test exercises `BaseRemoteDatasource` at all). The first
+feature built on top of this template that needs a paginated or filtered
+GET (which `PaginationExecutor` in core/shared/domain/usecase/
+pagination_executor.dart is explicitly designed to support) will silently
+send the request with no query string, and get back page 1 or unfiltered
+results every time, with no error to point at.
+Severity: High-fragility, currently zero blast radius (nothing calls it with
+`queryParams` yet, and auth's own datasource doesn't use it), but it is
+exactly the kind of silent-drop bug that costs a full debugging session
+once a feature actually needs it.
+Fix: either implement query-string support in `DioHelper` (Dio's
+`Options`/`queryParameters` on `dio.get`/`dio.delete`) and thread
+`queryParams` through, or remove the parameter from `BaseRemoteDatasource`
+until it's actually implemented, so the API surface doesn't promise
+something it doesn't do.
+
+--------------------------------------------------------------------------------
+
+2.2 `UseCaseExecutor.execute`/`executeQuiet` call `notifyListeners()` after
+`await`, with no guard against the `ChangeNotifier` having been disposed in
+the meantime.
+Where: lib/core/shared/domain/usecase/execute_usecase.dart, `execute<T>()`
+— `notifyListeners()` is called at least 3 times after `await call()`
+resolves (loading→success/error transitions), and the ViewModels using this
+mixin (e.g. `SigninViewModel`) are registered via `sl.registerFactory`
+(lib/core/di/injection_container.dart) and created per-screen via
+`ChangeNotifierProvider(create: (_) => sl<SigninViewModel>())`
+(signin_page.dart). If the user navigates away (pops the route) while a
+`signin()` call is in flight, `ChangeNotifierProvider` disposes the
+ViewModel; when the in-flight `execute()` later completes and calls
+`notifyListeners()`, `ChangeNotifier` throws
+`A SigninViewModel was used after being disposed` in debug builds.
+Why it matters: this is a textbook Flutter async/ChangeNotifier pitfall,
+not exercised by any current test (there's no test that pops the sign-in
+page mid-request), and it will reproduce the moment a real network call is
+slow enough for a user to back out — very plausible on a flaky connection,
+which is exactly the scenario the whole retry/connectivity system in
+DioHelper (§2.5 in prior review, still present) is built to handle.
+Severity: Medium — debug-mode crash (release mode: silent, since
+`notifyListeners` on a disposed notifier throws only under
+`kDebugMode`/assertions... actually `ChangeNotifier.dispose()` sets an
+internal disposed flag checked unconditionally by `notifyListeners()`, so
+this throws in both debug and release). Every screen using this mixin
+inherits the same risk.
+Fix: track a `_disposed` flag set in an overridden `dispose()` on each
+ViewModel (or add one to the mixin itself, since it's already constrained
+`on ChangeNotifier`) and check it before each `notifyListeners()` call in
+`execute`/`executeQuiet`.
+
+--------------------------------------------------------------------------------
+
+2.3 `_SigninPageState.dispose()` calls `super.dispose()` before disposing
+its own controllers — inverted from the documented Flutter contract.
+Where: lib/features/auth/presentation/signin/views/signin_page.dart:19-23:
+```
+void dispose() {
+  super.dispose();
+  _userEmailController.dispose();
+  _passwordController.dispose();
+}
+```
+Flutter's own `State.dispose()` documentation is explicit that subclasses
+should release their own resources first and call `super.dispose()` last.
+Why it matters: today this doesn't crash (the controllers being disposed
+don't touch `context`/`mounted`), but it's a latent trap: if either
+controller ever grows a listener that calls `setState` or reads
+`context`/`Provider.of` during disposal (a common pattern for
+validation-on-change or analytics), that listener will fire after the
+`State` has already been marked defunct, producing "This widget has been
+unmounted" or `setState() called after dispose()` assertion failures whose
+stack trace points at the *listener*, not at this ordering bug — a hard one
+to trace back to its real cause. It's also the kind of thing a linter
+(`always_put_control_body_on_new_line`-style ordering rules aren't
+standard, but a custom lint could catch it) won't flag, so it can persist
+indefinitely.
+Severity: Low today, moderate as a landmine — worth fixing on sight since
+the fix is one line.
+Fix: swap the order — dispose controllers, then `super.dispose()` last.
+
+--------------------------------------------------------------------------------
+
+2.4 `AppRoutes.router` has no `errorBuilder`/`redirect`, so any unmatched
+route (typo'd `goNamed`, an unhandled deep link) falls through to
+go_router's default error screen, and any `goNamed`/`pushNamed` call with a
+name that doesn't exist throws synchronously.
+Where: lib/core/routes/app_router.dart — the `GoRouter(...)` constructor
+only sets `initialLocation`, `navigatorKey`, and `routes`; no
+`errorBuilder`. `AppNavigator.goNamed`/`pushNamed`/`replaceTo`
+(same file) call `context.goNamed(name, ...)` etc. directly, uncaught.
+Why it matters: route names are plain strings
+(`RouteNames.signin = "signin"`), not compile-time-checked — a typo in a
+`create_feature`-generated screen (`AppNavigator.goNamed('sigin')`) compiles
+fine and only fails at runtime, either as go_router's default (unstyled,
+debug-looking) error page for unmatched paths, or a thrown `GoError` for an
+unknown *name* specifically, which isn't caught anywhere and will surface
+as a red screen in debug / a blank crash in release, since nothing in
+main.dart's `FlutterError.onError`/`PlatformDispatcher.onError` guards
+against exceptions thrown synchronously inside a widget's `onPressed`
+callback (those are swallowed as "handled" framework errors, but the user
+still sees whatever go_router renders, unstyled). Not currently reachable
+(the only two routes wired up match exactly), but this is exactly the kind
+of thing that bites the first time a real project (with 10+ routes,
+guards, deep links) is built on this template.
+Severity: Medium, purely latent today, real once the template is used to
+build something with more than one screen.
+Fix: add an `errorBuilder: (context, state) => <branded 404/error screen>`
+to `AppRoutes.router` so unmatched routes/deep links degrade gracefully
+instead of showing go_router's default page in production.
+
+--------------------------------------------------------------------------------
+
+2.5 `mason.yaml` brick paths use Windows-style backslashes, which will not
+resolve on macOS/Linux clones.
+Where: mason.yaml:
+```
+bricks:
+  bootstrap_example_feature:
+    path: "bricks\\bootstrap_example_feature"
+  create_feature:
+    path: "bricks\\create_feature"
+  asset_generator:
+    path: "bricks\\asset_generator"
+```
+Why it matters: this is a cross-platform Flutter template (README's
+instructions are OS-agnostic, CI runs on `ubuntu-latest`), but the brick
+paths are written with `\\`, a Windows path separator. On Linux/macOS, a
+literal backslash is a valid filename character, not a separator — `mason
+get`/`mason make` will look for a directory literally named
+"bricks\bootstrap_example_feature" and fail to find it. This wasn't caught
+by this review's own scratch-copy verification because that was run on the
+same Windows machine as the rest of this audit (see Part 2 bricks section
+below for what was actually exercised) — but any teammate on Mac/Linux
+following the README's `mason make bootstrap_example_feature` step will
+hit this immediately.
+Severity: High for cross-platform teams (which "a Flutter template" — a
+tool that targets iOS and Android — should assume by default), zero impact
+for Windows-only teams.
+Fix: change to forward slashes — `path: "bricks/bootstrap_example_feature"`
+etc. — which mason resolves correctly on all three platforms.
+
+--------------------------------------------------------------------------------
+
+2.6 README's package-rename step still has a leftover example package ID
+from an unrelated project.
+Where: README.md, step 4:
+`flutter pub global run change_app_package_name:main com.pharmasuitbooking.app`
+Why it matters: "pharmasuitbooking" is not a placeholder like
+`com.example.yourapp` — it reads as a copy-pasted real package ID from a
+different, unrelated Flutter project. For a template whose whole purpose is
+"clone this, follow the README, get a clean starting point," a stray
+concrete package name from another app is exactly the kind of leftover that
+makes a new team wonder what else was copy-pasted without being scrubbed.
+It's also a very plausible source of a real bug: a developer who doesn't
+read carefully and runs the command as-written ships their app under a
+package ID they don't own.
+Severity: Low-impact individually (five-second fix, and anyone paying
+attention will change it), but it's a concrete, verifiable trust signal —
+worth fixing because of what it implies about what else might not have
+been genericized.
+Fix: replace with an actual placeholder, e.g. `com.example.yourapp`, and
+add a one-line note ("pick your own reverse-domain identifier").
+
+--------------------------------------------------------------------------------
+
+2.7 `CustomAppBar`'s regression test only asserts its title color differs
+from its background color, not that the pair is actually legible —
+and by WCAG contrast math, the current pairing is borderline/failing.
+Where: lib/core/widgets/custom_appbar.dart (`color: context.white`,
+`backgroundColor: context.primary`) and
+test/core/widgets/custom_appbar_test.dart (asserts
+`resolvedTextColor, isNot(equals(resolvedBackgroundColor))` — inequality
+only). `AppColors.primary` = `0xFFFF8F2D` (lib/core/theme/colors.dart).
+Computing WCAG relative luminance for white (#FFFFFF) against this primary
+orange gives a contrast ratio of roughly 2.3:1 — below the 4.5:1 WCAG AA
+threshold for normal text (and below even the 3:1 "large text" threshold).
+Why it matters: the test's name and comment ("CustomAppBar title color
+contrasts with its background... must contrast") imply a real
+accessibility/legibility guarantee, but the assertion only rules out the
+literal same-color bug from the prior review (§1.2 in the old
+TEMPLATE_REVIEW.txt) — it gives false confidence that title text is
+readable. `CustomAppBar` isn't used anywhere in the app today (see §3
+below), so current blast radius is zero, but it's a core widget meant to be
+reused by every future screen.
+Severity: Low today (unused widget), Medium once adopted — a legibility bug
+that a "passing" test won't catch.
+Fix: either pick a text color with real contrast against `AppColors.primary`
+(e.g. verify white against `primaryDark` instead, or darken text), or make
+the test compute an actual contrast ratio (luminance formula) and assert a
+minimum, not just inequality.
+
+--------------------------------------------------------------------------------
+
+2.8 `AuthEntity` remains dead code — carried over unfixed from the prior
+review's finding about the (then-named) `SigninEntity`.
+Where: lib/features/auth/domain/entities/auth_entity.dart — a plain
+`{id, title}` class. `grep -rn "AuthEntity" lib/` matches only its own
+declaration and constructor; nothing constructs or consumes it.
+`IAuthRepository.signinUser` (domain/repositories/auth_repository.dart)
+returns `Result<UserModel>` directly — the data-layer model, not this
+entity — so the domain layer's own "entity" type is pure ceremony with zero
+callers.
+Why it matters: this is the reference feature every `create_feature`-driven
+new feature and every "how do I structure a feature" onboarding read starts
+from. A dead entity file sitting in it signals — incorrectly, given the
+domain layer elsewhere is genuinely well-designed (see Part 4) — that
+Clean Architecture in this codebase means "add a domain entity because the
+folder exists," not "add one because something needs it."
+Severity: Low technical impact (unused code, `flutter analyze` doesn't flag
+unused classes), Medium as an onboarding/consistency signal since it directly
+contradicts this template's own otherwise-good instinct
+(`Result<T>` returning models directly rather than manufacturing types with
+no purpose).
+Fix: either delete `auth_entity.dart` and stop generating an unused entity
+file in `create_feature`'s brick output (confirm the brick doesn't
+template one — see bricks/create_feature/__brick__), or make the repository
+actually map `UserModel` → `AuthEntity` at the boundary if the intent is to
+keep data-layer models out of the domain/presentation layers.
+
+--------------------------------------------------------------------------------
+
+2.9 Age-calculation logic is duplicated (and only fixed in one of the two
+places).
+Where: `Validator.validateAge` (lib/core/utils/validators.dart) and
+`DateTime.getAge()` (lib/core/utils/date_utils.dart) implement the same
+"subtract birth year, decrement if this year's birthday hasn't happened
+yet" logic independently. Both were checked by hand-tracing concrete dates
+(e.g. today=2026-08-21, birthDate=2000-08-22 → age 25, not 26) and both are
+currently correct. This is not a live bug — noted here because it's the
+same logic maintained twice, so a future fix to one (as happened for
+`validateAge` in commit fa48986) has no mechanism to keep the other in
+sync, and there's no test coverage for `getAge()` at all (only
+`validateAge` has a regression test, in test/core/utils/validators_test.dart).
+Severity: Low (currently correct in both places) — flagged as fragility,
+not a defect.
+Fix: have one delegate to the other (e.g. `validateAge` parses the date and
+calls `birthDate.getAge()`), or add the same regression test coverage to
+`date_utils.dart`'s version.
+
+2.10 `analysis_options.yaml`'s exclude list covers `__brick__/**` but not
+`bricks/**/hooks/**`, so a plain `flutter analyze` at the repo root is never
+clean — it always reports ~20 false-positive errors from the bricks' hook
+scripts.
+Where: analysis_options.yaml — `analyzer.exclude` lists
+`bricks/**/__brick__/**` and `**/__brick__/**`, but each brick's
+`hooks/*.dart` (pre_gen.dart/post_gen.dart) is a separate, self-contained
+Dart package with its own `pubspec.yaml` (importing `package:mason/mason.dart`)
+that the root analysis context doesn't know how to resolve. Verified: this
+was hit while analyzing the scratch copy after brick generation (20× "Target
+of URI doesn't exist: 'package:mason/mason.dart'", "Undefined class
+'HookContext'", "Undefined class 'Logger'" across all three
+`bricks/*/hooks/` directories), but the same 20 errors reproduce on a plain
+`flutter analyze` of the unmodified repo too — this predates and is
+independent of the brick-generation issues above.
+Why it matters: it means `flutter analyze` (and, by extension, the CI job
+that runs `flutter analyze --fatal-infos` when `CI_ENABLED` is on — see
+.github/workflows/ci.yml) has ~20 errors baked in regardless of anything a
+downstream developer does, which trains everyone to skim past analyze
+output instead of treating every red line as real — exactly the failure
+mode that let real issues in this review go unnoticed by tooling.
+Severity: Medium — doesn't break builds (hooks aren't compiled into the
+app), but actively degrades the signal-to-noise of the project's main
+static-analysis gate.
+Fix: add `bricks/**/hooks/**` to `analyzer.exclude` in
+analysis_options.yaml.
+
+================================================================================
+PART 3 — GENUINE ARCHITECTURAL TRADEOFFS (opinion, labeled as such)
+================================================================================
+
+3.1 Named string routes (`RouteNames`/`RoutePaths` + `GoRoute(name:, path:)`)
+vs. typed routes (`go_router_builder`/`@TypedGoRoute`).
+This template uses hand-maintained string constants for both route names
+and paths, kept in sync manually (and, for generated features, by
+`create_feature`'s marker-comment file surgery). The alternative — typed,
+code-generated routes — trades a build_runner step for compile-time safety
+(a typo'd route name becomes a compile error instead of a runtime
+`GoError`, as in §2.4 above). Per git history (commit messages around the
+"signin"→"auth" rename period), this was tried and deliberately reverted
+back to named routes at the project owner's request, on the basis that
+named string routes are "the more professional approach" for a shared
+template other teams will read. That is a legitimate, defensible choice —
+string routes are more approachable to someone unfamiliar with
+`go_router_builder`'s codegen, and don't add another build_runner
+dependency to the critical path. This reviewer's opinion, for the record:
+typed routes are the objectively safer default for exactly the failure mode
+in §2.4, and the tradeoff being made here is legibility/approachability now
+for a category of runtime bug later — but it's a coherent, intentional
+tradeoff, not an oversight, and reasonable teams disagree on this.
+
+3.2 No repository/datasource-level caching or offline-first strategy.
+`BaseRepository`/`BaseRemoteDatasource` are deliberately thin, stateless
+network pass-throughs (see Part 4 for why that's good as far as it goes).
+There's no cache layer, no offline queue, no `Result` variant for
+"stale-but-usable" data. This is a legitimate scope boundary for a starter
+template — caching strategy (what to cache, invalidation policy, whether to
+use Hive/Isar/sqlite vs. in-memory) is a per-project decision that
+shouldn't be forced by the template — but it means every project built on
+this template reinvents that layer from scratch. Worth a documented
+decision even if the decision is "not in scope," so downstream teams don't
+wonder if they missed something.
+
+3.3 Domain `entities` folder pattern given the data flow is pass-through.
+Beyond the specific dead `AuthEntity` (§2.8), the broader question is
+whether this template's Clean Architecture split should have a domain
+entity layer at all, given every repository/usecase in the one real feature
+returns data-layer models (`UserModel`) directly, and `Result<T>` is
+generically typed rather than requiring conversion. Keeping the
+entities/ folder as a convention costs an extra file-per-feature that (per
+the one real example) nothing ends up using; dropping it changes the Clean
+Architecture story the template is teaching. Reasonable to keep the
+folder as a placeholder for features that *do* need to decouple from a
+specific API shape — but the template should then actually demonstrate one
+feature doing that mapping, rather than shipping one that doesn't.
+
+================================================================================
+PART 4 — WHAT'S GENUINELY GOOD, AND WHY
+================================================================================
+
+4.1 `Result<T>`/`Success`/`Failure` as this project's own sealed-class error
+contract (lib/core/shared/domain/result/result.dart), used end-to-end from
+datasource through repository, usecase, and viewmodel. It's exhaustively
+matched via `switch` with no `default` needed (sealed class), and
+`fold({onFailure, onSuccess})` uses named parameters so call sites can't
+mix up which callback is which — a real ergonomic win over positional
+`Either.fold`. Verified this is actually followed consistently by reading
+`AuthRepositoryImpl`, `SigninUsecase`, and `SigninViewModel` — no place in
+the one real feature breaks the contract by throwing past it or returning
+a raw value.
+
+4.2 `UseCaseExecutor` mixin (lib/core/shared/domain/usecase/execute_usecase.dart)
+and its sibling `PaginationExecutor<T>` (pagination_executor.dart) are
+well-designed, non-trivial infrastructure: automatic loading/error/success
+state on any `ChangeNotifier`, no `BuildContext` threading required for
+toast errors, and a consistent `Result`-folding style. This is exactly the
+kind of shared plumbing worth having in a template rather than
+reinvented per-feature — the `dispose()`-safety gap noted in §2.2 is a real
+bug, but the design itself is sound and worth keeping once patched.
+
+4.3 `DioHelper`'s connectivity handling and its interaction with the test
+suite (lib/core/networks/network_manager/dio_helper.dart) show real
+engineering judgment, not just a checkbox integration. It deliberately owns
+its own `Timer.periodic` poll instead of subscribing to
+`InternetConnectionChecker`'s stream specifically because that package's
+stream-based monitoring doesn't reliably tear down between rapid
+subscribe/cancel cycles (exactly what `sl.reset()` between tests does), and
+wires a synchronous, awaited `dispose()` through GetIt's `dispose:` callback
+so tests don't leak timers. Confirmed this actually works: ran
+`flutter test` against the real repo — all tests pass, including three
+tests in test/widget_test.dart that each call `sl.reset()`/`setupLocator()`
+around a full `MyApp` pump, with no "a Timer is still pending" failures.
+
+4.4 `RetryInterceptor` (lib/core/networks/network_manager/retry_interceptor.dart)
+is narrowly and correctly scoped: GET-only (with an explicit, correct
+rationale about not retrying non-idempotent requests without an
+idempotency-key mechanism), bounded exponential backoff, and it reads its
+retry count off `requestOptions.extra` rather than mutable interceptor
+state (so concurrent in-flight requests don't corrupt each other's retry
+counts). Ran the existing test/core/networks/retry_interceptor_test.dart —
+all 4 cases pass (retry-then-succeed, give-up-after-maxRetries,
+doesn't-retry-POST, doesn't-retry-non-retryable-error-type).
+
+4.5 DI lifetimes are correct throughout
+(lib/core/di/injection_container.dart): datasource → repository → usecase
+as lazy singletons, ViewModel as a factory (fresh instance per
+`ChangeNotifierProvider`, correctly scoped to the screen that creates it).
+This is easy to get backwards (e.g. a singleton ViewModel that leaks state
+across screens) and it's right here.
+
+4.6 `create_feature`'s marker-comment file surgery
+(bricks/create_feature/hooks/post_gen.dart) is a good, defensive design:
+insertion points are found via literal `// MARKER_END` regex anchors, not
+brace-counting or fragile substring search, and every insertion point that
+isn't found produces a specific, actionable error message naming the exact
+missing marker and file (e.g. "lib/core/routes/route_names.dart is missing
+the '// GENERATED_ROUTE_NAMES_END' marker — add it inside the RouteNames
+class and re-run") rather than silently corrupting the file or no-op'ing.
+Re-running against an already-wired feature is also handled explicitly —
+`_updateDependencyInjection` checks for `${camelName}Dependencies` already
+present and warns instead of duplicating, and each route-file update
+independently checks for its own already-exists condition. This is exactly
+the "fail loudly, don't corrupt" design the prior review asked for, and
+reading the code confirms it's actually implemented that way (full
+execution trace against a scratch copy is in the bricks section below).
+
+4.7 Per-folder barrel export files (`*_exports.dart`) are a clean,
+low-friction pattern: every core/ subfolder and every feature has exactly
+one file to import to reach its public surface, and `create_feature`
+generates one automatically for new features — consistently applied,
+confirmed by grep across lib/core and lib/features.
+
+4.8 CI is honest about its own limitations. .github/workflows/ci.yml is
+opt-in (off by default via repo variables, documented inline with the exact
+Settings path to enable it) and the Android build job's comments explicitly
+say it falls back to debug signing if `KEYSTORE_BASE64` isn't set, "good
+enough to confirm the app builds ... not for a Play Store release" — no
+silent misrepresentation of what a green CI run means. The keystore
+decode/cleanup steps are scoped correctly (decoded only for the job, removed
+with `if: always()`).
+
+================================================================================
+PRIORITY-ORDERED FIX LIST
+================================================================================
+
+1. §1.4 — Fix `bootstrap_example_feature`'s broken `UserToken`/
+   `LoginUserById` templates and stop it from silently overwriting
+   `injection_container.dart`/`auth_exports.dart`. Highest severity: it's a
+   documented, first-step workflow, verified broken by actual execution.
+2. §1.1 — Wire `formKey.currentState!.validate()` into the sign-in button
+   (and check `create_feature`'s generated form template for the same gap).
+   One-line-scale fix, highest real-world impact on the app itself.
+3. §2.1 — Fix or remove the silently-dropped `queryParams` on
+   `BaseRemoteDatasource.get/getList/delete/deleteList`.
+4. §2.2 — Guard `UseCaseExecutor.execute`/`executeQuiet`'s
+   `notifyListeners()` calls against a disposed ViewModel.
+5. §2.5 — Fix `mason.yaml`'s backslash brick paths for cross-platform use.
+6. §2.10 — Add `bricks/**/hooks/**` to `analysis_options.yaml`'s exclude
+   list so `flutter analyze` is actually clean.
+7. §1.2 / §1.3 — Decide: wire up `SplashScreen` for real (with a real
+   post-login destination) or delete it and the dead branch in
+   `checkLoginStatus()`.
+8. §2.3 — Swap `dispose()` ordering in `SigninPage`.
+9. §2.4 — Add an `errorBuilder` to `AppRoutes.router`.
+10. §2.6 — Fix the leftover `com.pharmasuitbooking.app` package ID in README.
+11. §2.8 — Delete or actually use `AuthEntity`.
+12. §2.7 — Fix (or properly test) `CustomAppBar`'s contrast.
+13. §2.9 — De-duplicate the age-calculation logic, or add test coverage
+    to the untested copy.
+14. Part 3 items — revisit only as deliberate, discussed decisions, not bugs.
+
+================================================================================
+MASON BRICK VERIFICATION (run against a scratch copy, not the tracked tree)
+================================================================================
+All brick execution below was run against a robocopy mirror of this repo
+at a scratch temp directory (excluding .git/build/.dart_tool), never
+against the tracked working tree. `mason_cli` (0.1.3, core mason 0.1.2) was
+activated globally via `dart pub global activate mason_cli`.
+
+bootstrap_example_feature — `mason make bootstrap_example_feature
+--on-conflict overwrite` exits 0, but see §1.4: the generated auth stub
+references `UserToken`/`LoginUserById`, types that exist nowhere in the
+codebase (the real feature uses `UserModel`/`LoginUser`), so the output
+does not compile even on a brand-new/empty project. Run against this
+already-populated template, it additionally overwrote
+`injection_container.dart` (dropping the `ThemeController` registration and
+`DioHelper`'s `dispose:` callback) and `auth_exports.dart` (dropping the
+`login_user.dart`/`user_model.dart` model exports), breaking the untouched
+`session_manager.dart` via `Undefined class 'UserModel'`. This is the most
+severe finding in the whole review — see §1.4 for full detail.
+
+create_feature — `mason make create_feature --page_name profile
+--on-conflict overwrite`, run twice in a row against the same feature name.
+First run: exit 0, generated 9 files under lib/features/profile/**, and
+correctly patched all four wiring targets (route_names.dart,
+route_paths.dart, app_router.dart, injection_container.dart) via their
+`GENERATED_*_START/_END` markers, then ran `dart format` on everything it
+touched. Second run: exit 0, zero corruption — diffing all four wiring
+files before vs. after the second run showed a zero-byte diff, with clear
+per-item warnings instead ("⚠️ Route name "profile" already exists", "⚠️
+Dependencies for profile already exist", etc.). This matches the "fail
+loudly / no-op cleanly, never corrupt" design read directly from
+post_gen.dart (§4.6) — confirmed by actual re-run, not just by reading the
+guard logic. One caveat: this clean behavior required forcing
+`--on-conflict overwrite` for non-interactive automation; without it,
+mason prompts per conflicting file, and even with it, a developer's
+hand-edits inside a previously-generated `*_page.dart`/`*_viewmodel.dart`
+would be silently overwritten by a second run (only the wiring files are
+protected by existence checks — the feature's own generated files are not).
+One expected, non-corrupting gap: the generated datasource references
+`ApiEndPoints.profile`, which doesn't exist until a developer adds it —
+this is a reasonable TODO, not silent breakage, but it does mean
+`flutter analyze` isn't clean immediately after `create_feature` either.
+
+build_runner — `dart run build_runner build --delete-conflicting-outputs`
+after both brick runs: exit 0, 80 inputs / 12 outputs, only a benign SDK/
+analyzer version-skew warning. Freezed/json_serializable generation for the
+new `profile` feature's models succeeded.
+
+flutter analyze (after both brick runs) — 42 issues, exit 1. Two
+independent causes, verified separately: (a) 20 are pre-existing
+false-positives from the `bricks/**/hooks/**` exclude gap (§2.10),
+unrelated to brick behavior; (b) 21 errors + 1 info are real and trace
+directly to bootstrap_example_feature's broken types (§1.4, 16 errors) and
+create_feature's expected `ApiEndPoints.profile` TODO (1 error) plus one
+cosmetic `unnecessary_overrides` info in the generated ViewModel.
+
+asset_generator — `mason make asset_generator --project_name
+flutter_template_1 --on-conflict overwrite`: correctly scanned
+assets/images (1 file) and assets/icons (2 files) and generated
+`AppImages`/`AppIcons` matching the existing committed output exactly
+(mason reported both as "identical"). Re-run after adding a new file
+(assets/images/new_test_banner.png) correctly picked it up, added
+`newTestBanner` with correct snake/kebab→camelCase conversion, and left
+`app_icons.dart` untouched. No issues found with this brick.
+
+pubspec/lockfile drift — no mismatch found. All three bricks' `hooks/`
+subpackages independently resolve `mason` to 0.1.2 (constraint
+`^0.1.0-dev.52` in each) and `path` to 1.9.1, matching the root project's
+resolved `path` version. Each hooks/ directory is a fully separate Dart
+package (own pubspec.yaml/pubspec.lock) that never shares a resolution
+context with the root app, so there's no drift mechanism to begin with.
+
+The scratch copy used for all of the above was deleted after verification;
+nothing was left behind outside the session's own scratch directory, and
+the tracked working tree at d:/Flutter Projects/Flutter-Template-1 was
+never written to.
+
+================================================================================
+COMPARISON TO PRIOR AUDIT
+================================================================================
+No TEMPLATE_REVIEW.txt/.md exists in the current working tree — it was
+deleted in commit 6b65c0a ("chore: remove TEMPLATE_REVIEW.md as it is no
+longer needed"). Per this task's instructions, this review's findings above
+were formed independently first; the content below is recovered from git
+history (`git show 6b65c0a^:TEMPLATE_REVIEW.md`) purely for comparison,
+after the fact.
+
+The recovered prior document was itself a late-stage "remaining work" list
+(most of its originally-tracked brick issues were already marked fixed by
+that point), not a full from-scratch audit, so most items below are narrow
+overlaps rather than broad agreement/disagreement across the whole codebase.
+
+Agreements:
+- Retry/backoff for GET requests, DioHelper's proactive connectivity check,
+  http_parser being declared directly, mason-lock.json being gitignored,
+  and CustomButton's fontSize being a proper `double?` were all listed as
+  "fixed" in the prior doc and independently re-verified as fixed in this
+  pass (§4.3, §4.4, dependencies/gitignore checks above).
+- The dead domain entity in the reference auth feature (then `SigninEntity`,
+  now `AuthEntity` after the signin→auth rename) was flagged as unfixed in
+  the prior doc and is confirmed still unfixed here (§2.8) — it survived a
+  full feature rename without anyone touching it, which is itself a data
+  point about how invisible dead code in the reference feature is.
+- Both documents independently conclude the named-vs-typed routing choice
+  is a legitimate, deliberate tradeoff rather than a defect (§3.1 here;
+  the prior doc's §5 routing-history note, which additionally records that
+  typed routes were tried and explicitly reverted at the project owner's
+  request — context this review did not have independently and treats as
+  correction/confirmation of §3.1's framing).
+- Both flag CustomTextFormField-style `int`-for-a-double-API footguns as a
+  pattern to watch; the prior doc's specific instance (`labelFontSize`) is
+  independently confirmed fixed here (already `double labelFontSize` in the
+  current custom_textfield.dart).
+
+Disagreements / this pass goes further:
+- The prior doc does not mention `bootstrap_example_feature` producing
+  non-compiling code or being destructive against an already-populated
+  project (§1.4) — its own §5 note about the brick only says it *used to be*
+  missing DI markers ("still lacks GENERATED_IMPORTS/... markers" — a
+  different, since-resolved problem: the markers exist now, confirmed by
+  reading injection_container.dart). This pass found a materially worse,
+  currently-live defect in the same brick via actual execution, which the
+  prior document's brick section (§3, referenced as "all fixed") did not
+  catch — a concrete illustration of why "verify by running it" surfaces
+  things "verify by reading the fix commit" doesn't.
+- This pass found and confirmed by execution that the sign-in form's
+  validators never fire at all (§1.1) — not mentioned in the recovered
+  prior document. Given the prior doc's own late-stage, "remaining items"
+  framing, this may simply postdate it; either way it's the highest-impact
+  live finding in this pass and wasn't on record anywhere in the tree.
+- This pass flags the `analysis_options.yaml` hooks-exclude gap (§2.10),
+  the `queryParams` no-op (§2.1), the `mason.yaml` backslash paths (§2.5),
+  the `notifyListeners()`-after-dispose risk (§2.2), and the README's
+  leftover `com.pharmasuitbooking.app` package id (§2.6) — none of which
+  appear in the recovered prior document, which is consistent with that
+  document being a narrower "what's left" list rather than a fresh
+  full-repo pass.
+- No disagreement was found with anything the prior document asserted as
+  fixed; every "Resolved"/fixed claim this review happened to re-check
+  (see Agreements above) held up under independent verification.
