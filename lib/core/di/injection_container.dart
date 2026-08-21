@@ -15,6 +15,8 @@ Future<void> setupLocator() async {
 
   await authDependencies();
   // GENERATED_SETUP_CALLS_START
+
+  // GENERATED_SETUP_CALLS_END
 }
 
 Future<void> coreDependencies() async {
@@ -48,3 +50,5 @@ Future<void> authDependencies() async {
     () => SigninViewModel(signinUsecase: sl()),
   );
 }
+
+// GENERATED_DEPENDENCIES_END

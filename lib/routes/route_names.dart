@@ -3,4 +3,5 @@ class RouteNames {
 
   // GENERATED_ROUTE_NAMES_START
 
+  // GENERATED_ROUTE_NAMES_END
 }
