@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import '../theme/theme_utils.dart';
+import '../../theme/theme_utils.dart';
 
 class CustomSearchField extends StatelessWidget {
   final String hintText;

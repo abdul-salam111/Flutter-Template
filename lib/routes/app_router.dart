@@ -55,6 +55,11 @@ class AppRoutes {
         name: RouteNames.signin,
         builder: (context, state) => const SigninPage(),
       ),
+      GoRoute(
+        path: RoutePaths.signup,
+        name: RouteNames.signup,
+        builder: (context, state) => const SignupPage(),
+      ),
       // GENERATED_ROUTES_START
 
       // GENERATED_ROUTES_END

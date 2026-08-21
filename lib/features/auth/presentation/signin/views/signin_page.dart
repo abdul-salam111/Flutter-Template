@@ -3,6 +3,7 @@ import '../../../../../core/di/di_exports.dart';
 import '../../../../../core/theme/theme_exports.dart';
 import '../../../../../core/utils/utils_exports.dart';
 import '../../../../../core/widgets/widgets_exports.dart';
+import '../../../../../routes/routes_exports.dart';
 import '../viewmodels/signin_viewmodel.dart';
 
 class SigninPage extends StatefulWidget {
@@ -79,6 +80,12 @@ class _SigninPageState extends State<SigninPage> {
                             text: "Sign In",
                           );
                         },
+                      ),
+                      heightBox(16),
+                      TextButton(
+                        onPressed: () =>
+                            AppNavigator.goNamed(RouteNames.signup),
+                        child: const Text("Don't have an account? Sign up"),
                       ),
                     ],
                   ),

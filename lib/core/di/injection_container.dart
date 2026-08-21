@@ -44,10 +44,16 @@ Future<void> authDependencies() async {
   sl.registerLazySingleton<SigninUsecase>(
     () => SigninUsecase(repository: sl()),
   );
+  sl.registerLazySingleton<SignupUsecase>(
+    () => SignupUsecase(repository: sl()),
+  );
 
   // provider
   sl.registerFactory<SigninViewModel>(
     () => SigninViewModel(signinUsecase: sl()),
+  );
+  sl.registerFactory<SignupViewModel>(
+    () => SignupViewModel(signupUsecase: sl()),
   );
 }
 
