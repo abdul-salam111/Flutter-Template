@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/di/di_exports.dart';
-import '../../../../core/widgets/widgets_exports.dart';
+import '../../../../../core/di/di_exports.dart';
+import '../../../../../core/widgets/widgets_exports.dart';
 import '../viewmodels/{{fileName}}_viewmodel.dart';
 
 class {{className}}Page extends StatefulWidget {

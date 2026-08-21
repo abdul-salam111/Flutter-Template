@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/di/di_exports.dart';
-import 'core/routes/routes_exports.dart';
+import 'routes/routes_exports.dart';
 import 'core/theme/theme_exports.dart';
 
 void main() {

@@ -3,5 +3,4 @@ class RoutePaths {
   static const String signin = "/signin";
 
   // GENERATED_ROUTE_PATHS_START
-  // GENERATED_ROUTE_PATHS_END
 }

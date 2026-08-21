@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../../core/shared/shared_exports.dart';
-import '../../data/models/request_models/{{fileName}}_params.dart';
-import '../../data/models/response_models/{{fileName}}_response.dart';
-import '../../domain/usecases/{{fileName}}_usecase.dart';
+import '../../../../../core/shared/shared_exports.dart';
+import '../../../data/models/request_models/{{fileName}}_params.dart';
+import '../../../domain/entities/{{fileName}}_entity.dart';
+import '../../../domain/usecases/{{fileName}}_usecase.dart';
 
 class {{className}}ViewModel extends ChangeNotifier with UseCaseExecutor {
   final {{className}}Usecase _{{camelName}}Usecase;
@@ -11,8 +11,8 @@ class {{className}}ViewModel extends ChangeNotifier with UseCaseExecutor {
   {{className}}ViewModel({required {{className}}Usecase {{camelName}}Usecase})
       : _{{camelName}}Usecase = {{camelName}}Usecase;
 
-  {{className}}Response? _data;
-  {{className}}Response? get data => _data;
+  {{className}}Entity? _data;
+  {{className}}Entity? get data => _data;
 
   Future<void> performAction() async {
     await execute(
@@ -24,13 +24,11 @@ class {{className}}ViewModel extends ChangeNotifier with UseCaseExecutor {
       ),
       onSuccess: (result) {
         _data = result;
+        // `execute()` already notified listeners for the loading→success
+        // transition before calling this callback, so this second call is
+        // what actually makes `_data`'s new value show up in a rebuild.
         notifyListeners();
       },
     );
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
   }
 }

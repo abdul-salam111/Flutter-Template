@@ -53,7 +53,7 @@ List<File> _updateRoutes(
   String fileName,
   Logger logger,
 ) {
-  final routesDir = Directory('${libDir.path}/core/routes');
+  final routesDir = Directory('${libDir.path}/routes');
   final touched = <File>[];
 
   // ✅ 1. Update route_names.dart
@@ -70,10 +70,10 @@ List<File> _updateRoutes(
       if (updated != null) {
         namesFile.writeAsStringSync(updated);
         touched.add(namesFile);
-        logger.success('🧭 Updated: lib/core/routes/route_names.dart');
+        logger.success('🧭 Updated: lib/routes/route_names.dart');
       } else {
         logger.err(
-          '❌ lib/core/routes/route_names.dart is missing the '
+          '❌ lib/routes/route_names.dart is missing the '
           '"// GENERATED_ROUTE_NAMES_END" marker — add it inside the '
           'RouteNames class and re-run.',
         );
@@ -97,10 +97,10 @@ List<File> _updateRoutes(
       if (updated != null) {
         pathsFile.writeAsStringSync(updated);
         touched.add(pathsFile);
-        logger.success('🧭 Updated: lib/core/routes/route_paths.dart');
+        logger.success('🧭 Updated: lib/routes/route_paths.dart');
       } else {
         logger.err(
-          '❌ lib/core/routes/route_paths.dart is missing the '
+          '❌ lib/routes/route_paths.dart is missing the '
           '"// GENERATED_ROUTE_PATHS_END" marker — add it inside the '
           'RoutePaths class and re-run.',
         );
@@ -117,13 +117,15 @@ List<File> _updateRoutes(
 
     if (!content.contains('${className}Page()')) {
       // Make sure the new feature's page type is actually importable.
+      // One fewer "../" than the DI file's version below: app_router.dart
+      // lives at lib/routes/, a sibling of core/, not nested inside it.
       final withImport = _insertImportIfMissing(
         content,
-        "import '../../features/$fileName/${fileName}_exports.dart';",
+        "import '../features/$fileName/${fileName}_exports.dart';",
       );
       if (withImport == null) {
         logger.err(
-          '❌ lib/core/routes/app_router.dart is missing the '
+          '❌ lib/routes/app_router.dart is missing the '
           '"// GENERATED_IMPORTS_END" marker — add it below the existing '
           'imports and re-run.',
         );
@@ -146,10 +148,10 @@ List<File> _updateRoutes(
         if (updated != null) {
           routerFile.writeAsStringSync(updated);
           touched.add(routerFile);
-          logger.success('🧭 Updated: lib/core/routes/app_router.dart');
+          logger.success('🧭 Updated: lib/routes/app_router.dart');
         } else {
           logger.err(
-            '❌ lib/core/routes/app_router.dart is missing the '
+            '❌ lib/routes/app_router.dart is missing the '
             '"// GENERATED_ROUTES_END" marker — add it right before the '
             'closing "]," of AppRoutes.router\'s routes list and re-run.',
           );

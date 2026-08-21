@@ -43,7 +43,7 @@ Future<void> run(HookContext context) async {
 bool _isCleanArchitectureProvider(Directory libDir) {
   if (!Directory('${libDir.path}/features').existsSync() ||
       !Directory('${libDir.path}/core/di').existsSync() ||
-      !Directory('${libDir.path}/core/routes').existsSync()) {
+      !Directory('${libDir.path}/routes').existsSync()) {
     return false;
   }
 

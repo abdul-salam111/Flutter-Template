@@ -7,7 +7,7 @@ import 'package:mason/mason.dart';
 // empty project that doesn't already have this structure — it is NOT a
 // general architecture generator, and it does not take a feature name
 // (see create_feature for that). Running it against a project that already
-// has lib/features/auth, core/di, or core/routes will overwrite those
+// has lib/features/auth, core/di, or lib/routes will overwrite those
 // files with this brick's hardcoded versions.
 //
 // "auth" is the module: data/ and domain/ are shared across every auth
@@ -48,9 +48,10 @@ Future<void> run(HookContext context) async {
 void _warnIfOverwriting(Directory libDir, Logger logger) {
   final atRisk = <String>[
     'lib/features/auth',
-    'lib/core/routes/route_names.dart',
-    'lib/core/routes/route_paths.dart',
-    'lib/core/routes/app_router.dart',
+    'lib/routes/route_names.dart',
+    'lib/routes/route_paths.dart',
+    'lib/routes/app_router.dart',
+    'lib/routes/routes_exports.dart',
     'lib/core/di/injection_container.dart',
   ];
 
@@ -298,12 +299,11 @@ void _createCleanFeature(Directory libDir, Logger logger) {
 // 🧩 Create Core Folders
 // ------------------------------------------------------------------
 void _createCoreFolders(Directory libDir, Logger logger) {
-  final coreFolders = [
-    'core/routes',
-    'core/di',
-  ];
+  // `routes/` lives directly under lib/, as a sibling of core/ — not
+  // inside it — so it's listed separately from the actual core/ folders.
+  final topLevelFolders = ['routes', 'core/di'];
 
-  for (var folder in coreFolders) {
+  for (var folder in topLevelFolders) {
     Directory('${libDir.path}/$folder').createSync(recursive: true);
     logger.success('📁 Created: lib/$folder');
   }
@@ -458,7 +458,7 @@ class _SigninPageState extends State<SigninPage> {
     ..createSync(recursive: true)
     ..writeAsStringSync('''import 'package:flutter/foundation.dart';
 
-import '../../../../../core/routes/routes_exports.dart';
+import '../../../../../routes/routes_exports.dart';
 import '../../../../../core/services/services_exports.dart';
 import '../../../../../core/shared/shared_exports.dart';
 import '../../../data/models/request_models/login_user.dart';
@@ -659,7 +659,7 @@ export 'presentation/signin/viewmodels/signin_viewmodel.dart';
 // ------------------------------------------------------------------
 void _createRouteFiles(Directory libDir, String fileName, String className,
     String pagePath, Logger logger) {
-  final routesDir = Directory('${libDir.path}/core/routes');
+  final routesDir = Directory('${libDir.path}/routes');
 
   // ✅ 1. Create route_names.dart
   final namesFile = File('${routesDir.path}/route_names.dart');
@@ -671,7 +671,7 @@ class RouteNames {
   // GENERATED_ROUTE_NAMES_END
 }
 ''');
-  logger.success('🧭 Created: lib/core/routes/route_names.dart');
+  logger.success('🧭 Created: lib/routes/route_names.dart');
 
   // ✅ 2. Create app_router.dart
   final routerFile = File('${routesDir.path}/app_router.dart');
@@ -681,9 +681,9 @@ import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
 import 'route_paths.dart';
-import '../theme/theme_exports.dart';
-import '../widgets/widgets_exports.dart';
-import '../../features/auth/auth_exports.dart';
+import '../core/theme/theme_exports.dart';
+import '../core/widgets/widgets_exports.dart';
+import '../features/auth/auth_exports.dart';
 // GENERATED_IMPORTS_START
 // GENERATED_IMPORTS_END
 
@@ -778,7 +778,7 @@ class _RouteErrorPage extends StatelessWidget {
   }
 }
 ''');
-  logger.success('🧭 Created: lib/core/routes/app_router.dart');
+  logger.success('🧭 Created: lib/routes/app_router.dart');
 
   // ✅ 3. Create route_paths.dart
   final pathsFile = File('${routesDir.path}/route_paths.dart');
@@ -791,7 +791,19 @@ class RoutePaths {
   // GENERATED_ROUTE_PATHS_END
 }
 ''');
-  logger.success('🧭 Created: lib/core/routes/route_paths.dart');
+  logger.success('🧭 Created: lib/routes/route_paths.dart');
+
+  // ✅ 4. Create routes_exports.dart
+  final exportsFile = File('${routesDir.path}/routes_exports.dart');
+  exportsFile.writeAsStringSync('''// Barrel export for lib/routes — import this to get AppRoutes,
+// AppNavigator, RouteNames, RoutePaths, and the go_router package.
+export 'package:go_router/go_router.dart';
+
+export 'app_router.dart';
+export 'route_names.dart';
+export 'route_paths.dart';
+''');
+  logger.success('🧭 Created: lib/routes/routes_exports.dart');
 }
 
 // ------------------------------------------------------------------
