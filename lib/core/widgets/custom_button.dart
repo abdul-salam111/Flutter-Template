@@ -72,14 +72,20 @@ class CustomButton extends StatelessWidget {
                 if (icon != null)
                   Icon(icon, size: iconSize, color: resolvedIconColor),
                 if (icon != null) const SizedBox(width: 8),
-                Text(
-                  text,
-                  style:
-                      (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
-                        color: resolvedTextColor,
-                        fontSize: fontSize,
-                        fontWeight: FontWeight.bold,
-                      ),
+                Flexible(
+                  child: Text(
+                    text,
+                    softWrap: true,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                    style:
+                        (theme.textTheme.labelLarge ?? const TextStyle())
+                            .copyWith(
+                              color: resolvedTextColor,
+                              fontSize: fontSize,
+                              fontWeight: FontWeight.bold,
+                            ),
+                  ),
                 ),
               ],
             ),

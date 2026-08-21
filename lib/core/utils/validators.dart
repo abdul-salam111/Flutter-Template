@@ -633,7 +633,11 @@ class Validator {
     try {
       final birthDate = DateTime.parse(value);
       final today = DateTime.now();
-      final age = today.year - birthDate.year;
+      var age = today.year - birthDate.year;
+      if (today.month < birthDate.month ||
+          (today.month == birthDate.month && today.day < birthDate.day)) {
+        age--;
+      }
       if (age < minAge) {
         return 'You must be at least $minAge years old';
       }
