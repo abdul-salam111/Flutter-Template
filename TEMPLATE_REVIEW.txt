@@ -32,43 +32,6 @@ PART 2 — FRAGILE / WILL BITE EVENTUALLY
 
 
 
-2.5 DioHelper's per-request connectivity probe adds latency to every call,
-    and there is no retry logic for transient failures
-    Where: lib/core/networks/network_manager/dio_helper.dart:23-30, and
-    every `*Api` method calls `_ensureConnected()` first.
-    Every single request awaits an actual connectivity probe
-    (`InternetConnectionChecker.instance.hasConnection`) before firing the
-    real HTTP call. There's no retry/backoff anywhere for a transient
-    timeout or connection error — a single dropped packet on a mobile
-    network becomes an immediate, user-visible `RequestTimeoutException`
-    with no second attempt.
-    Why it matters: this is a real per-request latency tax (two round
-    trips worth of work — the probe, then the call) that compounds across
-    every network-backed screen in every app built on this, and it trades
-    away a real chance to quietly recover from flaky mobile connectivity
-    in exchange for surfacing an error to the user immediately.
-    Severity: Medium.
-    Fix: replace the per-request probe with a cached connectivity state fed
-    by `InternetConnectionChecker.instance.onStatusChange`, checked
-    synchronously instead of awaited per call. Add a small Dio interceptor
-    doing bounded exponential backoff for GET requests on
-    connectionError/timeout only — don't blanket-retry mutating requests
-    without idempotency support.
-
-2.6 dio_helper.dart imports http_parser without declaring it as a direct
-    dependency
-    Where: lib/core/networks/network_manager/dio_helper.dart:4 —
-    `import 'package:http_parser/http_parser.dart';`. Confirmed via
-    pubspec.lock: `http_parser` appears there, but not in pubspec.yaml's
-    `dependencies:` — it's only present transitively (pulled in by
-    something else, most likely dio).
-    Why it matters: this is exactly the "every dependency it imports
-    should be declared, not relying on a transitive one" failure mode. If
-    whatever currently re-exports `http_parser` transitively stops doing
-    so in a future version bump, this import breaks with a confusing error
-    that traces back to a package nobody declared using.
-    Severity: Medium, trivial fix.
-    Fix: add `http_parser: ^<matching version>` directly to pubspec.yaml.
 
 2.7 CustomTextFormField.labelFontSize is typed int and converted to
     double at every use site, while CustomButton's equivalent field is

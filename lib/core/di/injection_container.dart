@@ -21,7 +21,10 @@ Future<void> setupLocator() async {
 
 Future<void> coreDependencies() async {
   sl.registerLazySingleton<Dio>(() => getDio());
-  sl.registerLazySingleton(() => DioHelper(sl()));
+  sl.registerLazySingleton(
+    () => DioHelper(sl()),
+    dispose: (dioHelper) => dioHelper.dispose(),
+  );
   sl.registerLazySingleton(() => ThemeController());
 }
 

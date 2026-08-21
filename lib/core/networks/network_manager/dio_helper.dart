@@ -8,25 +8,73 @@ import '../exceptions/app_exceptions.dart';
 class DioHelper {
   final Dio dio;
   final InternetConnectionChecker _connectionChecker;
+  final Duration _connectivityCheckInterval;
+  Timer? _connectivityPollTimer;
 
-  // Constructor injection
-  DioHelper(this.dio, {InternetConnectionChecker? connectionChecker})
-    : _connectionChecker = connectionChecker ?? InternetConnectionChecker.instance;
+  // Optimistic default: assume connected until the first check resolves
+  // (see _ensureConnected doc below for what happens if that guess is
+  // wrong).
+  bool _hasConnection = true;
+
+  // Constructor injection.
+  //
+  // Deliberately polls [_connectionChecker.hasConnection] on our own
+  // [Timer] instead of subscribing to its `onStatusChange` stream: that
+  // stream starts/stops the package's internal monitoring based on
+  // listener count (async, fire-and-forget internally), which is built
+  // for one subscriber living for the whole app's lifetime — it doesn't
+  // reliably tear down its own polling Timer in time when a listener
+  // added right before subscribes and cancels quickly (as this
+  // template's tests do on every run, via `sl.reset()` between them),
+  // which shows up as "a Timer is still pending" test failures. Owning
+  // the Timer here instead makes disposal fully synchronous and
+  // deterministic — no dependency on a shared singleton's internal
+  // bookkeeping.
+  DioHelper(
+    this.dio, {
+    InternetConnectionChecker? connectionChecker,
+    Duration connectivityCheckInterval = const Duration(seconds: 10),
+  }) : _connectionChecker = connectionChecker ?? InternetConnectionChecker.instance,
+       _connectivityCheckInterval = connectivityCheckInterval {
+    _refreshConnectivity();
+    _connectivityPollTimer = Timer.periodic(
+      _connectivityCheckInterval,
+      (_) => _refreshConnectivity(),
+    );
+  }
+
+  Future<void> _refreshConnectivity() async {
+    _hasConnection = await _connectionChecker.hasConnection;
+  }
 
   /// Checks connectivity before firing a request, so "no internet" is
   /// reported immediately via [NoInternetException] instead of only
-  /// reactively after a request already times out. Trade-off: this adds
-  /// a small HTTP HEAD probe (see package:internet_connection_checker)
-  /// before every request — if that per-request latency matters for your
-  /// project, swap this for a cached value fed by
-  /// `_connectionChecker.onStatusChange` instead.
-  Future<void> _ensureConnected() async {
-    final hasConnection = await _connectionChecker.hasConnection;
-    if (!hasConnection) {
+  /// reactively after a request already times out.
+  ///
+  /// Reads a cached status kept up to date by the periodic check above,
+  /// instead of awaiting a fresh HTTP HEAD probe before every request —
+  /// that used to add a real per-request latency tax. Trade-off: between
+  /// checks (and right after construction, before the first one
+  /// resolves), this can be stale — if it's wrong, the request just fails
+  /// normally and `_handleDioError` maps `DioExceptionType.connectionError`
+  /// to `NoInternetException` reactively, same as before this change
+  /// existed.
+  void _ensureConnected() {
+    if (!_hasConnection) {
       throw NoInternetException(
         'Please check your network settings and try again.',
       );
     }
+  }
+
+  /// Stops the periodic connectivity poll. [DioHelper] is registered as
+  /// an app-lifetime singleton with this wired up as its GetIt `dispose`
+  /// callback (see core/di/injection_container.dart) specifically so
+  /// tests that call `sl.reset()` between runs don't leak this timer —
+  /// `flutter_test` asserts no pending timers survive a test.
+  Future<void> dispose() async {
+    _connectivityPollTimer?.cancel();
+    _connectivityPollTimer = null;
   }
 
   Options get options => Options(
@@ -41,7 +89,7 @@ class DioHelper {
     String? authToken,
     Object? requestBody,
   }) async {
-    await _ensureConnected();
+    _ensureConnected();
 
     Options requestOptions = isAuthRequired
         ? options.copyWith(
@@ -73,7 +121,7 @@ class DioHelper {
     String? authToken,
     Object? requestBody,
   }) async {
-    await _ensureConnected();
+    _ensureConnected();
 
     Options requestOptions = isAuthRequired
         ? options.copyWith(
@@ -105,7 +153,7 @@ class DioHelper {
     Object? requestBody,
     String? authToken,
   }) async {
-    await _ensureConnected();
+    _ensureConnected();
 
     Options requestOptions = isAuthRequired
         ? options.copyWith(
@@ -137,7 +185,7 @@ class DioHelper {
     Object? requestBody,
     String? authToken,
   }) async {
-    await _ensureConnected();
+    _ensureConnected();
 
     Options requestOptions = isAuthRequired
         ? options.copyWith(
@@ -169,7 +217,7 @@ class DioHelper {
     Object? requestBody,
     String? authToken,
   }) async {
-    await _ensureConnected();
+    _ensureConnected();
 
     Options requestOptions = isAuthRequired
         ? options.copyWith(
@@ -301,7 +349,7 @@ class DioHelper {
     String? authToken,
     ProgressCallback? onSendProgress,
   }) async {
-    await _ensureConnected();
+    _ensureConnected();
 
     try {
       // Create FormData
@@ -416,7 +464,7 @@ class DioHelper {
     bool isAuthRequired = false,
     String? authToken,
   }) async {
-    await _ensureConnected();
+    _ensureConnected();
 
     Options requestOptions = Options(
       headers: {

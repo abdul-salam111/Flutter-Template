@@ -20,7 +20,7 @@ class CustomTextFormField extends StatefulWidget {
   final Color? borderColor;
   final Color? labelColor;
   final bool isRequired;
-  final int labelFontSize;
+  final double labelFontSize;
   final bool readOnly;
 
   const CustomTextFormField({
@@ -38,7 +38,7 @@ class CustomTextFormField extends StatefulWidget {
     this.keyboardType = TextInputType.text,
     this.textCapitalization = TextCapitalization.none,
     this.validator,
-    this.labelFontSize = 16,
+    this.labelFontSize = 16.0,
     this.onChanged,
     this.onTap,
     this.maxLines = 1,

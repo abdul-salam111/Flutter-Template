@@ -4,6 +4,8 @@ import 'package:dio/io.dart'; // <-- Add this for IOHttpClientAdapter
 import 'package:flutter/foundation.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 
+import 'retry_interceptor.dart';
+
 Dio getDio() {
   Dio dio = Dio(
     BaseOptions(
@@ -22,6 +24,11 @@ Dio getDio() {
       return client;
     },
   );
+
+  // Bounded exponential-backoff retry for GET requests on transient
+  // connection errors/timeouts — see retry_interceptor.dart for why this
+  // is GET-only.
+  dio.interceptors.add(RetryInterceptor(dio));
 
   // Request/response logging — debug builds only. Headers and bodies can
   // contain auth tokens and PII, so this must never run in release builds.
