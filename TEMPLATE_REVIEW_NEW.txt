@@ -16,33 +16,6 @@ directory, never against the tracked working tree.
 PART 2 — FRAGILE / WILL BITE EVENTUALLY
 
 
---------------------------------------------------------------------------------
-
-2.8 `AuthEntity` remains dead code — carried over unfixed from the prior
-review's finding about the (then-named) `SigninEntity`.
-Where: lib/features/auth/domain/entities/auth_entity.dart — a plain
-`{id, title}` class. `grep -rn "AuthEntity" lib/` matches only its own
-declaration and constructor; nothing constructs or consumes it.
-`IAuthRepository.signinUser` (domain/repositories/auth_repository.dart)
-returns `Result<UserModel>` directly — the data-layer model, not this
-entity — so the domain layer's own "entity" type is pure ceremony with zero
-callers.
-Why it matters: this is the reference feature every `create_feature`-driven
-new feature and every "how do I structure a feature" onboarding read starts
-from. A dead entity file sitting in it signals — incorrectly, given the
-domain layer elsewhere is genuinely well-designed (see Part 4) — that
-Clean Architecture in this codebase means "add a domain entity because the
-folder exists," not "add one because something needs it."
-Severity: Low technical impact (unused code, `flutter analyze` doesn't flag
-unused classes), Medium as an onboarding/consistency signal since it directly
-contradicts this template's own otherwise-good instinct
-(`Result<T>` returning models directly rather than manufacturing types with
-no purpose).
-Fix: either delete `auth_entity.dart` and stop generating an unused entity
-file in `create_feature`'s brick output (confirm the brick doesn't
-template one — see bricks/create_feature/__brick__), or make the repository
-actually map `UserModel` → `AuthEntity` at the boundary if the intent is to
-keep data-layer models out of the domain/presentation layers.
 
 --------------------------------------------------------------------------------
 

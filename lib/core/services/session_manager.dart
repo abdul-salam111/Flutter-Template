@@ -13,18 +13,18 @@ class SessionController {
   /// to remember.
   static SessionController get instance => _instance;
 
-  UserModel userDetails = UserModel();
+  AuthEntity userDetails = const AuthEntity(id: '');
   bool islogin = false;
   String? userId;
   String? userToken;
 
-  Future<void> saveUserInStorage(UserModel user) async {
-    await storage.setValues(StorageKeys.userDetails, jsonEncode(user));
-    await storage.setValues(StorageKeys.loggedIn, 'true');
+  Future<void> saveUserInStorage(AuthEntity user) async {
     await storage.setValues(
-      StorageKeys.token,
-      user.data?.token.toString() ?? "",
+      StorageKeys.userDetails,
+      jsonEncode(user.toJson()),
     );
+    await storage.setValues(StorageKeys.loggedIn, 'true');
+    await storage.setValues(StorageKeys.token, user.token ?? "");
   }
 
   /// Loads the persisted user/login state from secure storage (see
@@ -34,7 +34,7 @@ class SessionController {
     try {
       final userData = await storage.readValues(StorageKeys.userDetails);
       if (userData != null) {
-        userDetails = UserModel.fromJson(jsonDecode(userData));
+        userDetails = AuthEntity.fromJson(jsonDecode(userData));
       }
       final isLoggedIn = await storage.readValues(StorageKeys.loggedIn);
       islogin = isLoggedIn == 'true';
