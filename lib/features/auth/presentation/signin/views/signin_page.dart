@@ -18,9 +18,9 @@ class _SigninPageState extends State<SigninPage> {
   final formKey = GlobalKey<FormState>();
   @override
   void dispose() {
-    super.dispose();
     _userEmailController.dispose();
     _passwordController.dispose();
+    super.dispose();
   }
 
   @override

@@ -88,6 +88,7 @@ class DioHelper {
     bool isAuthRequired = false,
     String? authToken,
     Object? requestBody,
+    Map<String, dynamic>? queryParameters,
   }) async {
     _ensureConnected();
 
@@ -105,6 +106,7 @@ class DioHelper {
         url,
         options: requestOptions,
         data: requestBody,
+        queryParameters: queryParameters,
       );
       return response.data;
     } on DioException catch (error) {
@@ -216,6 +218,7 @@ class DioHelper {
     bool isAuthRequired = false,
     Object? requestBody,
     String? authToken,
+    Map<String, dynamic>? queryParameters,
   }) async {
     _ensureConnected();
 
@@ -233,6 +236,7 @@ class DioHelper {
         url,
         options: requestOptions,
         data: requestBody,
+        queryParameters: queryParameters,
       );
       return response.data;
     } on DioException catch (error) {

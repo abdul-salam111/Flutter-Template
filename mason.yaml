@@ -1,7 +1,7 @@
 bricks:
   bootstrap_example_feature:
-    path: "bricks\\bootstrap_example_feature"
+    path: "bricks/bootstrap_example_feature"
   create_feature:
-    path: "bricks\\create_feature"
+    path: "bricks/create_feature"
   asset_generator:
-    path: "bricks\\asset_generator"
+    path: "bricks/asset_generator"

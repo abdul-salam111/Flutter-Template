@@ -65,6 +65,7 @@ abstract class BaseRemoteDatasource {
         url: url,
         authToken: authToken,
         isAuthRequired: authToken != null,
+        queryParameters: queryParams,
       );
       return parser(response);
     } on AppException {
@@ -84,9 +85,9 @@ abstract class BaseRemoteDatasource {
     try {
       final response = await dioHelper.getApi(
         url: url,
-
         authToken: authToken,
         isAuthRequired: authToken != null,
+        queryParameters: queryParams,
       );
       return List<T>.from(response.map((json) => parser(json)));
     } on AppException {
@@ -152,6 +153,7 @@ abstract class BaseRemoteDatasource {
         url: url,
         authToken: authToken,
         isAuthRequired: authToken != null,
+        queryParameters: queryParams,
       );
       return parser(response);
     } on AppException {
@@ -171,9 +173,9 @@ abstract class BaseRemoteDatasource {
     try {
       final response = await dioHelper.deleteApi(
         url: url,
-
         authToken: authToken,
         isAuthRequired: authToken != null,
+        queryParameters: queryParams,
       );
       return List<T>.from(response.map((json) => parser(json)));
     } on AppException {

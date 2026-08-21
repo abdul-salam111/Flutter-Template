@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
 import 'route_paths.dart';
+import '../theme/theme_exports.dart';
+import '../widgets/widgets_exports.dart';
 import '../../features/auth/auth_exports.dart';
 // GENERATED_IMPORTS_START
 
@@ -46,6 +48,7 @@ class AppRoutes {
   static final GoRouter router = GoRouter(
     initialLocation: RoutePaths.initialRoute,
     navigatorKey: AppNavigator.navigatorKey,
+    errorBuilder: (context, state) => _RouteErrorPage(state: state),
     routes: [
       GoRoute(
         path: RoutePaths.signin,
@@ -57,4 +60,47 @@ class AppRoutes {
       // GENERATED_ROUTES_END
     ],
   );
+}
+
+/// Shown for any unmatched route/deep link instead of go_router's default,
+/// unstyled error page. `goNamed`/`pushNamed` calls with an unknown *name*
+/// (as opposed to an unmatched path) throw a `GoError` synchronously and
+/// don't reach this builder — this only covers unresolvable paths.
+class _RouteErrorPage extends StatelessWidget {
+  final GoRouterState state;
+
+  const _RouteErrorPage({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.background,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Page not found', style: context.headlineSmall),
+                const SizedBox(height: 8),
+                Text(
+                  "We couldn't find \"${state.uri}\".",
+                  textAlign: TextAlign.center,
+                  style: context.bodyMedium.copyWith(
+                    color: context.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                CustomButton(
+                  text: 'Go back',
+                  onPressed: () => context.goNamed(RouteNames.signin),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

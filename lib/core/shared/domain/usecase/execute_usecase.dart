@@ -8,12 +8,25 @@ import '../result/result.dart';
 mixin UseCaseExecutor on ChangeNotifier {
   ApiStatus _status = ApiStatus.initial;
   AppException? _error;
+  bool _disposed = false;
 
   ApiStatus get status => _status;
   AppException? get error => _error;
   bool get isLoading => _status == ApiStatus.loading;
   bool get isSuccess => _status == ApiStatus.success;
   bool get isError => _status == ApiStatus.error;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  /// Safe to call after the ViewModel may have been disposed mid-await
+  /// (e.g. the user navigated away while a request was in flight).
+  void _safeNotify() {
+    if (!_disposed) notifyListeners();
+  }
 
   /// Execute UseCase - Automatic loading management! 🔥
   /// ✨ NO CONTEXT NEEDED ANYMORE!
@@ -26,7 +39,7 @@ mixin UseCaseExecutor on ChangeNotifier {
   }) async {
     _status = ApiStatus.loading;
     _error = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final result = await call();
@@ -35,7 +48,7 @@ mixin UseCaseExecutor on ChangeNotifier {
         onFailure: (error) {
           _status = ApiStatus.error;
           _error = error;
-          notifyListeners();
+          _safeNotify();
 
           if (showError) {
             AppToastsUtils.error(error.toString()); // 🎯 No context!
@@ -46,7 +59,7 @@ mixin UseCaseExecutor on ChangeNotifier {
         onSuccess: (data) {
           _status = ApiStatus.success;
           _error = null;
-          notifyListeners();
+          _safeNotify();
 
           // Optional success message
           if (successMessage != null) {
@@ -60,7 +73,7 @@ mixin UseCaseExecutor on ChangeNotifier {
     } catch (e) {
       _status = ApiStatus.error;
       _error = AppException(e.toString());
-      notifyListeners();
+      _safeNotify();
 
       if (showError) {
         AppToastsUtils.error(e.toString());
@@ -107,6 +120,6 @@ mixin UseCaseExecutor on ChangeNotifier {
   void resetState() {
     _status = ApiStatus.initial;
     _error = null;
-    notifyListeners();
+    _safeNotify();
   }
 }

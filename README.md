@@ -9,7 +9,8 @@ rm -rf .git
 rename setAppName --targets ios,android --value "YourAppName"
 
 # 4️⃣ Change the package/bundle ID (Android + iOS)
-flutter pub global run change_app_package_name:main com.pharmasuitbooking.app
+# Replace with your own reverse-domain identifier, e.g. com.yourcompany.yourapp
+flutter pub global run change_app_package_name:main com.example.yourapp
 
 # 5️⃣ Get dependencies
 flutter pub get
