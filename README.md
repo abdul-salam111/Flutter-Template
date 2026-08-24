@@ -47,3 +47,18 @@ mason make create_feature
 # "change_password" alongside auth's "signin"/"signup")
 mason make add_page
 
+# 13 add Firebase Authentication as a drop-in alternative to the REST-backed
+# auth feature (implements the same IAuthRepository contract; not wired in
+# as active by default — see bricks/add_firebase/README.md)
+mason make add_firebase
+
+# 14 remove a page/sub-flow added via add_page (or a feature's original
+# page from create_feature) — deletes its files and removes its routes/DI/
+# barrel-export wiring. Requires --confirm (or "y" at the prompt).
+mason make remove_page --feature_name auth --page_name change_password --confirm
+
+# 15 remove an entire feature module (every page it contains, plus all
+# their routes/DI wiring) — the inverse of create_feature. Requires
+# --confirm (or "y" at the prompt).
+mason make remove_feature --feature_name notes --confirm
+

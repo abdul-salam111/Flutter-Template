@@ -19,9 +19,11 @@ void main() {
         FlutterError.presentError(details);
       };
 
+
       // Errors from outside the Flutter framework (e.g. platform channel
       // callbacks, isolate errors)
       PlatformDispatcher.instance.onError = (error, stack) {
+
         _reportError(error, stack);
         return true; // handled — don't crash the app
       };
