@@ -8,7 +8,6 @@ import '../core/widgets/widgets_exports.dart';
 import '../features/auth/auth_exports.dart';
 // GENERATED_IMPORTS_START
 
-
 // GENERATED_IMPORTS_END
 
 class AppNavigator {
@@ -63,7 +62,6 @@ class AppRoutes {
       ),
 
       // GENERATED_ROUTES_START
-     
       // GENERATED_ROUTES_END
     ],
   );

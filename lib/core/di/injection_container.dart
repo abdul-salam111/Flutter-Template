@@ -6,8 +6,6 @@ import '../theme/theme_exports.dart';
 import '../../features/auth/auth_exports.dart';
 // GENERATED_IMPORTS_START
 
-
-
 // GENERATED_IMPORTS_END
 
 final sl = GetIt.instance;
@@ -17,7 +15,6 @@ Future<void> setupLocator() async {
 
   await authDependencies();
   // GENERATED_SETUP_CALLS_START
-
 
   // GENERATED_SETUP_CALLS_END
 }
@@ -59,7 +56,5 @@ Future<void> authDependencies() async {
     () => SignupViewModel(signupUsecase: sl()),
   );
 }
-
-
 
 // GENERATED_DEPENDENCIES_END
