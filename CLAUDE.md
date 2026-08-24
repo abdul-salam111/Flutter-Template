@@ -133,38 +133,90 @@ matching this codebase's existing idiom, not being clever.
 
 ### Dot-shorthand syntax — use it wherever the target type is known
 
-This SDK (`^3.10.0`) supports Dart's dot-shorthand syntax: when a
-parameter/variable/return type is statically known, you can drop the
-type name and write just `.member`, the same way Swift lets you write
-`.center` instead of `Alignment.center`. **This codebase already uses
-it** — e.g. `padding: .all(12)` in
+This SDK (`^3.10.0`, language version >= 3.10) supports Dart's
+dot-shorthand syntax: when a parameter/variable/return/equality-check
+type is statically known, drop the type name and write just `.member` —
+the same idea as Swift's leading-dot syntax. It's an *implicit static
+access on the apparent context type*: if the compiler knows an
+expression must be type `T`, `.foo` means `T.foo` and `.new(args)` means
+`T.new(args)`/`T(args)`. **This codebase already uses it** — e.g.
+`padding: .all(12)` in
 `lib/features/auth/presentation/signin/views/signin_page.dart` (and
-`signup_page.dart`), short for `EdgeInsets.all(12)`, inferred from
-`Padding.padding`'s type. Prefer it over the fully-qualified form in any
-new code where the surrounding type is unambiguous:
+`signup_page.dart`), short for `EdgeInsets.all(12)`. Prefer it over the
+fully-qualified form in any new code where the surrounding type is
+unambiguous. It applies to more than enums — four categories, all valid:
+
+**1. Enum values**
+
+| Instead of | Write |
+|---|---|
+| `MainAxisAlignment.center` / `.spaceBetween` / `.spaceEvenly` / `.spaceAround` | `.center` / `.spaceBetween` / `.spaceEvenly` / `.spaceAround` |
+| `CrossAxisAlignment.start` / `.end` / `.center` / `.stretch` | `.start` / `.end` / `.center` / `.stretch` |
+| `Axis.horizontal` / `.vertical` | `.horizontal` / `.vertical` |
+| `TextAlign.center` / `.left` / `.right` / `.justify` | `.center` / `.left` / `.right` / `.justify` |
+| `BoxFit.cover` / `.contain` / `.fill` | `.cover` / `.contain` / `.fill` |
+| `BoxShape.circle` / `.rectangle` | `.circle` / `.rectangle` |
+| `TextDirection.ltr` / `.rtl` | `.ltr` / `.rtl` |
+| `FontStyle.italic` / `.normal` | `.italic` / `.normal` |
+| any project-defined `enum` (e.g. `ApiStatus.loading`) | `.loading` |
+
+**2. Static getters/constants** (not technically enums, but same syntax)
+
+| Instead of | Write |
+|---|---|
+| `FontWeight.bold` / `.w600` / ... | `.bold` / `.w600` |
+| `Alignment.center` / `.topCenter` / `.bottomLeft` etc. | `.center` / `.topCenter` / `.bottomLeft` |
+| `Curves.easeInOut` / `.bounceIn` etc. | `.easeInOut` / `.bounceIn` |
+| `Duration.zero` | `.zero` |
+| `BigInt.zero` | `.zero` |
+| `Colors.transparent` (a `Color` static constant) | `.transparent` |
+
+**3. Constructors — named and unnamed**
 
 | Instead of | Write |
 |---|---|
 | `EdgeInsets.all(12)` | `.all(12)` |
-| `EdgeInsets.symmetric(horizontal: 16)` | `.symmetric(horizontal: 16)` |
+| `EdgeInsets.symmetric(horizontal: 16, vertical: 8)` | `.symmetric(horizontal: 16, vertical: 8)` |
 | `EdgeInsets.only(top: 8)` | `.only(top: 8)` |
 | `BorderRadius.circular(8)` | `.circular(8)` |
-| `MainAxisAlignment.center` | `.center` |
-| `MainAxisAlignment.spaceBetween` | `.spaceBetween` |
-| `CrossAxisAlignment.start` | `.start` |
-| `Alignment.center` / `.topCenter` etc. | `.center` / `.topCenter` |
-| `TextAlign.center` | `.center` |
-| `FontWeight.bold` | `.bold` |
-| `Axis.horizontal` | `.horizontal` |
-| `BoxShape.circle` | `.circle` |
-| `Curves.easeInOut` | `.easeInOut` |
+| `BorderRadius.only(topLeft: Radius.circular(8))` | `.only(topLeft: .circular(8))` (both shorthands nest) |
+| `Radius.circular(8)` | `.circular(8)` |
+| `ScrollController()` (unnamed constructor) | `.new()` |
+| `AnimationController(vsync: this)` | `.new(vsync: this)` |
+| `List.filled(5, 0)` | `.filled(5, 0)` |
+| `Point.origin()` (named constructor) | `.origin()` |
 
-Only works where the compiler can actually infer the target type from
-context — a named/positional parameter with a known type, an explicitly
-typed variable (`EdgeInsets padding = .all(8);`), or a typed return.
-It does **not** work inside an untyped `var`/collection literal, or
-anywhere the target type is `dynamic`/ambiguous — in those cases, keep
-the fully-qualified form (`EdgeInsets.all(8)`), don't force it.
+**4. Static methods**
+
+| Instead of | Write |
+|---|---|
+| `int.parse('8080')` | `.parse('8080')` |
+| `String.fromCharCode(72)` | `.fromCharCode(72)` |
+| `.fromCharCode(72).toLowerCase()` (chaining after) | works the same — the shorthand only applies to the first call, the rest is normal method chaining |
+
+**Works in**: any parameter with a known type, a typed variable
+declaration (`EdgeInsets padding = .all(8);`), a typed return, `const`
+contexts (`const .running`, `const .origin()`), inside typed collection
+literals (`List<Point> pts = [.origin(), .new(1.0, 1.0)];`), and on the
+**right-hand side** of an equality check when the left side's type is
+known (`myColor == .green` means `myColor == Color.green`).
+
+**Does NOT work — keep the fully-qualified form here**:
+- As the start of an expression statement (`.log('hi');` alone is
+  invalid — needs an assignment/argument context to infer from).
+- On the **left**-hand side of `==`/`!=` (`.red == myColor` fails; only
+  the right side gets shorthand treatment).
+- When the other side of `==` is a complex/ambiguous expression the
+  compiler can't pin a single type to.
+- Right after a type cast that obscures the context type (e.g.
+  `(myColor as Object) == .green`).
+- To reach `Null`'s members through a nullable type, or `Future`'s
+  members through a `FutureOr<T>` — the context type there isn't
+  concrete enough.
+- Anywhere the target type is `dynamic`, untyped (`var x = .all(8);`
+  with nothing else pinning the type), or otherwise ambiguous.
+
+Sources: [Dart language: dot shorthands](https://dart.dev/language/dot-shorthands), [Dot shorthands in Flutter](https://docs.flutter.dev/ui/dot-shorthands), [dot-shorthands feature specification (dart-lang/language)](https://github.com/dart-lang/language/blob/main/accepted/3.10/dot-shorthands/feature-specification.md)
 
 ## The marker-comment convention
 
