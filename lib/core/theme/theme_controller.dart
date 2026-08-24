@@ -15,12 +15,6 @@ class ThemeController extends GetxController {
 
   ThemeMode get themeMode => isDarkMode ? ThemeMode.dark : ThemeMode.light;
 
-  @override
-  void onInit() {
-    super.onInit();
-    // loadTheme() is awaited in AppBindings.dependencies() before runApp.
-    // Do not call it here — that would race against the blocking startup load.
-  }
 
   /// Public awaitable version — call this from AppBindings to block until
   /// the persisted theme is restored before the first frame is drawn.
