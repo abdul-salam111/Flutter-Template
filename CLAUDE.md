@@ -62,44 +62,176 @@ slightly-different implementations of the same thing drifting apart over
 time.
 
 `lib/core/utils/utils_exports.dart` and `lib/core/widgets/widgets_exports.dart`
-are the barrels — import from those, not individual files, and skim them
-first. What's already there:
+are the barrels — import from those, not individual files. Full inventory
+below — check it before writing anything new.
 
-- **`extensions.dart`** — `ContextExtensions` (`context.screenWidth`,
-  `context.screenHeight`, `context.paddingTop/Bottom`, `context.isLandscape`,
-  `context.navigator`, `context.scaffold`, `context.focusScope`, ...) and
-  `StringExtensions` (validation getters like `isValidPassword`,
-  `isNumeric`, `isPalindrome`). Use `context.screenHeight * 0.05` instead
-  of `MediaQuery.of(context).size.height * 0.05`.
-- **`theme_utils.dart`** — `AppTextStyleExtension`/`AppColorExtension` on
-  `BuildContext` (`context.headlineSmall`, `context.bodyMedium`,
-  `context.background`, `context.textSecondary`, ...). Use these instead
-  of `Theme.of(context).textTheme...`/hardcoded colors.
-- **`date_utils.dart`** — `DateTimeExtensions` (`.getAge()`, formatting),
-  `NullableDateTimeExtensions`, `StringToDateTime`, `DurationExtensions`,
-  `IntToDuration`, `DurationFormatting`.
-- **`math_utils.dart`** — `PercentageFormatting`, `DecimalFormatting`,
-  `FileSizeFormatting`, `OrdinalFormatting`, `NumberValidation`,
-  `NullableNumberExtensions` on `num`/`int`.
-- **`currency_utils.dart`** — `CurrencyFormatting` on `num`,
-  `StringToNumber`.
-- **`validators.dart`** — `StringValidationExtensions`, plus the
-  `Validator` class (`Validator.validateEmail`, `validatePassword`,
-  `validateAge`, ...) already wired into this template's `CustomTextFormField`s.
-- **`widget_utils.dart`** — `WidgetExtensions` on `Widget`, plus ready
-  wrappers: `UnfocusWrapper`, `KeyboardDismisser`, `LoadingOverlay`,
-  `ResponsiveBuilder`, `ConditionalWrapper`, `SafeAreaWrapper`,
-  `EmptyStateWidget`, `ErrorStateWidget`, `ShimmerLoading`, `AsyncBuilder<T>`,
-  `StreamBuilderWrapper<T>`, `DebouncedTextField`, `AnimatedVisibility`,
-  `DividerWithText`, `CardWrapper`, `PullToRefreshWrapper`, `GradientContainer`,
-  and more — skim the file before writing a new one-off wrapper widget.
-- **`apptoast_utils.dart`** — `AppToastsUtils.success`/`.error`/etc.,
-  already what `UseCaseExecutor` calls on failure. Don't add a second
-  toast/snackbar mechanism.
-- **`core/widgets/`** — `CustomButton`, `CustomTextFormField`,
-  `CustomDropdownTextField`, `CustomSearchField`, `CustomAppBar`,
-  `AppLogo`, `LoadingIndicator`, `LoadingPopup`. Use these for any new
-  page instead of raw `ElevatedButton`/`TextField`/`AppBar`.
+#### `extensions.dart`
+
+- `ContextExtensions` on `BuildContext`: `screenWidth`, `screenHeight`,
+  `paddingTop`, `paddingBottom`, `pixelRatio`, `platformBrightness`,
+  `isLandscape`, `isPortrait`, `locale`, `navigator`,
+  `bouncingScrollPhysics`, `neverScrollableScrollPhysics`, `scaffold`,
+  `overlay`, `focusScope`, `formState`, `scrollController`.
+- `StringExtensions`: validation getters (see `validators.dart` below for
+  the full validation set — this file re-exports/complements them).
+
+#### `theme_utils.dart`
+
+- `AppTextStyleExtension` on `BuildContext`: `displayLarge/Medium/Small`,
+  `headlineLarge/Medium/Small`, `titleLarge/Medium/Small`,
+  `bodyLarge/Medium/Small`, `labelLarge/Medium/Small`.
+- `AppColorExtension` on `BuildContext`: `primary`, `primaryDark`,
+  `primaryLight`, `secondary`, `secondaryDark`, `background`,
+  `textSecondary`, and more theme-aware color getters (light/dark
+  variants resolved automatically) — skim the file for the full set
+  before hardcoding a `Color(0x...)`.
+
+Use these instead of `Theme.of(context).textTheme...`/hardcoded colors.
+
+#### `date_utils.dart`
+
+- `DateTimeExtensions` on `DateTime` — **date checks**: `isToday()`,
+  `isYesterday()`, `isTomorrow()`, `isPast()`, `isFuture()`,
+  `isSameDay/Month/Year(other)`, `isThisWeek/Month/Year()`; **weekday**:
+  `isWeekend()`, `isWeekday()`, `dayName`, `shortDayName`, `monthName`,
+  `shortMonthName`; **formatting**: `formatDate()`, `formatISODate()`,
+  `formatDateTime()`, `formatted`, `formattedLong`, `timeOnly`,
+  `time12Hour`, `fullFormat`, `format(pattern)`; **relative time**:
+  `timeAgo`, `timeAgoShort`, `timeUntil`; **age/diff**: `getAge()`,
+  `differenceInDays/Months/Years/Hours/Minutes(other)`; **arithmetic**:
+  `addDays/subtractDays`, `addMonths/subtractMonths`,
+  `addYears/subtractYears`, `addHours`, `addMinutes`; **period
+  bounds**: `startOfDay/endOfDay`, `startOfWeek/endOfWeek`,
+  `startOfMonth/endOfMonth`, `startOfYear/endOfYear`,
+  `startOfQuarter/endOfQuarter`; **week/month/quarter info**:
+  `weekOfYear`, `firstDayOfWeek/lastDayOfWeek`, `daysInMonth`,
+  `firstDayOfMonth/lastDayOfMonth`, `isLeapYear`, `quarter`; **business
+  days**: `nextBusinessDay`, `previousBusinessDay`, `addBusinessDays(n)`,
+  `businessDaysBetween(other)`; **`copyWith(...)`**.
+- `NullableDateTimeExtensions` on `DateTime?`: `orNow`,
+  `orDefault(date)`, `formatOrEmpty([pattern])`, `timeAgoOrEmpty`,
+  `isNullOrPast`, `isNullOrFuture`.
+- `StringToDateTime` on `String`: `toDateTime`, `parseDate(format)`,
+  `parseCommonDate`, `isValidDate`.
+- `DurationExtensions` on `Duration`: `formatted` ("HH:mm:ss"),
+  `formattedShort` ("2h 30m"), `readable`.
+- `IntToDuration` on `int`: `.days`, `.hours`, `.minutes`, `.seconds`,
+  `.milliseconds` (e.g. `5.minutes`).
+- `DurationFormatting` on `num`: `asMinutesSeconds`, `asDuration`,
+  `asMilliseconds`.
+
+#### `math_utils.dart`
+
+- `PercentageFormatting` on `num`: `asPercentage`, `toPercentage({decimals})`,
+  `asPercentageWithSign`.
+- `DecimalFormatting` on `num`: `toDecimal(places)`, `rounded`,
+  `roundedUp`, `roundedDown`, `to2Decimals`, `to0Decimals`,
+  `withoutTrailingZeros`.
+- `FileSizeFormatting` on `num`: `asFileSize`, `toFileSize({decimals})`.
+- `OrdinalFormatting` on `int`: `asPosition` (1 -> "1st").
+- `NumberValidation` on `num`: `isBetween(min, max)`, `isPositive`,
+  `isNegative`, `isZero`, `isEven`, `isOdd`, `clampValue(min, max)`.
+- `NullableNumberExtensions` on `num?`: `orZero`, `orDefault(v)`,
+  `asCurrencyOrEmpty`, `withCommasOrEmpty`, `isNullOrZero`.
+
+#### `currency_utils.dart`
+
+- `CurrencyFormatting` on `num`: `withCommas`, `asCurrency`,
+  `formatCurrency({symbol, locale, decimalDigits})`, `asPrice`,
+  `formatPrice({symbol})`, `asCompactCurrency`, `asPKR`, `asEUR`, `asGBP`,
+  `asCompact`, `asCompactWithDecimals`, `toCompact({decimals})`,
+  `asSocialCount`.
+- `StringToNumber` on `String`: `toIntOrNull`, `toDoubleOrNull`,
+  `toIntOr(default)`, `toDoubleOr(default)`, `parseNumber`,
+  `parseCurrency`.
+
+#### `validators.dart`
+
+- `StringValidationExtensions` on `String`: `isValidEmail`,
+  `isValidPhone`, `isValidPakistaniPhone`, `isValidUSPhone`,
+  `isValidPassword`, `isStrongPassword`, `isMediumPassword`,
+  `passwordStrength`, `isValidName`, `isValidFullName`,
+  `isValidUsername`, `isNumeric`, `isInteger`, `isAlpha`,
+  `isAlphanumeric`, `isValidURL`, `isValidDomain`, `isValidIP`,
+  `isValidCNIC`, `isValidPakistaniPassport`, `isValidCreditCard`,
+  `isValidDate`, `isValidTime`, `isValidHexColor`, `isValidPostalCode`,
+  `isValidISBN`, `isBlank`, `isNotBlank`, `isWhitespace`, `isLowerCase`,
+  `isUpperCase`, `containsEmoji`, `isPalindrome`.
+- `Validator` class (static, all return `String?` for use directly as a
+  `TextFormField`/`CustomTextFormField` `validator:`): `validateRequired`,
+  `validateEmail`, `validatePhone`, `validatePakistaniPhone`,
+  `validatePassword`, `validateStrongPassword`, `validatePasswordMatch`,
+  `validateName`, `validateFullName`, `validateUsername`,
+  `validateMinLength`, `validateMaxLength`, `validateLengthRange`,
+  `validateExactLength`, `validateNumeric`, `validateInteger`,
+  `validateNumberRange`, `validateMinValue`, `validateMaxValue`,
+  `validateURL`, `validateDomain`, `validateIP`, `validateCNIC`,
+  `validateCreditCard`, `validateDate`, `validateAge`,
+  `validateFutureDate`, `validatePastDate`, `validateRegex`,
+  `validateMultiple`, `combineAnd(...)` (composes multiple validators
+  into one). Also exports `PasswordStrengthIndicator`, a ready widget.
+
+#### `widget_utils.dart`
+
+- `WidgetExtensions` on `Widget` — chain these directly on any widget
+  instead of wrapping by hand: `withPadding(edgeInsets)`,
+  `withMargin(edgeInsets)`, `showIf(condition)`, `onTap(callback, {opaque})`,
+  `center()`, `withBorder({color, width, borderRadius})`,
+  `withBackground(color, {borderRadius})`, `withTooltip(message, {decoration, height})`,
+  `withSize({width, height})`, `expanded({flex})`, `flexible({flex, fit})`,
+  `withHero({tag})`, `withRotation(angle, {origin})`,
+  `withScale(scale, {origin})`, `withTranslation(offset)`,
+  `withFadeAnimation(controller)`, `withOpacity(opacity)`,
+  `align(alignment)`, `withShadow({color, blurRadius, offset, spreadRadius})`,
+  `withRoundedCorners(radius)`, `onLongPress(callback, {opaque})`,
+  `onDoubleTap(callback, {opaque})`, `withInkWell({onTap, onLongPress, onDoubleTap, borderRadius})`,
+  `positioned({top, bottom, left, right, width, height})`,
+  `withAspectRatio(ratio)`, `constrained({minWidth, maxWidth, minHeight, maxHeight})`,
+  `fitted({fit, alignment})`, `clipOval()`,
+  `asCard({color, elevation, shape, margin, clipBehavior})`,
+  `safeArea({top, bottom, left, right, minimum})`,
+  `scrollable({scrollDirection, physics, padding})`,
+  `visible(visible, {replacement})`, `decorated(decoration)`,
+  `withGradient(gradient, {borderRadius})`, `intrinsicHeight()`,
+  `intrinsicWidth()`, `baseline({baseline, baselineType})`,
+  `absorbPointer({absorbing})`, `ignorePointer({ignoring})`,
+  `withSlideAnimation(position)`, `withScaleAnimation(scale)`,
+  `withRotationAnimation(turns)`, `container({width, height, color,
+  padding, margin, decoration, alignment, constraints})`, `color(color)`.
+  (e.g. `MyWidget().withPadding(.all(12)).onTap(() {...})` instead of
+  nesting `GestureDetector(child: Padding(...))` by hand.)
+- Ready-made wrapper widgets — use instead of writing your own: `UnfocusWrapper`
+  (tap-outside-to-dismiss-keyboard, already used in `SigninPage`/`SignupPage`),
+  `KeyboardDismisser`, `LoadingOverlay`, `ResponsiveBuilder`
+  (mobile/tablet/desktop breakpoints), `ConditionalWrapper`,
+  `SafeAreaWrapper`, `PaddingWrapper`, `EmptyStateWidget`,
+  `ErrorStateWidget`, `ShimmerLoading`, `AsyncBuilder<T>` (wraps
+  `FutureBuilder` with loading/error states), `StreamBuilderWrapper<T>`,
+  `DebouncedTextField`, `AnimatedVisibility`, `DividerWithText`,
+  `CardWrapper`, `ScrollToHide`, `PullToRefreshWrapper`,
+  `StatusBarColor`, `GradientContainer`, `PlaceholderBox`.
+
+#### `apptoast_utils.dart`
+
+`AppToastsUtils` (static, already what `UseCaseExecutor` calls on
+failure — don't add a second toast/snackbar mechanism): `show(...)`,
+`showSuccess/showError/showWarning/showInfo(...)`,
+`success/error/warning/info(message, {title, position})`,
+`loading(message, {position})`, `withAction({...})`, `custom({...})`,
+and positioned shortcuts `showSuccessTop/showErrorTop/showWarningTop/showInfoTop`
+and `.../Bottom` variants.
+
+#### `file_picker.dart`, `type_conversion.dart`
+
+Also worth skimming before writing file-selection or type-coercion
+helpers by hand — same "check first" rule applies.
+
+#### `core/widgets/`
+
+`CustomButton` (buttons/), `CustomTextFormField`, `CustomDropdownTextField`,
+`CustomSearchField` (inputs/), `CustomAppBar` (appbar/), `AppLogo`
+(branding/), `LoadingIndicator`, `LoadingPopup` (feedback/). Use these
+for any new page instead of raw `ElevatedButton`/`TextField`/`AppBar`.
 
 If something genuinely doesn't exist yet, add it to the right existing
 file (matching its section/extension) rather than creating a new
