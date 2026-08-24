@@ -52,6 +52,85 @@ before touching a ViewModel's state-handling by hand.
 (`buttons/`, `inputs/`, `feedback/`, `appbar/`, `branding/`) — put new
 shared widgets in the matching subfolder, not flat in `core/widgets/`.
 
+## Reuse before you build — this template is not a blank slate
+
+This repo already ships a large, working set of extensions/utils/widgets.
+**Before writing a helper method, formatter, validator, or common
+widget, check whether one already exists here.** Duplicating what's
+already in `core/` is a bug, not a stylistic choice — it means two
+slightly-different implementations of the same thing drifting apart over
+time.
+
+`lib/core/utils/utils_exports.dart` and `lib/core/widgets/widgets_exports.dart`
+are the barrels — import from those, not individual files, and skim them
+first. What's already there:
+
+- **`extensions.dart`** — `ContextExtensions` (`context.screenWidth`,
+  `context.screenHeight`, `context.paddingTop/Bottom`, `context.isLandscape`,
+  `context.navigator`, `context.scaffold`, `context.focusScope`, ...) and
+  `StringExtensions` (validation getters like `isValidPassword`,
+  `isNumeric`, `isPalindrome`). Use `context.screenHeight * 0.05` instead
+  of `MediaQuery.of(context).size.height * 0.05`.
+- **`theme_utils.dart`** — `AppTextStyleExtension`/`AppColorExtension` on
+  `BuildContext` (`context.headlineSmall`, `context.bodyMedium`,
+  `context.background`, `context.textSecondary`, ...). Use these instead
+  of `Theme.of(context).textTheme...`/hardcoded colors.
+- **`date_utils.dart`** — `DateTimeExtensions` (`.getAge()`, formatting),
+  `NullableDateTimeExtensions`, `StringToDateTime`, `DurationExtensions`,
+  `IntToDuration`, `DurationFormatting`.
+- **`math_utils.dart`** — `PercentageFormatting`, `DecimalFormatting`,
+  `FileSizeFormatting`, `OrdinalFormatting`, `NumberValidation`,
+  `NullableNumberExtensions` on `num`/`int`.
+- **`currency_utils.dart`** — `CurrencyFormatting` on `num`,
+  `StringToNumber`.
+- **`validators.dart`** — `StringValidationExtensions`, plus the
+  `Validator` class (`Validator.validateEmail`, `validatePassword`,
+  `validateAge`, ...) already wired into this template's `CustomTextFormField`s.
+- **`widget_utils.dart`** — `WidgetExtensions` on `Widget`, plus ready
+  wrappers: `UnfocusWrapper`, `KeyboardDismisser`, `LoadingOverlay`,
+  `ResponsiveBuilder`, `ConditionalWrapper`, `SafeAreaWrapper`,
+  `EmptyStateWidget`, `ErrorStateWidget`, `ShimmerLoading`, `AsyncBuilder<T>`,
+  `StreamBuilderWrapper<T>`, `DebouncedTextField`, `AnimatedVisibility`,
+  `DividerWithText`, `CardWrapper`, `PullToRefreshWrapper`, `GradientContainer`,
+  and more — skim the file before writing a new one-off wrapper widget.
+- **`apptoast_utils.dart`** — `AppToastsUtils.success`/`.error`/etc.,
+  already what `UseCaseExecutor` calls on failure. Don't add a second
+  toast/snackbar mechanism.
+- **`core/widgets/`** — `CustomButton`, `CustomTextFormField`,
+  `CustomDropdownTextField`, `CustomSearchField`, `CustomAppBar`,
+  `AppLogo`, `LoadingIndicator`, `LoadingPopup`. Use these for any new
+  page instead of raw `ElevatedButton`/`TextField`/`AppBar`.
+
+If something genuinely doesn't exist yet, add it to the right existing
+file (matching its section/extension) rather than creating a new
+similarly-named file next to it — e.g. a new number formatter goes in
+`math_utils.dart` or `currency_utils.dart`, not a new `format_utils.dart`.
+
+## Dart style
+
+Prefer modern Dart 3 shorthand over older, more verbose patterns:
+
+- **Pattern matching / switch expressions** over `if`/`else if` chains on
+  a type or sealed class — see `Result.fold()` in
+  `core/shared/domain/result/result.dart` for the style already used
+  here (`switch (self) { Success<T>() => ..., Failure<T>() => ... }`).
+- **Records** for returning more than one value instead of a tiny
+  one-off class.
+- **Null-aware operators** (`?.`, `??`, `??=`, `...?` spread) instead of
+  explicit null checks where they read at least as clearly.
+- **Collection `if`/`for`** and spread (`...`) inside list/map literals
+  instead of building a list imperatively then adding to it.
+- **Cascades** (`..`) when configuring one object with several calls.
+- **`const` constructors** wherever the value is compile-time constant —
+  this template's `flutter_lints` config flags avoidable non-const
+  widgets.
+- **Arrow syntax** (`=>`) for single-expression functions/getters,
+  matching the extension methods throughout `core/utils/`.
+
+Don't reach for these where they'd hurt readability (e.g. don't force a
+switch expression that's less clear than a plain `if`) — the point is
+matching this codebase's existing idiom, not being clever.
+
 ## The marker-comment convention
 
 `lib/routes/route_names.dart`, `route_paths.dart`, `app_router.dart`, and
