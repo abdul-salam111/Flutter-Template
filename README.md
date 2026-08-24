@@ -62,3 +62,9 @@ mason make remove_page --feature_name auth --page_name change_password --confirm
 # --confirm (or "y" at the prompt).
 mason make remove_feature --feature_name notes --confirm
 
+# 16 remove Firebase Authentication added by add_firebase — reverts the
+# pubspec/Gradle/main.dart/injection_container.dart wiring and deletes the
+# generated Firebase files. Refuses to run if auth is currently wired to
+# FirebaseAuthRepositoryImpl (switch it back to AuthRepositoryImpl first).
+mason make remove_firebase --confirm
+

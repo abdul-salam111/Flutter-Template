@@ -11,5 +11,7 @@ bricks:
     path: "bricks/remove_page"
   remove_feature:
     path: "bricks/remove_feature"
+  remove_firebase:
+    path: "bricks/remove_firebase"
   asset_generator:
     path: "bricks/asset_generator"
