@@ -36,11 +36,23 @@ Future<void> run(HookContext context) async {
   // silently leave a dangling import somewhere unexpected. Doesn't block —
   // `confirm` is the actual gate — just makes the blast radius visible
   // before it happens.
+  //
+  // Excludes the files post_gen.dart itself auto-cleans (routes,
+  // injection_container.dart) — those aren't "manual fixing", they're
+  // handled by this very brick a moment later, so warning about them here
+  // would just be noise.
+  const autoFixedFiles = {
+    'routes/route_names.dart',
+    'routes/route_paths.dart',
+    'routes/app_router.dart',
+    'core/di/injection_container.dart',
+  };
+
   final externalRefs = _findExternalReferences(
     libDir,
     'features/$fileName/',
     excludeDir: featureDir,
-  );
+  ).where((path) => !autoFixedFiles.any((f) => path.endsWith(f))).toList();
   if (externalRefs.isNotEmpty) {
     logger.warn(
       '⚠️  These files reference features/$fileName/ and will need manual '
