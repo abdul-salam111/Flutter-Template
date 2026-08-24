@@ -131,6 +131,41 @@ Don't reach for these where they'd hurt readability (e.g. don't force a
 switch expression that's less clear than a plain `if`) — the point is
 matching this codebase's existing idiom, not being clever.
 
+### Dot-shorthand syntax — use it wherever the target type is known
+
+This SDK (`^3.10.0`) supports Dart's dot-shorthand syntax: when a
+parameter/variable/return type is statically known, you can drop the
+type name and write just `.member`, the same way Swift lets you write
+`.center` instead of `Alignment.center`. **This codebase already uses
+it** — e.g. `padding: .all(12)` in
+`lib/features/auth/presentation/signin/views/signin_page.dart` (and
+`signup_page.dart`), short for `EdgeInsets.all(12)`, inferred from
+`Padding.padding`'s type. Prefer it over the fully-qualified form in any
+new code where the surrounding type is unambiguous:
+
+| Instead of | Write |
+|---|---|
+| `EdgeInsets.all(12)` | `.all(12)` |
+| `EdgeInsets.symmetric(horizontal: 16)` | `.symmetric(horizontal: 16)` |
+| `EdgeInsets.only(top: 8)` | `.only(top: 8)` |
+| `BorderRadius.circular(8)` | `.circular(8)` |
+| `MainAxisAlignment.center` | `.center` |
+| `MainAxisAlignment.spaceBetween` | `.spaceBetween` |
+| `CrossAxisAlignment.start` | `.start` |
+| `Alignment.center` / `.topCenter` etc. | `.center` / `.topCenter` |
+| `TextAlign.center` | `.center` |
+| `FontWeight.bold` | `.bold` |
+| `Axis.horizontal` | `.horizontal` |
+| `BoxShape.circle` | `.circle` |
+| `Curves.easeInOut` | `.easeInOut` |
+
+Only works where the compiler can actually infer the target type from
+context — a named/positional parameter with a known type, an explicitly
+typed variable (`EdgeInsets padding = .all(8);`), or a typed return.
+It does **not** work inside an untyped `var`/collection literal, or
+anywhere the target type is `dynamic`/ambiguous — in those cases, keep
+the fully-qualified form (`EdgeInsets.all(8)`), don't force it.
+
 ## The marker-comment convention
 
 `lib/routes/route_names.dart`, `route_paths.dart`, `app_router.dart`, and
