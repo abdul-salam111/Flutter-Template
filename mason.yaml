@@ -1,7 +1,9 @@
 bricks:
-  bootstrap_example_feature:
-    path: "bricks/bootstrap_example_feature"
+  setup_project_architecture:
+    path: "bricks/setup_project_architecture"
   create_feature:
     path: "bricks/create_feature"
+  add_page:
+    path: "bricks/add_page"
   asset_generator:
     path: "bricks/asset_generator"

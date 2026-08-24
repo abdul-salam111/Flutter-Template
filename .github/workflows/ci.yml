@@ -101,3 +101,30 @@ jobs:
       - name: Clean up decoded keystore
         if: ${{ always() }}
         run: rm -f android/app/release-keystore.jks android/key.properties
+
+  build-ios:
+    name: Build iOS
+    runs-on: macos-latest
+
+    # Off by default — same opt-in variable as build-android above, since
+    # both jobs exist to confirm the app actually builds on each platform.
+    # To turn on: Settings -> Secrets and variables -> Actions -> Variables
+    # -> New repository variable -> name: BUILD_ENABLED   value: true
+    if: ${{ vars.BUILD_ENABLED == 'true' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      # --no-codesign: this only proves the app compiles and CocoaPods
+      # resolves cleanly (dio, flutter_secure_storage, image_picker,
+      # file_picker, google_fonts, etc. all have native iOS pods). Signing
+      # an .ipa for TestFlight/App Store requires an Apple Developer
+      # account and certificates this template doesn't assume you have.
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign

@@ -37,9 +37,13 @@ dart pub global activate mason_cli
 # 10 scaffold the example auth feature into a brand-new/empty project
 # (only needed if you didn't clone this template with lib/ already in it —
 # skip this if lib/features/auth already exists)
-mason make bootstrap_example_feature
+mason make setup_project_architecture
 
 
 # 11 create any new feature
 mason make create_feature
+
+# 12 add a new page/sub-flow to a feature that already exists (e.g.
+# "change_password" alongside auth's "signin"/"signup")
+mason make add_page
 

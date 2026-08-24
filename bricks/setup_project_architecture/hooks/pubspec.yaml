@@ -1,4 +1,4 @@
-name: bootstrap_example_feature_hooks
+name: setup_project_architecture_hooks
 
 environment:
   sdk: ">=2.12.0 <4.0.0"
