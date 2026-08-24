@@ -1,0 +1,169 @@
+# CLAUDE.md
+
+Persistent context for AI agents working in this repo. Read this before
+exploring the codebase from scratch — it saves re-deriving conventions
+that aren't obvious from the code alone.
+
+## What this project is
+
+A Flutter Clean Architecture + Provider + GetIt + go_router starter
+template. It is not itself an app — `lib/features/auth` is the one
+concrete example feature, everything else gets scaffolded per-project via
+Mason bricks (see below). If you're asked to "add a feature" or "add a
+page," check first whether a brick already does it — don't hand-write
+what a brick would generate.
+
+## Architecture rules
+
+Every feature under `lib/features/<name>/` follows the same layering:
+
+```
+data/
+  datasources/          — talks to DioHelper (REST) or another SDK
+  models/                request_models/ + response_models/ (freezed)
+  repository_impl/      — maps models -> domain entities, extends BaseRepository
+domain/
+  entities/              plain Dart classes, no REST/SDK-specific shape
+  repositories/          abstract interface (I<Feature>Repository)
+  usecases/              extends Usecase<T, Params>, calls the repository
+presentation/
+  <subflow>/             one folder per sub-flow (e.g. signin, signup)
+    views/
+    viewmodels/          extends ChangeNotifier with UseCaseExecutor
+    widgets/
+<feature>_exports.dart  — barrel export; the ONLY way other
+                           features/core files should import this feature
+```
+
+**Never let a REST/SDK-specific type escape the repository boundary.**
+`data/repository_impl/*.dart` maps `UserModel`/`FirebaseUser`/whatever ->
+the feature's own `Entity` type. Domain and presentation never see
+`UserModel`, `FirebaseAuthException`, or `DioException` directly.
+
+**Error handling**: everything funnels through `Result<T>`
+(`Success`/`Failure`, wrapping `AppException`) — this project's own type,
+not `Either`/`fpdart`. `BaseRepository.execute()` catches whatever the
+datasource throws and wraps it. `UseCaseExecutor.execute()` (mixed into
+ViewModels) unwraps `Result` and manages loading/error state
+automatically — look at `lib/core/shared/domain/usecase/execute_usecase.dart`
+before touching a ViewModel's state-handling by hand.
+
+**`core/widgets/`** is organized into subfolders by purpose
+(`buttons/`, `inputs/`, `feedback/`, `appbar/`, `branding/`) — put new
+shared widgets in the matching subfolder, not flat in `core/widgets/`.
+
+## The marker-comment convention
+
+`lib/routes/route_names.dart`, `route_paths.dart`, `app_router.dart`, and
+`lib/core/di/injection_container.dart` contain stable anchor comments:
+
+```
+// GENERATED_IMPORTS_START / _END
+// GENERATED_ROUTE_NAMES_START / _END
+// GENERATED_ROUTE_PATHS_START / _END
+// GENERATED_ROUTES_START / _END
+// GENERATED_SETUP_CALLS_START / _END
+// GENERATED_DEPENDENCIES_END        (no _START — inserts go at end of file)
+```
+
+Every brick that wires a new feature/page into these files inserts text
+immediately before the matching `_END` marker — never by brace-counting
+or guessing indentation. **If you ever hand-edit these files, do not
+delete these markers.** A missing marker makes every brick that touches
+that file fail loudly (by design — it refuses to guess where to insert
+rather than risk corrupting the file). If a marker goes missing, restore
+it from git history rather than have a brick work around its absence.
+
+## Bricks — what each one does
+
+All defined in `mason.yaml`, source in `bricks/`. Run `mason get` once
+per clone (or after editing any brick) before `mason make`.
+
+| Brick | Use when | Vars |
+|---|---|---|
+| `setup_project_architecture` | Scaffolding this template's structure + the `auth` example feature into a brand-new/empty project. Never on a project that already has `lib/features/auth`. | none |
+| `create_feature` | Adding a brand-new feature module (own data/domain/presentation). | `page_name` (feature name, despite the var name) |
+| `add_page` | Adding another sub-flow to a feature that already exists (e.g. `change_password` alongside auth's `signin`/`signup`) — shares the feature's existing data/domain, only scaffolds presentation + a usecase stub. | `feature_name`, `page_name` |
+| `add_firebase` | Adding Firebase Auth as a **drop-in alternative** to REST auth — implements the same `IAuthRepository` interface. Does **not** activate itself (see below). | `confirm` |
+| `remove_page` | Deleting one page/sub-flow and its wiring. | `feature_name`, `page_name`, `confirm` |
+| `remove_feature` | Deleting an entire feature module and everything it contains. | `feature_name`, `confirm` |
+| `remove_firebase` | Undoing `add_firebase`. Refuses to run if Firebase is currently the active `IAuthRepository`. | `confirm` |
+| `asset_generator` | Regenerating asset path constants after adding files under `assets/`. | `project_name` |
+
+**`add_firebase` never flips `IAuthRepository` to
+`FirebaseAuthRepositoryImpl` itself** — that's a deliberate one-line
+manual edit in `authDependencies()` (`lib/core/di/injection_container.dart`),
+documented in the brick's own console output. Never make a brick change
+which backend is *active* without the user asking for that specific
+switch.
+
+**Boolean vars need `=` on the CLI**: `--confirm=true`, not bare
+`--confirm` (that errors with "Missing argument"). Interactive runs
+(`mason make remove_page` with no flags) prompt y/N instead.
+
+**Removal bricks scan `lib/` for external references before deleting**,
+and warn about anything outside brick-generated files that still points
+at what's being removed (e.g. `core/services/session_manager.dart`
+depends on `AuthEntity`, so removing the `auth` feature warns about it).
+This is a *warning*, not a block — `confirm` is the actual gate. When
+writing a new removal brick, exclude from that scan whatever files the
+brick's own `post_gen.dart` already auto-fixes — otherwise the warning
+is just noise about work that's about to happen anyway.
+
+## Verification workflow — do not skip this
+
+**Never run `mason make`/`build_runner`/`flutter pub get` directly
+against this repo's own tracked working tree when developing or testing
+a brick.** Copy the repo to a scratch temp directory first, run the brick
+there, verify, then discard the copy. This project's own scratch-copy
+history has caught real bugs (missing files, broken markers, stale
+caches) that only surfaced when tested this way.
+
+```sh
+robocopy "D:\path\to\this\repo" "C:\path\to\scratch\dir" //E //XD .git build .dart_tool //XF *.dill
+```
+
+Use `//E` (double slash) on Windows/Git Bash — a single `/E` gets mangled
+by MSYS path conversion into `E:/`. Verify the destination path landed
+correctly before trusting the copy (a wrong prefix can silently
+misdirect it).
+
+After copying, if the scratch copy's `.mason/bricks.json` was copied
+from this repo, it still points at absolute paths (this repo's real
+`bricks/` directory) rather than its own copy — **always** `rm -rf
+.mason mason-lock.json && mason get` in the scratch copy before running
+anything there. A brick that isn't found, or a var that mysteriously
+doesn't exist, is almost always this stale-cache problem, not a bug in
+the brick.
+
+Round-trip test any add/remove brick pair by running both in the same
+scratch copy and diffing the touched files against their pre-`add_*`
+state — they should be identical except for incidental blank-line
+differences from `dart format`. If they're not, something in the removal
+regex/marker logic is wrong.
+
+After verifying in scratch, run `flutter analyze --fatal-infos` and
+`flutter test` in the real repo as a final sanity check — this repo's CI
+runs analyze with `--fatal-infos`, so an info-level lint is a real
+failure here, not just a suggestion.
+
+## Line endings
+
+Files in this repo are CRLF (Windows/git `autocrlf`). Any brick hook
+that does plain string/regex matching against existing file content
+(not the marker-based `RegExp`/`multiLine` helpers, whose `$` already
+treats `\r\n` as a line terminator) needs to normalize CRLF -> LF before
+matching and convert back before writing, or the match silently fails
+against real files despite working in a mental model built on LF. See
+the `_RawFile` helper class duplicated across `add_firebase`,
+`remove_page`, `remove_feature`, and `remove_firebase`'s `hooks/post_gen.dart`.
+
+## Mason build cache
+
+`bricks/*/hooks/build/hooks/{pre_gen,post_gen}/*.dill` and
+`bricks/*/hooks/pubspec.lock` are committed (matches this repo's existing
+convention) — they're compiled hook caches that speed up `mason make`.
+They get new hashes and should be re-committed after editing a hook's
+`.dart` source. `.mason/bricks.json` also needs a refresh (`rm -rf
+.mason mason-lock.json && mason get`) after renaming/adding/removing a
+brick, since mason doesn't auto-prune stale entries on its own.
