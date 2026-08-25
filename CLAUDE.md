@@ -48,11 +48,37 @@ dart fix --apply
 # Mason scaffolding
 mason make create_feature      # full feature scaffold (data + domain + presentation + DI)
 mason make add_screen           # add screen to existing feature
+mason make remove_screen        # inverse of add_screen
+mason make remove_feature       # inverse of create_feature
+mason make add_firebase         # drop-in Firebase Auth alternative (not auto-activated)
+mason make remove_firebase      # inverse of add_firebase
 mason make flutter_architecture # generate full project folder structure from scratch
 mason make asset_generator      # regenerate asset constants after adding images/icons
 mason make export_generator     # regenerate barrel exports
 mason make add_constant         # add a constant to core/constants/
 ```
+
+**`bricks/create_feature` and `bricks/add_screen` generate slightly
+different shapes for an existing feature's datasource/repository**:
+`add_screen` matches the real hand-written `auth` feature (I-prefixed
+interfaces, `data/datasources/<feature>_remote_datasource/<feature>_remote_datasource.dart`),
+while `create_feature` generates a flat
+`data/datasources/remote_<feature>_datasource.dart` with different
+class names (no I-prefix on the repository interface, reversed word
+order on the datasource interface). This is a pre-existing inconsistency
+between the two bricks, not something recently introduced — worth fixing
+eventually, but `remove_screen`/`remove_feature` were built to tolerate
+either shape (discovering actual on-disk structure rather than assuming
+one specific naming) rather than silently picking a side.
+
+**`bricks/add_page`/`remove_page` don't exist on this branch** — this
+branch calls the concept "screen" (`add_screen`/`remove_screen`), not
+"page." Five stray, untracked, content-free `bricks/*/hooks/.dart_tool/`
+cache directories (`add_firebase`, `add_page`, `remove_feature`,
+`remove_firebase`, `remove_page`) were found and removed before building
+the real `remove_screen`/`remove_feature`/`add_firebase`/`remove_firebase`
+bricks — they were never in git, just leftover `mason new` scaffolding
+with no `brick.yaml` or hook source.
 
 ### Multi-environment builds
 ```bash
@@ -418,7 +444,7 @@ await uploadFile(url: ..., fieldName: 'avatar', filePath: '/path/file.jpg')
 await uploadMultipleFiles(url: ..., fieldName: 'files', filePaths: [...])
 ```
 
-`AuthInterceptor` auto-attaches `Bearer` token on every request (unless `useAppToken: true`). On 401 it clears the session.
+`AuthInterceptor` (`lib/core/networks/interceptors/auth_interceptor.dart`) only implements `onRequest` — it auto-attaches the `Bearer` token on every request (unless `useAppToken: true`, which injects a static app token instead). **It does not implement `onError`** — there is no automatic session-clear/logout on a 401 response anywhere in this codebase today. Don't assume 401 handling exists; if you need it, it has to be added.
 
 Set base URL in `lib/core/constants/api_endpoints.dart` → `static const baseUrl = '...'`.
 
