@@ -49,7 +49,7 @@ void _reportError(Object error, StackTrace? stack) {
     debugPrint('Uncaught error: $error');
     if (stack != null) debugPrint('$stack');
   }
-  // TODO: forward to a crash reporting service once one is added.
+
 }
 
 class MyApp extends StatelessWidget {
