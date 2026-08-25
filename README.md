@@ -497,9 +497,6 @@ mason make flutter_architecture
 # Generate asset constant classes from assets/ folder
 mason make asset_generator
 
-# Generate barrel export files
-mason make export_generator
-
 # Add a constant to core/constants/
 mason make add_constant
 ```

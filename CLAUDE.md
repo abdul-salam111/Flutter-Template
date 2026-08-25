@@ -278,7 +278,6 @@ first.
 | `add_firebase` | Adding Firebase Auth as a **drop-in alternative** to REST auth — implements the same `IAuthRepository` interface, maps to the same `UserSession` domain type. Does **not** activate itself (see below). | `confirm` |
 | `remove_firebase` | Undoing `add_firebase`. Refuses to run if Firebase is currently the active `IAuthRepository`. | `confirm` |
 | `asset_generator` | Regenerating asset path constants after adding files under `assets/`. | `project_name` |
-| `export_generator` | **Orphaned/unused** — regenerates `lib/app_exports.dart`, but nothing in the current codebase imports that file (everything uses per-feature `*_exports.dart` barrels instead, e.g. `auth_exports.dart`). Don't build new code assuming `app_exports.dart` is the barrel — `flutter_architecture` used to assume this and was fixed this session. |  `directory` |
 
 **`add_firebase` never flips `IAuthRepository` to
 `FirebaseAuthRepositoryImpl` itself** — that's a deliberate one-line

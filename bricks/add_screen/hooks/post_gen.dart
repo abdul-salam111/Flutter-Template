@@ -94,6 +94,9 @@ void _writeFile(String path, String content, Logger logger, String label) {
 String _viewTemplate(
         String screenClassName, String screenFileName, String featureFileName) =>
     '''import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../../../../../core/utils/utils_exports.dart';
+import '../../../../../core/widgets/widgets_exports.dart';
 import '../../../${featureFileName}_exports.dart';
 
 class ${screenClassName}View extends GetView<${screenClassName}ViewModel> {
@@ -121,7 +124,7 @@ class ${screenClassName}View extends GetView<${screenClassName}ViewModel> {
 
 String _viewmodelTemplate(
         String screenClassName, String screenFileName, String featureFileName) =>
-    '''import 'package:flutter/material.dart';
+    '''import 'package:get/get.dart';
 import '../../../${featureFileName}_exports.dart';
 
 class ${screenClassName}ViewModel extends GetxController {
@@ -146,7 +149,8 @@ class ${screenClassName}ViewModel extends GetxController {
 
 String _bindingTemplate(
         String screenClassName, String screenFileName, String featureFileName) =>
-    '''import '../../../${featureFileName}_exports.dart';
+    '''import 'package:get/get.dart';
+import '../../../${featureFileName}_exports.dart';
 
 class ${screenClassName}Binding extends Bindings {
   @override

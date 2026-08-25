@@ -1,9 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
+import 'package:flutter/foundation.dart';
+import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import 'auth_interceptor.dart';
-import 'prints.dart';
 
 Dio getDio() {
   final dio = Dio(
@@ -26,28 +26,19 @@ Dio getDio() {
   // Auth: injects Bearer token on every request, handles 401 globally
   dio.interceptors.add(AuthInterceptor());
 
-  // Logging
-  dio.interceptors.add(
-    InterceptorsWrapper(
-      onRequest: (options, handler) {
-        printValue(tag: 'API URL:', '${options.uri}');
-        printValue(tag: 'HEADER:', options.headers);
-        try {
-          printValue(tag: 'REQUEST BODY:', jsonEncode(options.data));
-        } catch (_) {}
-        handler.next(options);
-      },
-      onResponse: (response, handler) {
-        printValue(tag: 'API RESPONSE:', response.data);
-        handler.next(response);
-      },
-      onError: (e, handler) {
-        printValue(tag: 'STATUS CODE:', '${e.response?.statusCode ?? ""}');
-        printValue(tag: 'ERROR DATA:', '${e.response?.data ?? ""}');
-        handler.next(e);
-      },
-    ),
-  );
+  // Logging — debug builds only, so request/response bodies and the
+  // Authorization header never reach release-build device logs.
+  if (kDebugMode) {
+    dio.interceptors.add(
+      PrettyDioLogger(
+        requestHeader: true,
+        requestBody: true,
+        responseBody: true,
+        responseHeader: false,
+        compact: true,
+      ),
+    );
+  }
 
   return dio;
 }

@@ -1,6 +1,5 @@
 // Re-exports all core — auth feature files only need this one import
 
-
 // Domain
 export 'domain/repositories/i_auth_repository.dart';
 export 'domain/usecases/signin_usecase.dart';
@@ -15,3 +14,7 @@ export 'data/repository_impl/auth_repository_impl.dart';
 export 'presentation/signin/dependencies/signin_binding.dart';
 export 'presentation/signin/viewmodels/signin_viewmodel.dart';
 export 'presentation/signin/views/signin_view.dart';
+// Presentation — signup screen
+export 'presentation/signup/dependencies/signup_binding.dart';
+export 'presentation/signup/viewmodels/signup_viewmodel.dart';
+export 'presentation/signup/views/signup_view.dart';

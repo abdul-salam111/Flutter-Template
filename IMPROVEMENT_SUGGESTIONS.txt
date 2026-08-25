@@ -1,0 +1,79 @@
+TEMPLATE IMPROVEMENT SUGGESTIONS (clean_mvvm_getx)
+
+I looked through the whole template on 2026-08-25 and made a list of problems and ideas, sorted from most to least important. Each item says which file it's about, so you can go check it yourself.
+
+
+MUST FIX -- these make it look unfinished
+
+
+2. [DONE] The app logs your login token, and it doesn't turn off in release builds.
+In lib/core/networks/network_manager/injection_container.dart, every network request
+gets logged -- the full URL, all headers
+(including the Authorization: Bearer <token> header),
+the request body, and the response body. Most logging in this app only happens in debug mode,
+ but this one doesn't have that check. So even in a real release build sent to users,
+ this keeps logging tokens and personal data to the device's log, which someone could read.
+   What to do: only log this stuff in debug mode, or at least hide the token before logging it.
+   Fixed: replaced the custom logging interceptor with pretty_dio_logger, wrapped in
+   an `if (kDebugMode)` check, so nothing is logged at all in release builds. Also deleted
+   the now-unused lib/core/networks/network_manager/prints.dart helper.
+
+3. The README describes things that don't actually exist in the code.
+   - It mentions a test file (signin_viewmodel_test.dart) that isn't there.
+   - It lists a brick called add_constant that doesn't exist.
+   - It shows example code using "endpoint:" as a parameter name, but the real code uses "url:" instead.
+   - It explains how to set the API URL using --dart-define, but the code never actually reads that value -- it's just hardcoded.
+   What to do: either build the features the README promises (the --dart-define one is worth doing, see #4), or edit the README so it only describes what's actually there. A README that promises things that aren't real makes people trust the rest of it less.
+
+4. There's no way to set a different API URL for different environments. Right now the URL is hardcoded in one file. There's no .env file, no --dart-define support, nothing. So anyone using this template has to open the file and edit the URL by hand every time, and might accidentally commit their own personal/test URL by mistake.
+   What to do: read the URL using String.fromEnvironment('BASE_URL', defaultValue: '...'), and show people how to pass it in with --dart-define=BASE_URL=...
+
+
+IMPORTANT -- real gaps for something meant to be a solid starting point
+
+5. There are basically no tests. The only test file (test/widget_test.dart) is still the default one Flutter creates automatically -- it taps a "+" button that doesn't even exist in this app, so it's testing nothing real. There's also no testing helper library (like mocktail) installed, so there's nothing set up to help someone write a real test even if they wanted to.
+   What to do: add mocktail, and write a few real example tests for the one real feature this template has (signin) -- one for the usecase, one for the repository, one for the viewmodel. That also gives future bricks something to copy when generating new features.
+
+6. The CI pipeline is off by default, so it silently does nothing. In .github/workflows/ci.yml, all three jobs (checking code quality, running tests, building the app) only run if you go into GitHub Settings and manually turn on some variables. If someone doesn't know to do that, they'll think they have CI protecting them and they don't.
+   What to do: turn on the "analyze and test" job by default -- it's fast and catches real problems. Keep the app-building jobs optional since those need extra setup (signing certificates, etc).
+
+7. When your login expires, the app just logs you out -- it never tries to refresh your session. The app already stores a refreshToken, but nothing ever uses it. Right now, the moment a request gets a 401 (unauthorized) response, the user gets logged out immediately.
+   What to do: either build the refresh flow, or if that's meant to be left for people to build themselves, say so clearly in the docs so it doesn't look like a bug.
+
+8. Error messages shown to users can contain raw technical details. When something goes wrong that the app doesn't specifically expect, it wraps the raw error text and shows it directly to the user in a popup. That could expose confusing internal details (stack traces, plugin error text) to a regular user.
+   What to do: keep the raw error text for your own logs/debugging, but show the user a simple generic message instead.
+
+9. None of the code generators ("bricks") are tested. This template comes with 9 tools that generate code for you (add a screen, remove a feature, add Firebase login, etc). They all use pattern-matching and text editing to insert code into existing files, which is exactly the kind of thing that quietly breaks when someone edits it later. Right now nothing checks that these tools still work correctly -- no automated test runs them.
+   What to do: at minimum, add a CI check that runs each tool in a throwaway copy of the project and confirms the generated code still compiles cleanly. This matters more than #5 -- these generators are the main reason people would use this template in the first place.
+
+
+NICE TO HAVE -- cleanup and consistency
+
+10. The app has a translation library installed but doesn't use it. "intl" is listed as a dependency, but there are no translation files and no actual multi-language setup anywhere. Either add a small working example, or remove the dependency if it's not being used.
+
+11. The startup setup code has a hidden ordering requirement. In lib/core/app_dependencies.dart, one piece of setup code depends on an earlier line having already run. It works today, but if someone reorders those lines later (say, to tidy them up alphabetically), the app will break at runtime with no warning. A short comment explaining "this line must run after that one" would prevent that.
+
+12. [DONE] One of the code generators produces a file nothing uses. The export_generator tool creates a file called app_exports.dart, but nothing in the app actually imports it -- every feature uses its own separate file instead. Either make it actually useful, or remove it, since a tool that runs but produces something unused is confusing.
+   Fixed: removed the export_generator brick entirely (mason.yaml, bricks/export_generator/,
+   and its references in README.md and CLAUDE.md).
+
+13. No extra security like certificate pinning or automatic retries on failed network requests. This is a fair thing to leave out of a starter template, but it should be written down somewhere (like CLAUDE.md) so it's clearly a deliberate choice, not something people assume is already handled for them.
+
+
+MINOR POLISH
+
+14. Login tokens and simple settings (like dark mode on/off) are stored in the same secure storage. It's not unsafe, but it mixes "secret" data with "just a preference" data. A regular, non-secure storage for things like dark mode would be simpler and faster.
+
+15. If saving to secure storage fails once, the app wipes everything in it (including the user's active login) before trying again. Worth double-checking this is really the intended behavior, since it means a small, temporary glitch could log someone out.
+
+16. The theming setup (light/dark mode, colors, fonts) is solid -- no problems found here, just noting that it was checked.
+
+17. The optional Firebase login add-on is well designed -- it's not installed unless you ask for it, doesn't accidentally include any private config files, and can be fully removed again cleanly. No changes needed here.
+
+
+SUGGESTED ORDER TO TACKLE THESE
+
+1. Fix items 1-4 first -- these are the first things anyone new to the template will notice, and they make everything else look less trustworthy.
+2. Then items 5 and 9 -- add real tests, both for the example app and for the code generators. This gives the most protection for the least effort.
+3. Then item 6 -- turn on basic CI checks by default.
+4. Everything else can be done whenever there's time.
