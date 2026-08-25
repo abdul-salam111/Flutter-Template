@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'loading_indicator.dart';
 
 // ── DebouncedTextField ────────────────────────────────────────────────────────
 
@@ -300,29 +299,6 @@ class PlaceholderBox extends StatelessWidget {
   }
 }
 
-// ── LoadingOverlayStack (convenience wrapper using LoadingIndicator) ──────────
-
-class LoadingStack extends StatelessWidget {
-  final bool isLoading;
-  final Widget child;
-
-  const LoadingStack({
-    super.key,
-    required this.isLoading,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        child,
-        if (isLoading)
-          const ColoredBox(
-            color: Colors.black54,
-            child: Center(child: LoadingIndicator(size: 30)),
-          ),
-      ],
-    );
-  }
-}
+// LoadingStack was a duplicate of LoadingOverlay (state_widgets.dart) with
+// the same Stack+overlay behavior and no configurable overlayColor/
+// loadingWidget — use LoadingOverlay instead.

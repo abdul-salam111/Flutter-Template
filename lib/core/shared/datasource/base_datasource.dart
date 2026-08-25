@@ -1,5 +1,3 @@
-
-
 import '../../networks/networks_exports.dart';
 
 abstract class BaseRemoteDatasource {
@@ -7,150 +5,126 @@ abstract class BaseRemoteDatasource {
 
   const BaseRemoteDatasource({required this.dioHelper});
 
-  Future<T> post<T>({
-    required String url,
-    required Map<String, dynamic> body,
-    required T Function(dynamic json) parser,
-  }) async {
+  /// Wraps a raw Dio call so any non-[AppException] error is normalized
+  /// into one, matching what `BaseRepository.execute()` expects to catch.
+  Future<R> _wrap<R>(Future<R> Function() call) async {
     try {
-      final response = await dioHelper.postApi(url: url, requestBody: body);
-      return parser(response);
+      return await call();
     } on AppException {
       rethrow;
     } catch (e) {
       throw AppException(e.toString());
     }
+  }
+
+  Future<T> post<T>({
+    required String url,
+    required Map<String, dynamic> body,
+    required T Function(dynamic json) parser,
+  }) {
+    return _wrap(() async {
+      final response = await dioHelper.postApi(url: url, requestBody: body);
+      return parser(response);
+    });
   }
 
   Future<List<T>> postList<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic json) parser,
-  }) async {
-    try {
+  }) {
+    return _wrap(() async {
       final response = await dioHelper.postApi(url: url, requestBody: body);
       return (response as List).map((json) => parser(json)).toList();
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw AppException(e.toString());
-    }
+    });
   }
 
   Future<T> get<T>({
     required String url,
     required T Function(dynamic json) parser,
     Map<String, dynamic>? queryParameters,
-  }) async {
-    try {
+  }) {
+    return _wrap(() async {
       final response = await dioHelper.getApi(
         url: url,
         queryParameters: queryParameters,
       );
       return parser(response);
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw AppException(e.toString());
-    }
+    });
   }
 
   Future<List<T>> getList<T>({
     required String url,
     required T Function(dynamic json) parser,
     Map<String, dynamic>? queryParameters,
-  }) async {
-    try {
+  }) {
+    return _wrap(() async {
       final response = await dioHelper.getApi(
         url: url,
         queryParameters: queryParameters,
       );
       return (response as List).map((json) => parser(json)).toList();
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw AppException(e.toString());
-    }
+    });
   }
 
   Future<T> put<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic json) parser,
-  }) async {
-    try {
+  }) {
+    return _wrap(() async {
       final response = await dioHelper.putApi(url: url, requestBody: body);
       return parser(response);
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw AppException(e.toString());
-    }
+    });
   }
 
   Future<List<T>> putList<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic json) parser,
-  }) async {
-    try {
+  }) {
+    return _wrap(() async {
       final response = await dioHelper.putApi(url: url, requestBody: body);
       return (response as List).map((json) => parser(json)).toList();
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw AppException(e.toString());
-    }
+    });
   }
 
   Future<T> patch<T>({
     required String url,
     required Map<String, dynamic> body,
     required T Function(dynamic json) parser,
-  }) async {
-    try {
+  }) {
+    return _wrap(() async {
       final response = await dioHelper.patchApi(url: url, requestBody: body);
       return parser(response);
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw AppException(e.toString());
-    }
+    });
   }
 
   Future<T> delete<T>({
     required String url,
     required T Function(dynamic json) parser,
     Map<String, dynamic>? queryParameters,
-  }) async {
-    try {
+  }) {
+    return _wrap(() async {
       final response = await dioHelper.deleteApi(
         url: url,
         queryParameters: queryParameters,
       );
       return parser(response);
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw AppException(e.toString());
-    }
+    });
   }
 
   Future<List<T>> deleteList<T>({
     required String url,
     required T Function(dynamic json) parser,
     Map<String, dynamic>? queryParameters,
-  }) async {
-    try {
+  }) {
+    return _wrap(() async {
       final response = await dioHelper.deleteApi(
         url: url,
         queryParameters: queryParameters,
       );
       return (response as List).map((json) => parser(json)).toList();
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      throw AppException(e.toString());
-    }
+    });
   }
 }

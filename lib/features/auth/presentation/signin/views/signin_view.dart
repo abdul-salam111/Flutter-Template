@@ -17,7 +17,7 @@ class SigninView extends GetView<SigninViewModel> {
           child: Center(
             child: ListView(
               children: [
-                AppLogo(),
+                const AppLogo(),
                 const SizedBox(height: 20),
                 CustomTextFormField(
                   label: "Email",
@@ -47,7 +47,7 @@ class SigninView extends GetView<SigninViewModel> {
                 ),
               ],
             ),
-          ).paddingAll(16),
+          ).withPadding(const EdgeInsets.all(16)),
         ),
       ),
     );

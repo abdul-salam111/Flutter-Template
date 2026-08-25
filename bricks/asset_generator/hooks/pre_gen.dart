@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:mason/mason.dart';
 import 'package:path/path.dart' as path;
 
-void run(HookContext context) async {
+Future<void> run(HookContext context) async {
   final progress = context.logger.progress('Scanning assets');
   
   try {

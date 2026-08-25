@@ -61,23 +61,16 @@ extension StringExtensions on String {
   // Check if the string is empty or blank
   bool get isNullOrEmpty => trim().isEmpty;
 
-  // Check if the string contains only numbers
-  bool get isNumeric {
-    final numericRegex = RegExp(r'^-?[0-9]+$');
-    return numericRegex.hasMatch(this);
-  }
-
   // Capitalize the first letter of the string
   String get capitalize {
     if (isEmpty) return this;
     return this[0].toUpperCase() + substring(1);
   }
 
-  // Convert the string to a double (returns null if invalid)
-  double? get toDoubleOrNull => double.tryParse(this);
-
-  // Convert the string to an int (returns null if invalid)
-  int? get toIntOrNull => int.tryParse(this);
+  // isNumeric lives on StringValidationExtensions (validators.dart);
+  // toIntOrNull/toDoubleOrNull live on StringToNumber (currency_utils.dart)
+  // — kept in one place each to avoid an ambiguous-extension-member error
+  // when both are in scope via utils_exports.dart.
 
   // Truncate the string to a specific length and add an ellipsis
   String truncate(int maxLength) {

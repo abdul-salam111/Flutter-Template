@@ -15,7 +15,7 @@ class CustomButton extends StatelessWidget {
   final double iconSize;
   final Color iconColor;
   final bool isLoading;
-  final int fontsize;
+  final double fontSize;
   final Size size;
 
   const CustomButton({
@@ -26,7 +26,7 @@ class CustomButton extends StatelessWidget {
     this.textColor = Colors.white,
     this.radius = 50.0,
     this.padding = 0.0,
-    this.fontsize = 16,
+    this.fontSize = 16,
     this.elevation = 4.0,
     this.icon,
     this.iconSize = 24.0,
@@ -60,7 +60,7 @@ class CustomButton extends StatelessWidget {
                   text,
                   style: GoogleFonts.roboto(
                     color: textColor,
-                    fontSize: fontsize.toDouble(),
+                    fontSize: fontSize,
                     fontWeight: FontWeight.bold,
                   ),
                 ),

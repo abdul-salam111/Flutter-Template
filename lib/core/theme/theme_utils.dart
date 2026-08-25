@@ -1,4 +1,3 @@
-// lib/core/theme/theme_extensions.dart
 import 'package:flutter/material.dart';
 
 import 'colors.dart';

@@ -389,7 +389,7 @@ class ${className}View extends GetView<${className}ViewModel> {
               isLoading: controller.isLoading.value,
             ),
           ),
-        ).paddingAll(16),
+        ).withPadding(const EdgeInsets.all(16)),
       ),
     );
   }

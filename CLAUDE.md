@@ -209,7 +209,7 @@ whether one already exists. `lib/core/utils/utils_exports.dart` and
 (`LoadingOverlay`, `EmptyStateWidget`, `ErrorStateWidget`,
 `ShimmerLoading`), `ui_helpers.dart` (`DebouncedTextField`,
 `DividerWithText`, `CardWrapper`, `ScrollToHide`, `PullToRefreshWrapper`,
-`StatusBarColor`, `GradientContainer`, `PlaceholderBox`, `LoadingStack`),
+`StatusBarColor`, `GradientContainer`, `PlaceholderBox`),
 `builders.dart` (`AsyncBuilder<T>`, `StreamBuilderWrapper<T>`,
 `ResponsiveBuilder`, `AnimatedVisibility`). Use these for any new screen
 instead of raw `ElevatedButton`/`TextField`/`AppBar`.
@@ -351,11 +351,21 @@ anyway (a real bug this session hit and fixed).
 
 ## Known gotchas
 
-- **No `.paddingAll()` extension exists.** Both the hand-written
-  `signin_view.dart` and, until this session, `add_screen`/
-  `flutter_architecture`'s generated templates called it anyway — use
-  `.withPadding(const EdgeInsets.all(16))` (from `WidgetExtensions`) in
-  any new code.
+- **`.paddingAll()` does exist, but don't use it.** It's not from this
+  app's own code — it's `package:get`'s own `Widget` extension
+  (`get_utils/src/extensions/widget_extensions.dart`), silently in scope
+  anywhere `package:get/get.dart` is imported or re-exported (every
+  `_exports.dart` barrel `create_feature`/`flutter_architecture` generate
+  does `export 'package:get/get.dart';`). That's why `signin_view.dart`
+  and `create_feature`'s generated views compiled fine while calling it —
+  a genuinely confusing thing to debug the first time you hit it, since
+  there is no `.paddingAll()` anywhere in this app's own source. This
+  codebase standardizes on `.withPadding(const EdgeInsets.all(16))`
+  (from `WidgetExtensions`, `widget_utils.dart`) instead, since it takes
+  arbitrary `EdgeInsets` (not just uniform padding) and doesn't leave a
+  reader wondering which package a call came from. Use `.withPadding()`
+  in any new code — all brick templates and the hand-written `signin`/
+  `signup` views were fixed to do this.
 - **Each screen's `Bindings` independently registers its own
   dependencies**, tied to its own `GetPage`. A feature with multiple
   screens (e.g. a shared `DataSource`/`Repository` used by more than
