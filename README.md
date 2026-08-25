@@ -512,8 +512,8 @@ Mason bricks generate boilerplate so you write only business logic.
 # Scaffold a full clean-arch feature (data + domain + presentation + binding)
 mason make create_feature
 
-# Add a new screen to an existing feature
-mason make add_screen
+# Add a new page to an existing feature
+mason make add_page
 
 # Generate project folder structure from scratch
 mason make flutter_architecture
@@ -716,7 +716,7 @@ After cloning and renaming:
 - [ ] Set API base URL in `lib/core/constants/api_endpoints.dart`
 - [ ] Replace `assets/icons/logo.png` with your app logo
 - [ ] Update brand colors in `lib/core/theme/colors.dart`
-- [ ] Add features with `mason make create_feature` or screens with `mason make add_screen`
+- [ ] Add features with `mason make create_feature` or pages with `mason make add_page`
 - [ ] Run `mason make asset_generator` after adding new assets
 - [ ] Write unit tests for each use case and ViewModel
 - [ ] Set up CI/CD (GitHub Actions recommended)

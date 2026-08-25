@@ -1,4 +1,4 @@
-name: add_screen
+name: add_page
 
 environment:
   sdk: ">=2.12.0 <4.0.0"

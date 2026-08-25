@@ -186,10 +186,12 @@ whether one already exists. `lib/core/utils/utils_exports.dart` and
   `intrinsicHeight`, `intrinsicWidth`, `absorbPointer`, `ignorePointer`,
   `withSlideAnimation`, `withScaleAnimation`, `withRotationAnimation`,
   `container`, `color`. **There is no `.paddingAll()` anywhere in this
-  codebase** — use `.withPadding(const EdgeInsets.all(16))` instead (see
-  gotcha below; the hand-written `signin_view.dart` and, until this
-  session, `add_screen`/`flutter_architecture`'s generated templates all
-  called a `.paddingAll()` that doesn't exist).
+  app's own source** — use `.withPadding(const EdgeInsets.all(16))`
+  instead (see gotcha below; `.paddingAll()` compiles anyway because it's
+  a `package:get` extension, not this app's — a genuinely confusing thing
+  to hit the first time, since the hand-written `signin_view.dart` and,
+  until this session, `add_screen`/`create_feature`/`flutter_architecture`'s
+  generated templates all called it).
 - **`apptoast_utils.dart`** — `AppToastsUtils` (static; already what
   `executeUseCase` calls on failure — don't add a second toast
   mechanism): `show`, `showSuccess/showError/showWarning/showInfo`,
@@ -298,7 +300,7 @@ classes for protecting/gatekeeping routes — neither is attached to any
 Before this, the only auth check in the whole app was the one-time
 `SplashServices.checkLoginStatus()` run at launch — nothing re-checked
 auth state on direct/deep-link navigation to a route added later. Any
-new protected screen (via `create_feature`/`add_screen`) should get
+new protected screen (via `create_feature`/`add_page`) should get
 `AuthMiddleware` attached explicitly; the bricks do not do this for you
 automatically, since they can't know which screens should be protected.
 
@@ -312,17 +314,18 @@ gotcha below).
 
 All defined in `mason.yaml`, source in `bricks/`. Run `mason get` once
 per clone (or after editing any brick, or after `mason.yaml` changes)
-before `mason make`. `add_screen` existed in `bricks/` but was **not
-registered in `mason.yaml`** until this session — if a brick directory
-exists but `mason make <name>` says it's not found, check `mason.yaml`
-first.
+before `mason make`. `add_page` (originally named `add_screen`, renamed
+for consistency — see gotcha below) existed in `bricks/` but was **not
+registered in `mason.yaml`** until an earlier session — if a brick
+directory exists but `mason make <name>` says it's not found, check
+`mason.yaml` first.
 
 | Brick | Use when | Vars |
 |---|---|---|
 | `flutter_architecture` | Bootstrapping this template's structure + the `signin` example feature into a brand-new/empty project. Refuses to run if `lib/features` already has a feature (fixed this session — it used to unconditionally overwrite `route_names.dart`/`routes.dart`). | none |
 | `create_feature` | Adding a brand-new feature module (own data/domain/presentation). | `page_name` (feature name, despite the var name) |
-| `add_screen` | Adding another screen to a feature that already exists. | `feature_name`, `screen_name` |
-| `remove_screen` | Deleting one screen and its `route_names.dart`/`routes.dart`/barrel-export wiring. Inverse of `add_screen`. | `feature_name`, `screen_name`, `confirm` |
+| `add_page` | Adding another screen to a feature that already exists. | `feature_name`, `screen_name` |
+| `remove_page` | Deleting one screen and its `route_names.dart`/`routes.dart`/barrel-export wiring. Inverse of `add_page`. | `feature_name`, `screen_name`, `confirm` |
 | `remove_feature` | Deleting an entire feature module — discovers every screen under `presentation/*/` (not just the feature's original one) and removes each one's wiring before deleting the directory. Inverse of `create_feature`. | `feature_name`, `confirm` |
 | `add_firebase` | Adding Firebase Auth as a **drop-in alternative** to REST auth — implements the same `IAuthRepository` interface, maps to the same `UserSession` domain type. Does **not** activate itself (see below). | `confirm` |
 | `remove_firebase` | Undoing `add_firebase`. Refuses to run if Firebase is currently the active `IAuthRepository`. | `confirm` |
@@ -366,6 +369,14 @@ anyway (a real bug this session hit and fixed).
   reader wondering which package a call came from. Use `.withPadding()`
   in any new code — all brick templates and the hand-written `signin`/
   `signup` views were fixed to do this.
+- **`add_screen`/`remove_screen` were renamed to `add_page`/`remove_page`**
+  for consistency with `create_feature`'s own `page_name` var and with
+  the sibling `clean_mvvm_provider` branch's naming. Only the brick
+  identity (directory, `brick.yaml` name, `mason.yaml` key, and
+  user-facing console/prompt text) changed — the `feature_name`/
+  `screen_name` vars and internal identifiers (`screenFileName`, etc.)
+  were left as-is, since renaming those has no functional value and
+  would have meant touching far more of each hook for no real benefit.
 - **Each screen's `Bindings` independently registers its own
   dependencies**, tied to its own `GetPage`. A feature with multiple
   screens (e.g. a shared `DataSource`/`Repository` used by more than
@@ -441,7 +452,7 @@ Files in this repo are CRLF (Windows/git `autocrlf`). Any brick hook
 that does plain string/regex matching against existing file content
 needs to normalize CRLF -> LF before matching and convert back before
 writing, or the match silently fails against real files. See the
-`_RawFile` helper class in `add_firebase`/`remove_screen`/
+`_RawFile` helper class in `add_firebase`/`remove_page`/
 `remove_feature`/`remove_firebase`'s `hooks/post_gen.dart`.
 
 ## Mason build cache

@@ -2,11 +2,11 @@ import 'dart:io';
 import 'package:mason/mason.dart';
 
 // The inverse of create_feature's (and, for any screens added afterward,
-// add_screen's) post_gen.dart. Rather than only removing the one route
+// add_page's) post_gen.dart. Rather than only removing the one route
 // named after the feature itself, this discovers EVERY screen the
 // feature contains by listing lib/features/<name>/presentation/*/ — each
 // subfolder is one screen, whether it's the feature's original screen
-// from create_feature or one added later via add_screen — and removes
+// from create_feature or one added later via add_page — and removes
 // each one's route_names.dart/routes.dart wiring before deleting the
 // whole feature directory (which makes cleaning up the feature's own
 // barrel export moot — it goes away with the directory).
@@ -58,7 +58,7 @@ class _Screen {
 }
 
 /// Lists `lib/features/<name>/presentation/*/` — each subfolder is one
-/// screen (create_feature's own screen, or one add_screen added later).
+/// screen (create_feature's own screen, or one add_page added later).
 List<_Screen> _discoverScreens(Directory featureDir) {
   final presentationDir = Directory('${featureDir.path}/presentation');
   if (!presentationDir.existsSync()) return const [];
@@ -74,7 +74,7 @@ List<_Screen> _discoverScreens(Directory featureDir) {
 }
 
 // ------------------------------------------------------------------
-// 🧩 REMOVE ONE SCREEN'S ROUTES (same shapes as remove_screen)
+// 🧩 REMOVE ONE SCREEN'S ROUTES (same shapes as remove_page)
 // ------------------------------------------------------------------
 List<File> _removeScreenRoutes(
   Directory libDir,

@@ -7,11 +7,11 @@ not just the one screen `create_feature` originally generated.
 
 It works this out by listing `lib/features/<name>/presentation/*/` —
 each subfolder is one screen, whether it's the feature's original screen
-or one added later via `add_screen` — and removing each one's routing
+or one added later via `add_page` — and removing each one's routing
 wiring before deleting the feature directory itself.
 
 To delete just one screen from a feature that should otherwise stay, use
-`remove_screen` instead.
+`remove_page` instead.
 
 ## Safety
 

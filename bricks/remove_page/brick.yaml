@@ -1,6 +1,6 @@
-name: remove_screen
+name: remove_page
 description: >-
-  The inverse of add_screen — permanently deletes a screen (view,
+  The inverse of add_page — permanently deletes a page (view,
   viewmodel, binding) from an existing feature, and removes its
   route_names.dart/routes.dart/barrel-export wiring. Does not touch the
   feature's data/domain layer. For deleting an entire feature module, use

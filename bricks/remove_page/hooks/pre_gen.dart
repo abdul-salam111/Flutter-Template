@@ -27,7 +27,7 @@ Future<void> run(HookContext context) async {
   if (!screenDir.existsSync()) {
     logger.err(
       '❌ ${screenDir.path} doesn\'t exist — nothing to remove. Check the '
-      'feature/screen names (e.g. `mason make remove_screen --feature_name '
+      'feature/screen names (e.g. `mason make remove_page --feature_name '
       'auth --screen_name forgot_password`).',
     );
     exit(1);
@@ -75,7 +75,7 @@ Future<void> run(HookContext context) async {
   }
 }
 
-// Matches add_screen's own case-conversion helpers exactly, so removal
+// Matches add_page's own case-conversion helpers exactly, so removal
 // derives the same identifiers/paths that brick generated.
 String _toPascalCase(String text) => text
     .split('_')

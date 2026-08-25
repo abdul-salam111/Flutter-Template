@@ -3,8 +3,8 @@ description: >-
   The inverse of create_feature — permanently deletes an entire feature
   module (lib/features/<name>/, including every screen it contains) and
   removes all of its route_names/routes.dart wiring, including wiring
-  added later by add_screen for any extra screens. For deleting just one
-  screen from a feature that should otherwise stay, use remove_screen
+  added later by add_page for any extra screens. For deleting just one
+  screen from a feature that should otherwise stay, use remove_page
   instead.
 version: 0.1.0
 environment:

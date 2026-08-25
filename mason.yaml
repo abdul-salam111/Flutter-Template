@@ -3,10 +3,10 @@ bricks:
     path: "bricks\\flutter_architecture"
   create_feature:
     path: "bricks\\create_feature"
-  add_screen:
-    path: "bricks\\add_screen"
-  remove_screen:
-    path: "bricks\\remove_screen"
+  add_page:
+    path: "bricks\\add_page"
+  remove_page:
+    path: "bricks\\remove_page"
   remove_feature:
     path: "bricks\\remove_feature"
   add_firebase:

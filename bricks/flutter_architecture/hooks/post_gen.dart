@@ -11,7 +11,7 @@ Future<void> run(HookContext context) async {
   // This brick always scaffolds the same hardcoded "signin" example into
   // a brand-new/empty project — it is not safe to run against a project
   // that already has a Clean Architecture feature, since (unlike
-  // create_feature/add_screen) its route-file writes used to be
+  // create_feature/add_page) its route-file writes used to be
   // unconditional overwrites. Refuse rather than risk clobbering
   // route_names.dart/routes.dart content that already exists. For adding
   // further features once a project has this structure, use
@@ -209,9 +209,9 @@ void _createCleanFeature(Directory libDir, Logger logger) {
   ];
   final domainFolders = ['repositories', 'usecases', 'entities'];
   // Nested under presentation/$featureName/, matching create_feature's
-  // and add_screen's shape — NOT flat presentation/{views,viewmodels,...}
-  // — so a screen added later via add_screen (or removed via
-  // remove_screen/remove_feature, which discover screens by listing
+  // and add_page's shape — NOT flat presentation/{views,viewmodels,...}
+  // — so a screen added later via add_page (or removed via
+  // remove_page/remove_feature, which discover screens by listing
   // presentation/*/) sees a consistent shape.
   final presentationFolders = ['views', 'widgets', 'viewmodels', 'dependencies'];
 
@@ -605,7 +605,7 @@ class SigninRepositoryImpl extends BaseRepository implements ISigninRepository {
 //
 // Identical to create_feature's own _updateRoutes/_updateRouteNames/
 // _updateRoutesFile/_addImport — duplicated here the same way
-// create_feature/add_screen already duplicate this logic between each
+// create_feature/add_page already duplicate this logic between each
 // other, since each brick's hooks are an isolated package. Reusing the
 // exact same splicing logic (rather than the old unconditional
 // File.writeAsStringSync overwrite this function used to do) means this

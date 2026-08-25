@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:mason/mason.dart';
 
-// The inverse of add_screen's post_gen.dart. This branch has no
-// GENERATED_..._START/END markers — add_screen wires a new screen into
+// The inverse of add_page's post_gen.dart. This branch has no
+// GENERATED_..._START/END markers — add_page wires a new page into
 // route_names.dart/routes.dart/the feature's barrel export via literal
 // substring matches and bracket-depth splicing, so removal mirrors that
 // exact shape rather than relying on any anchor comment.
@@ -44,7 +44,7 @@ Future<void> run(HookContext context) async {
     logger.success('🗑️  Deleted: ${_rel(screenDir.path)}');
   }
 
-  logger.success('\n✅ $screenClassName screen removed.');
+  logger.success('\n✅ $screenClassName page removed.');
 }
 
 String _rel(String path) => path.replaceAll('\\', '/');
@@ -143,8 +143,8 @@ List<File> _removeScreenExports(
   );
   if (!exportsFile.existsSync()) return const [];
 
-  // Exact block add_screen's _updateFeatureExports() appends — see
-  // bricks/add_screen/hooks/post_gen.dart.
+  // Exact block add_page's _updateFeatureExports() appends — see
+  // bricks/add_page/hooks/post_gen.dart.
   final block =
       '\n// Presentation — $screenFileName screen\n'
       "export 'presentation/$screenFileName/dependencies/${screenFileName}_binding.dart';\n"
@@ -195,7 +195,7 @@ String? _removeLineWithText(String content, String text) {
 
 /// Removes a `GetPage(...)` block whose builder constructs
 /// `const <className>View()`, regardless of what its `name` route
-/// constant is called — mirrors add_screen's own generated shape:
+/// constant is called — mirrors add_page's own generated shape:
 /// ```
 ///     GetPage(
 ///       name: RouteNames.x,

@@ -7,7 +7,7 @@ Future<void> run(HookContext context) async {
   final featureName =
       context.vars['feature_name'] ?? logger.prompt('Feature name:');
   final screenName =
-      context.vars['screen_name'] ?? logger.prompt('New screen name:');
+      context.vars['screen_name'] ?? logger.prompt('New page name:');
 
   final featureFileName = _toSnakeCase(featureName);
   final screenFileName = _toSnakeCase(screenName);
@@ -24,7 +24,7 @@ Future<void> run(HookContext context) async {
   }
 
   logger.info(
-      '\n📦 Adding screen "$screenName" to feature "$featureName"\n');
+      '\n📦 Adding page "$screenName" to feature "$featureName"\n');
 
   // 1. Create folder skeleton for the new screen
   final screenBase =
@@ -75,7 +75,7 @@ Future<void> run(HookContext context) async {
   );
 
   logger.success(
-      '\n✅ Screen $screenClassName added to $featureFileName feature!');
+      '\n✅ Page $screenClassName added to $featureFileName feature!');
 }
 
 void _writeFile(String path, String content, Logger logger, String label) {

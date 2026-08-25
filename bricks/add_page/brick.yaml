@@ -1,5 +1,5 @@
-name: add_screen
-description: Add a new screen (view + viewmodel + binding) to an existing feature
+name: add_page
+description: Add a new page (view + viewmodel + binding) to an existing feature
 version: 0.1.0+1
 
 vars:
