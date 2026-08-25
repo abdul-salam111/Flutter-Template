@@ -27,9 +27,8 @@ void main() {
       if (!kDebugMode) {
         // Release builds: show a generic message instead of the red
         // "Error" screen when a widget fails to build.
-        ErrorWidget.builder = (details) => const Material(
-              child: Center(child: Text('Something went wrong.')),
-            );
+        ErrorWidget.builder = (details) =>
+            const Material(child: Center(child: Text('Something went wrong.')));
       }
 
       await AppBindings().dependencies();
@@ -49,7 +48,6 @@ void _reportError(Object error, StackTrace? stack) {
     debugPrint('Uncaught error: $error');
     if (stack != null) debugPrint('$stack');
   }
-  // TODO: forward to a crash reporting service once one is added.
 }
 
 class MyApp extends StatelessWidget {
