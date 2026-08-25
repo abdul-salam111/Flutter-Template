@@ -1,11 +1,12 @@
 import '../../../../../core/constants/const_exports.dart';
 import '../../../../../core/shared/shared_exports.dart';
 import '../../models/request_models/login_user_by_id/login_user_by_id.dart';
+import '../../models/request_models/signup_user/signup_user.dart';
 import '../../models/response_models/user_token/user_token.dart';
 
 abstract interface class IAuthRemoteDatasource {
   Future<UserToken> loginUserById({required LoginUserById loginUserById});
-  Future<dynamic> signup();
+  Future<UserToken> signup({required SignupUser signupUser});
 }
 
 class AuthRemoteDatasourceImpl extends BaseRemoteDatasource
@@ -24,8 +25,11 @@ class AuthRemoteDatasourceImpl extends BaseRemoteDatasource
   }
 
   @override
-  Future<dynamic> signup() async {
-    // TODO: implement signup API call
-    throw UnimplementedError('signup not implemented');
+  Future<UserToken> signup({required SignupUser signupUser}) async {
+    return post(
+      url: ApiEndPoints.signupUser,
+      parser: (json) => UserToken.fromJson(json as Map<String, dynamic>),
+      body: signupUser.toJson(),
+    );
   }
 }

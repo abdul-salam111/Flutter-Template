@@ -22,6 +22,16 @@ class AppConstants {
   static const String enterYourPassword = 'Enter your password';
   static const String email = 'Email';
   static const String password = 'Password';
+  static const String signUpBtn = 'Sign Up';
+  static const String signUp = 'Sign Up';
+  static const String youHaveSignedUpSuccessfully =
+      'You have signed up successfully!';
+  static const String name = 'Name';
+  static const String enterYourName = 'Enter your name';
+  static const String confirmPassword = 'Confirm Password';
+  static const String enterYourConfirmPassword = 'Re-enter your password';
+  static const String alreadyHaveAnAccount = 'Already have an account?';
+  static const String dontHaveAnAccount = "Don't have an account?";
 
   // ─── Storage Keys ─────────────────────────────────────
   static const String keyLoggedIn     = 'loggedIn';

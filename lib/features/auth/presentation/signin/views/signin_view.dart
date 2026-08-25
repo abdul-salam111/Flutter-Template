@@ -4,6 +4,7 @@ import '../../../../../core/shared/shared_exports.dart';
 import '../../../../../core/di/di_exports.dart';
 import '../../../../../core/widgets/widgets_exports.dart';
 import '../../../../../core/utils/utils_exports.dart';
+import '../../../../../routes/routes_exports.dart';
 import '../blocs/signin_bloc.dart';
 import '../blocs/signin_event.dart';
 import '../blocs/signin_state.dart';
@@ -110,6 +111,11 @@ class _SignInBodyState extends State<_SignInBody> {
                           radius: 10,
                         );
                       },
+                    ),
+                    heightBox(16),
+                    CustomButton.text(
+                      label: AppConstants.dontHaveAnAccount,
+                      onPressed: () => context.go(RoutePaths.signup),
                     ),
                   ],
                 ),

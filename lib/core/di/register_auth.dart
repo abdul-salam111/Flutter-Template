@@ -16,7 +16,11 @@ Future<void> registerAuth() async {
   sl.registerLazySingleton<SignInUsecase>(
     () => SignInUsecase(repository: sl()),
   );
+  sl.registerLazySingleton<SignupUsecase>(
+    () => SignupUsecase(repository: sl()),
+  );
 
   // BLoC — factory so each screen gets a fresh instance
   sl.registerFactory<SignInBloc>(() => SignInBloc(signinUsecase: sl()));
+  sl.registerFactory<SignupBloc>(() => SignupBloc(signupUsecase: sl()));
 }

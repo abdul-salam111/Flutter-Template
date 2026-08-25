@@ -8,7 +8,7 @@ import 'route_paths.dart';
 
 
 /// Routes that do not require the user to be authenticated.
-const _publicRoutes = {RoutePaths.splash, RoutePaths.signin};
+const _publicRoutes = {RoutePaths.splash, RoutePaths.signin, RoutePaths.signup};
 
 class AppRoutes {
   static final GoRouter router = GoRouter(
@@ -38,7 +38,11 @@ class AppRoutes {
         name: RouteNames.signin,
         builder: (context, state) => const SignInView(),
       ),
-     
+      GoRoute(
+        path: RoutePaths.signup,
+        name: RouteNames.signup,
+        builder: (context, state) => const SignUpView(),
+      ),
     ],
   );
 }
