@@ -346,6 +346,30 @@ To add a new route:
 1. Add the path constant to `lib/routes/route_names.dart`
 2. Add a `GetPage` entry to `lib/routes/routes.dart` with its `Binding`
 
+### Route guards
+
+`lib/core/middlewares/auth_middleware.dart` has two `GetMiddleware`s you
+can attach to a `GetPage` to gate access — neither is wired up by
+default:
+
+```dart
+// Requires a signed-in user; redirects to signin otherwise.
+GetPage(
+  name: RouteNames.home,
+  page: () => const HomeView(),
+  binding: HomeBinding(),
+  middlewares: [AuthMiddleware()],
+),
+
+// Redirects an already-signed-in user away from a guest-only screen.
+GetPage(
+  name: RouteNames.signin,
+  page: () => const SigninView(),
+  binding: SigninBinding(),
+  middlewares: [GuestMiddleware(redirectTo: RouteNames.home)],
+),
+```
+
 ---
 
 ## State Management (GetX ViewModels)

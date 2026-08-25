@@ -264,6 +264,33 @@ brick's hook directly:
   Firebase Auth infra is genuinely global/app-wide, same category as
   what's already there.
 
+### Route guards ("guard zones")
+
+`lib/core/middlewares/auth_middleware.dart` provides two `GetMiddleware`
+classes for protecting/gatekeeping routes — neither is attached to any
+`GetPage` by default:
+
+- **`AuthMiddleware`** — redirects to `RouteNames.signin` if
+  `SessionController.instance.isLoggedIn` is false. Attach to any route
+  that requires a signed-in user: `GetPage(..., middlewares:
+  [AuthMiddleware()])`.
+- **`GuestMiddleware`** — the inverse; redirects an already-logged-in
+  user away from a guest-only route (signin/signup) to a
+  `redirectTo` route you supply. **Not wired onto `signin`/`signup`
+  today** because there is no authenticated landing route yet to send
+  users to (see the TODO in `SplashServices.checkLoginStatus()`,
+  `lib/core/services/splash_services.dart`) — attaching it with nowhere
+  valid to redirect to would risk a redirect loop with splash. Wire it
+  up once you add a real home/dashboard route:
+  `GetPage(..., middlewares: [GuestMiddleware(redirectTo: RouteNames.home)])`.
+
+Before this, the only auth check in the whole app was the one-time
+`SplashServices.checkLoginStatus()` run at launch — nothing re-checked
+auth state on direct/deep-link navigation to a route added later. Any
+new protected screen (via `create_feature`/`add_screen`) should get
+`AuthMiddleware` attached explicitly; the bricks do not do this for you
+automatically, since they can't know which screens should be protected.
+
 **Any new brick must follow this same anchored-splice approach** (find a
 known-stable literal line/pattern, insert relative to it, fail loudly if
 not found) — do not assume markers exist, and do not blindly overwrite a

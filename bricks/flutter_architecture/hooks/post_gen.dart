@@ -292,6 +292,7 @@ export '../../core/constants/constants_exports.dart';
 export '../../core/services/services_exports.dart';
 export '../../core/theme/theme_exports.dart';
 export '../../core/local_storage/local_storage_exports.dart';
+export '../../core/middlewares/middlewares_exports.dart';
 ''');
   logger.success('📋 Created: ${featureName}_exports.dart');
 }
