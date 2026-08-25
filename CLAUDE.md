@@ -70,6 +70,17 @@ server/validation text a user should see in `message` — route anything
 that could contain stack internals or plugin error text through a
 debug-only field instead, the same way `UnknownFailure` does.
 
+**Global error handling** (`lib/main.dart`): `main()` wraps everything in
+`runZonedGuarded`, sets `FlutterError.onError` (framework build/layout/
+paint errors) and `PlatformDispatcher.instance.onError` (everything
+else, e.g. an un-awaited `Future` that throws), and — release builds
+only — replaces `ErrorWidget.builder` with a generic "Something went
+wrong" widget instead of the default red error screen. All three funnel
+into one `_reportError()` function in `main.dart`, which currently just
+`debugPrint`s in debug builds. That's the single place to wire in a
+crash reporter (Crashlytics, Sentry, ...) later — don't scatter error
+reporting calls elsewhere.
+
 `executeUseCase` (`lib/core/utils/usecase_executor.dart`, re-exported via
 `execute_usecase.dart`) is what ViewModels call — not a mixin like the
 provider branch's `UseCaseExecutor`, a plain top-level function:
