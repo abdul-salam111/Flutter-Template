@@ -1,547 +1,386 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Persistent context for AI agents working in this repo. Read this before
+exploring the codebase from scratch — it saves re-deriving conventions
+that aren't obvious from the code alone. This is the `clean_mvvm_getx`
+branch — a sibling `clean_mvvm_provider` branch exists using a different
+stack (Provider + a custom `Result<T>` type instead of GetX + `Either`);
+don't assume anything from one applies to the other without checking.
 
-> **Role:** Senior Flutter developer, architect, and team lead.
+## What this project is
 
----
+A Flutter Clean Architecture + GetX + fpdart starter template. It is not
+itself an app — `lib/features/auth` (screen: `signin`) is the one
+concrete example feature, everything else gets scaffolded per-project via
+Mason bricks (see below). If you're asked to "add a feature" or "add a
+screen," check first whether a brick already does it — don't hand-write
+what a brick would generate.
 
-## 1. STACK
+## Architecture rules
 
-| Concern | Library |
-|---|---|
-| Architecture | Clean Architecture (Domain / Data / Presentation) |
-| State & DI & Nav | GetX (`GetxController`, `Bindings`, `Get.toNamed`) |
-| HTTP | Dio via `DioHelper` wrapper |
-| Models | Freezed + json_serializable |
-| Error handling | fpdart `Either<Failure, T>` |
-| Storage | `flutter_secure_storage` via `LocalStorage` singleton |
-| Scaffold | Mason CLI bricks |
-
----
-
-## 2. COMMANDS
-
-```bash
-# Run
-flutter run
-
-# Lint
-flutter analyze
-
-# Tests
-flutter test
-flutter test test/unit/features/auth/domain/signin_usecase_test.dart  # single file
-
-# Code generation (Freezed models)
-dart run build_runner build --delete-conflicting-outputs
-dart run build_runner watch --delete-conflicting-outputs
-
-# Mason scaffolding
-mason make create_feature      # full feature scaffold
-mason make add_screen           # add screen to existing feature
-mason make asset_generator      # regenerate asset constants after adding images/icons
-mason make export_generator     # regenerate barrel exports
-mason make add_constant         # add a constant to core/constants/
-mason make flutter_architecture # scaffold the full core architecture from scratch
-```
-
----
-
-## 3. DIRECTORY STRUCTURE
+Every feature under `lib/features/<name>/` follows the same layering:
 
 ```
-lib/
-├── main.dart                         # Entry: AppBindings.dependencies() then GetMaterialApp
-├── core/
-│   ├── app_dependencies.dart         # AppBindings — global DI (Dio, Session, Theme, FilePicker)
-│   ├── constants/                    # API endpoints, app constants, generated icons/images
-│   ├── error/failures.dart           # Sealed Failure hierarchy (domain-only, no imports)
-│   ├── local_storage/storage.dart    # LocalStorage singleton + StorageKeys
-│   ├── networks/                     # DioHelper, interceptors, AppException types, exception_mapper
-│   ├── services/session_manager.dart # SessionController singleton (access via SessionController.instance)
-│   ├── services/splash_services.dart # SplashServices — handles post-splash navigation
-│   ├── shared/                       # Base classes, base usecase/repo/datasource interfaces
-│   ├── utils/usecase_executor.dart   # executeUseCase helper (core/shared re-exports this)
-│   ├── theme/                        # ThemeController, AppColors, BuildContext extensions
-│   ├── utils/                        # extensions.dart, widget_utils.dart, validators, toasts
-│   └── widgets/                      # All reusable UI components
-├── features/
-│   └── <feature>/
-│       ├── <feature>_exports.dart    # Barrel export
-│       ├── data/
-│       │   ├── datasources/
-│       │   ├── models/{request_models,response_models}/
-│       │   └── repository_impl/
-│       ├── domain/
-│       │   ├── entities/
-│       │   ├── repositories/         # Abstract interfaces
-│       │   └── usecases/
-│       └── presentation/<screen>/
-│           ├── dependencies/         # GetX Binding
-│           ├── viewmodels/
-│           └── views/
-└── routes/
-    ├── route_names.dart              # RouteNames string constants
-    └── routes.dart                   # AppRoutes — List<GetPage>
+data/
+  datasources/           — talks to DioHelper (REST) or another SDK
+  models/                 request_models/ + response_models/ (freezed)
+  repository_impl/       — maps models -> domain success type, extends BaseRepository
+domain/
+  entities/               (often unused in practice — see gotcha below)
+  repositories/           abstract interface (I<Feature>Repository)
+  usecases/               implements Usecase<SuccessType, Params>, calls the repository
+presentation/
+  <screen>/               one folder per screen (e.g. signin)
+    views/                GetView<ViewModel>
+    viewmodels/           extends GetxController
+    dependencies/         <Screen>Binding extends Bindings
+    widgets/
+<feature>_exports.dart   — barrel export; the ONLY way other
+                            features/core files should import this feature
 ```
 
----
+**Never let a REST/SDK-specific type escape the repository boundary.**
+`data/repository_impl/*.dart` maps the raw response model to the domain
+success type. Domain and presentation never see the response model or a
+`DioException`/`FirebaseAuthException` directly.
 
-## 4. ARCHITECTURE RULES
+**Error handling**: everything funnels through `Either<Failure, T>`
+(fpdart), not the custom `Result<T>` type the `clean_mvvm_provider`
+branch uses. `BaseRepository.execute()`
+(`lib/core/shared/domain/repository/base_repository.dart`) catches
+whatever the datasource throws and maps it: `AppException -> e.toFailure()`
+(via `lib/core/networks/exceptions/exception_mapper.dart`), anything else
+`-> UnknownFailure(e.toString())`.
 
-**Layer dependency direction:** `Presentation → Domain ← Data`, `Core` shared by all.
+`Failure` (`lib/core/error/failures.dart`) is a sealed class with 10
+`final class` subtypes: `NetworkFailure`, `TimeoutFailure`,
+`ServerFailure` (carries `statusCode`), `UnauthorizedFailure`,
+`ForbiddenFailure`, `NotFoundFailure`, `ValidationFailure`,
+`RateLimitFailure`, `CacheFailure` (currently unused — nothing throws a
+cache-related `AppException` yet), `UnknownFailure`.
 
-1. **Domain** — pure Dart only. No Flutter, Dio, or GetX imports.
-2. **Data** — implements Domain interfaces; uses Freezed models; converts `AppException → Failure` via `.toFailure()` extension (from `exception_mapper.dart`).
-3. **Presentation** — imports Domain entities/usecases only. Never imports Data layer.
-4. **Core** — no feature-specific imports.
-
-All repository methods return `Future<Either<Failure, T>>`.
-
----
-
-## 5. ADDING A FEATURE
-
-### Step 1: Domain
+`executeUseCase` (`lib/core/utils/usecase_executor.dart`, re-exported via
+`execute_usecase.dart`) is what ViewModels call — not a mixin like the
+provider branch's `UseCaseExecutor`, a plain top-level function:
 ```dart
-// entities/product_entity.dart
-class ProductEntity { final String id; final String name; ... }
-
-// repositories/i_product_repository.dart
-abstract class IProductRepository {
-  Future<Either<Failure, ProductEntity>> getProduct(String id);
-}
-
-// usecases/get_product_usecase.dart
-class GetProductUsecase {
-  final IProductRepository _repo;
-  GetProductUsecase(this._repo);
-  Future<Either<Failure, ProductEntity>> call(String id) => _repo.getProduct(id);
-}
+Future<void> executeUseCase<T>({
+  required Future<Either<Failure, T>> Function() useCase,
+  required Function(T data) onSuccess,
+  Function(Failure error)? onError,
+  RxBool? loadingState,   // nullable — auto-toggled true/false if provided
+  bool showError = true,  // auto-shows an error toast via AppToastsUtils unless false
+}) async
 ```
+It returns `Future<void>` — the result is delivered via the `onSuccess`/
+`onError` callbacks, not as a return value.
 
-### Step 2: Data — Freezed model
-```dart
-@freezed
-class Product with _$Product {
-  const factory Product({
-    required String id,
-    @JsonKey(name: 'product_name') required String name,
-  }) = _Product;
-  factory Product.fromJson(Map<String, dynamic> json) => _$ProductFromJson(json);
-}
-```
-Run: `dart run build_runner build --delete-conflicting-outputs`
+## Reuse before you build — this template is not a blank slate
 
-### Step 3: Data — Datasource & Repository
-```dart
-class ProductRemoteDatasourceImpl implements IProductRemoteDatasource {
-  final DioHelper _dio;
-  ProductRemoteDatasourceImpl(this._dio);
+This repo ships a large, working set of extensions/utils/widgets. Before
+writing a helper method, formatter, validator, or common widget, check
+whether one already exists. `lib/core/utils/utils_exports.dart` and
+`lib/core/widgets/widgets_exports.dart` are the barrels.
 
-  Future<Product> getProduct(String id) async {
-    final data = await _dio.getApi(url: ApiEndPoints.product(id));
-    return Product.fromJson(data);
-  }
-}
+#### `lib/core/utils/`
 
-class ProductRepositoryImpl implements IProductRepository {
-  final IProductRemoteDatasource _ds;
-  ProductRepositoryImpl(this._ds);
+- **`extensions.dart`** — `ContextExtensions` on `BuildContext`:
+  `screenWidth`, `screenHeight`, `paddingTop/Bottom`, `pixelRatio`,
+  `platformBrightness`, `isLandscape`/`isPortrait`, `locale`,
+  `navigator`, `bouncingScrollPhysics`/`neverScrollableScrollPhysics`,
+  `scaffold`, `overlay`, `focusScope`, `formState`, `scrollController`.
+  `StringExtensions` — validation getters (see `validators.dart` below).
+- **`date_utils.dart`** — `DateTimeExtensions` on `DateTime`: date checks
+  (`isToday/isYesterday/isTomorrow/isPast/isFuture`,
+  `isSameDay/Month/Year`, `isThisWeek/Month/Year`), weekday
+  (`isWeekend/isWeekday`, `dayName`, `shortDayName`, `monthName`,
+  `shortMonthName`), formatting (`formatDate/formatISODate/formatDateTime`,
+  `formatted`, `formattedLong`, `timeOnly`, `time12Hour`, `fullFormat`,
+  `format(pattern)`), relative time (`timeAgo`, `timeAgoShort`,
+  `timeUntil`), age/diff (`getAge()`,
+  `differenceInDays/Months/Years/Hours/Minutes`), arithmetic
+  (`addDays/subtractDays`, `addMonths/subtractMonths`,
+  `addYears/subtractYears`, `addHours`, `addMinutes`), period bounds
+  (`startOfDay/endOfDay`, `startOfWeek/endOfWeek`,
+  `startOfMonth/endOfMonth`, `startOfYear/endOfYear`,
+  `startOfQuarter/endOfQuarter`), week/month/quarter info (`weekOfYear`,
+  `firstDayOfWeek/lastDayOfWeek`, `daysInMonth`,
+  `firstDayOfMonth/lastDayOfMonth`, `isLeapYear`, `quarter`), business
+  days (`nextBusinessDay`, `previousBusinessDay`, `addBusinessDays(n)`,
+  `businessDaysBetween`), `copyWith(...)`. Plus
+  `NullableDateTimeExtensions` (`orNow`, `orDefault`, `formatOrEmpty`,
+  `timeAgoOrEmpty`, `isNullOrPast`, `isNullOrFuture`),
+  `StringToDateTime` (`toDateTime`, `parseDate`, `parseCommonDate`,
+  `isValidDate`), `DurationExtensions` (`formatted`, `formattedShort`,
+  `readable`), `IntToDuration` (`.days`/`.hours`/`.minutes`/`.seconds`/
+  `.milliseconds`), `DurationFormatting` on `num`
+  (`asMinutesSeconds`, `asDuration`, `asMilliseconds`).
+- **`math_utils.dart`** — `PercentageFormatting` (`asPercentage`,
+  `toPercentage`, `asPercentageWithSign`), `DecimalFormatting`
+  (`toDecimal`, `rounded`, `roundedUp`, `roundedDown`, `to2Decimals`,
+  `to0Decimals`, `withoutTrailingZeros`), `FileSizeFormatting`
+  (`asFileSize`, `toFileSize`), `OrdinalFormatting` on `int`
+  (`asPosition`), `NumberValidation` (`isBetween`, `isPositive`,
+  `isNegative`, `isZero`, `isEven`, `isOdd`, `clampValue`),
+  `NullableNumberExtensions` on `num?` (`orZero`, `orDefault`,
+  `asCurrencyOrEmpty`, `withCommasOrEmpty`, `isNullOrZero`).
+- **`currency_utils.dart`** — `CurrencyFormatting` on `num`
+  (`withCommas`, `asCurrency`, `formatCurrency`, `asPrice`,
+  `formatPrice`, `asCompactCurrency`, `asPKR`, `asEUR`, `asGBP`,
+  `asCompact`, `asCompactWithDecimals`, `toCompact`, `asSocialCount`),
+  `StringToNumber` (`toIntOrNull`, `toDoubleOrNull`, `toIntOr`,
+  `toDoubleOr`, `parseNumber`, `parseCurrency`).
+- **`validators.dart`** — `StringValidationExtensions`: `isValidEmail`,
+  `isValidPhone`, `isValidPakistaniPhone`, `isValidUSPhone`,
+  `isValidPassword`, `isStrongPassword`, `isMediumPassword`,
+  `passwordStrength`, `isValidName`, `isValidFullName`,
+  `isValidUsername`, `isNumeric`, `isInteger`, `isAlpha`,
+  `isAlphanumeric`, `isValidURL`, `isValidDomain`, `isValidIP`,
+  `isValidCNIC`, `isValidPakistaniPassport`, `isValidCreditCard`,
+  `isValidDate`, `isValidTime`, `isValidHexColor`, `isValidPostalCode`,
+  `isValidISBN`, `isBlank`, `isNotBlank`, `isWhitespace`, `isLowerCase`,
+  `isUpperCase`, `containsEmoji`, `isPalindrome`. Plus the `Validator`
+  class (static, all return `String?` — use directly as a
+  `CustomTextFormField`'s `validator:`): `validateRequired`,
+  `validateEmail`, `validatePhone`, `validatePakistaniPhone`,
+  `validatePassword`, `validateStrongPassword`, `validatePasswordMatch`,
+  `validateName`, `validateFullName`, `validateUsername`,
+  `validateMinLength`, `validateMaxLength`, `validateLengthRange`,
+  `validateExactLength`, `validateNumeric`, `validateInteger`,
+  `validateNumberRange`, `validateMinValue`, `validateMaxValue`,
+  `validateURL`, `validateDomain`, `validateIP`, `validateCNIC`,
+  `validateCreditCard`, `validateDate`, `validateAge`,
+  `validateFutureDate`, `validatePastDate`, `validateRegex`,
+  `validateMultiple`, `combineAnd(...)`. Also exports
+  `PasswordStrengthIndicator`, a ready widget.
+- **`widget_utils.dart`** — `WidgetExtensions` on `Widget`, chain
+  directly instead of wrapping by hand: `withPadding`, `withMargin`,
+  `showIf`, `onTap`, `center`, `withBorder`, `withBackground`,
+  `withTooltip`, `withSize`, `expanded`, `flexible`, `withHero`,
+  `withRotation`, `withScale`, `withTranslation`, `withFadeAnimation`,
+  `withOpacity`, `align`, `withShadow`, `withRoundedCorners`,
+  `onLongPress`, `onDoubleTap`, `withInkWell`, `positioned`,
+  `withAspectRatio`, `constrained`, `fitted`, `clipOval`, `asCard`,
+  `safeArea`, `scrollable`, `visible`, `decorated`, `withGradient`,
+  `intrinsicHeight`, `intrinsicWidth`, `absorbPointer`, `ignorePointer`,
+  `withSlideAnimation`, `withScaleAnimation`, `withRotationAnimation`,
+  `container`, `color`. **There is no `.paddingAll()` anywhere in this
+  codebase** — use `.withPadding(const EdgeInsets.all(16))` instead (see
+  gotcha below; the hand-written `signin_view.dart` and, until this
+  session, `add_screen`/`flutter_architecture`'s generated templates all
+  called a `.paddingAll()` that doesn't exist).
+- **`apptoast_utils.dart`** — `AppToastsUtils` (static; already what
+  `executeUseCase` calls on failure — don't add a second toast
+  mechanism): `show`, `showSuccess/showError/showWarning/showInfo`,
+  positioned shortcuts `showSuccessTop/showErrorTop/...`/`...Bottom`.
+- **`file_picker.dart`** — `FilePickerController extends GetxController`,
+  registered globally in `AppBindings` (`fenix: true`).
+- **`type_conversion.dart`** — worth skimming before writing type-coercion
+  helpers by hand.
 
-  Future<Either<Failure, ProductEntity>> getProduct(String id) async {
-    try {
-      final model = await _ds.getProduct(id);
-      return Right(ProductEntity(id: model.id, name: model.name));
-    } on AppException catch (e) {
-      return Left(e.toFailure());  // extension from exception_mapper.dart
-    }
-  }
-}
-```
+#### `lib/core/widgets/` (barrel: `widgets_exports.dart` -> `widgets.dart`)
 
-### Step 4: Presentation — ViewModel & Binding
-```dart
-class ProductViewModel extends GetxController {
-  final GetProductUsecase _usecase;
-  ProductViewModel(this._usecase);
+`CustomButton`, `CustomTextFormField`, `CustomDropdownTextField`,
+`CustomSearchField`, `CustomAppBar`, `AppLogo`, `LoadingIndicator`,
+`LoadingPopup` — plus, split across a few files: `wrappers.dart`
+(`UnfocusWrapper`, `KeyboardDismisser`, `ConditionalWrapper`,
+`SafeAreaWrapper`, `PaddingWrapper`), `state_widgets.dart`
+(`LoadingOverlay`, `EmptyStateWidget`, `ErrorStateWidget`,
+`ShimmerLoading`), `ui_helpers.dart` (`DebouncedTextField`,
+`DividerWithText`, `CardWrapper`, `ScrollToHide`, `PullToRefreshWrapper`,
+`StatusBarColor`, `GradientContainer`, `PlaceholderBox`, `LoadingStack`),
+`builders.dart` (`AsyncBuilder<T>`, `StreamBuilderWrapper<T>`,
+`ResponsiveBuilder`, `AnimatedVisibility`). Use these for any new screen
+instead of raw `ElevatedButton`/`TextField`/`AppBar`.
 
-  final RxBool isLoading = false.obs;
-  final Rx<ProductEntity?> product = Rx(null);
+If something genuinely doesn't exist yet, add it to the right existing
+file rather than creating a new similarly-named file next to it.
 
-  @override
-  void onInit() { super.onInit(); fetchProduct('default-id'); }
+## Dart style
 
-  Future<void> fetchProduct(String id) async {
-    await executeUseCase<ProductEntity>(
-      useCase: () => _usecase(id),
-      onSuccess: (entity) => product.value = entity,
-      loadingState: isLoading,
-    );
-  }
-}
+Prefer modern Dart 3 shorthand where it matches this codebase's idiom:
+pattern matching/switch expressions (see `AppExceptionToFailure.toFailure()`
+in `exception_mapper.dart` for the style already used —
+`switch (this) { NoInternetException e => NetworkFailure(e.message), ... }`),
+records for multi-value returns, null-aware operators, collection
+`if`/`for`, cascades, `const` constructors, arrow syntax for
+single-expression functions. Don't force these where a plain `if`/loop
+reads more clearly.
 
-class ProductBinding extends Bindings {
-  @override
-  void dependencies() {
-    Get.lazyPut<IProductRemoteDatasource>(() => ProductRemoteDatasourceImpl(Get.find()));
-    Get.lazyPut<IProductRepository>(() => ProductRepositoryImpl(Get.find()));
-    Get.lazyPut(() => GetProductUsecase(Get.find()));
-    Get.lazyPut(() => ProductViewModel(Get.find()));
-  }
-}
-```
+### Dot-shorthand syntax
 
-### Step 5: Route + View
-```dart
-// route_names.dart
-static const String product = '/product';
+This SDK (`^3.10.0`) supports Dart's dot-shorthand syntax — when a
+parameter/variable/return/equality-check type is statically known, drop
+the type name and write just `.member` (`EdgeInsets.all(12)` ->
+`.all(12)`, `MainAxisAlignment.center` -> `.center`, `Curves.easeInOut`
+-> `.easeInOut`, `ScrollController()` -> `.new()`, `int.parse('8')` ->
+`.parse('8')`). Works for enum values, static getters/constants, named
+and unnamed constructors, and static methods — anywhere the compiler can
+pin a concrete type (typed params/variables/returns, `const` contexts,
+typed collection literals, the right-hand side of `==`). Does **not**
+work as the start of an expression statement, on the left-hand side of
+`==`, after a type-obscuring cast, or anywhere the target type is
+`dynamic`/ambiguous. Sources:
+[Dart language: dot shorthands](https://dart.dev/language/dot-shorthands),
+[Dot shorthands in Flutter](https://docs.flutter.dev/ui/dot-shorthands).
 
-// routes.dart
-GetPage(name: RouteNames.product, page: () => const ProductView(), binding: ProductBinding()),
-```
+## The wiring convention — no markers, just anchored text splicing
 
-**Prefer `GetView<VM>` for views** — provides a `controller` getter automatically:
-```dart
-class ProductView extends GetView<ProductViewModel> {
-  const ProductView({super.key});
+**This branch has no `// GENERATED_..._START/END` marker comments
+anywhere** (unlike `clean_mvvm_provider`, which does). Wiring a new
+screen/feature into `route_names.dart`/`routes.dart` is done by every
+brick's hook directly:
 
-  @override
-  Widget build(BuildContext context) {
-    return UnfocusWrapper(   // dismisses keyboard on tap outside
-      child: Scaffold(
-        appBar: CustomAppBar(title: 'Product'),
-        body: Obx(() {
-          if (controller.isLoading.value) return const LoadingIndicator();
-          if (controller.product.value == null) return const EmptyStateWidget(title: 'No product');
-          return _ProductBody(vm: controller);
-        }),
-      ),
-    );
-  }
-}
-```
+- `route_names.dart`: find `content.lastIndexOf('}')` (the closing brace
+  of the `RouteNames` class), insert `  static const String x = '/x';`
+  just before it.
+- `routes.dart`: regex-match `static\s+final\s+List<GetPage>\s+routes\s*=\s*\[`,
+  then walk bracket depth (`[`/`]`) from there to find the list's
+  matching `]`, and splice a new `GetPage(...)` entry in before it.
+  Imports are added by finding the last `^import '.*';` line and
+  inserting after it.
+- Both directions guard against duplicates via a literal substring check
+  (`content.contains("String $fileName")` /
+  `content.contains('${className}View()')`) — not an idempotent marker,
+  just a plain string check.
+- **`routes.dart` imports each screen's view + binding directly**
+  (`import '../features/x/presentation/y/views/y_view.dart';` +
+  `.../dependencies/y_binding.dart';`) — there is no
+  barrel-import-for-routing convention here.
+- **`AppBindings`** (`lib/core/app_dependencies.dart`) only holds truly
+  global singletons (`Dio`, `DioHelper`, `SessionController`,
+  `ThemeController`, `FilePickerController`) and historically was never
+  touched by any brick — `add_firebase` is the first exception, since
+  Firebase Auth infra is genuinely global/app-wide, same category as
+  what's already there.
 
-### Step 6: Barrel exports
-```dart
-// features/product/product_exports.dart
-export 'data/datasources/...';
-export 'data/models/...';
-export 'data/repository_impl/...';
-export 'domain/entities/...';
-export 'domain/repositories/...';
-export 'domain/usecases/...';
-export 'presentation/product/dependencies/...';
-export 'presentation/product/viewmodels/...';
-export 'presentation/product/views/...';
-```
+**Any new brick must follow this same anchored-splice approach** (find a
+known-stable literal line/pattern, insert relative to it, fail loudly if
+not found) — do not assume markers exist, and do not blindly overwrite a
+file that might already have content (see the `flutter_architecture`
+gotcha below).
 
----
+## Bricks — what each one does
 
-## 6. DEPENDENCY INJECTION
+All defined in `mason.yaml`, source in `bricks/`. Run `mason get` once
+per clone (or after editing any brick, or after `mason.yaml` changes)
+before `mason make`. `add_screen` existed in `bricks/` but was **not
+registered in `mason.yaml`** until this session — if a brick directory
+exists but `mason make <name>` says it's not found, check `mason.yaml`
+first.
 
-| Scope | Method | Lifetime |
+| Brick | Use when | Vars |
 |---|---|---|
-| Global (Dio, Session, Theme) | `Get.put(..., permanent: true)` | App lifetime |
-| Feature (DS → Repo → Usecase → VM) | `Get.lazyPut(() => ...)` | Until screen popped |
-| Shared cross-feature | `Get.lazyPut(..., fenix: true)` | Recreated after disposal |
+| `flutter_architecture` | Bootstrapping this template's structure + the `signin` example feature into a brand-new/empty project. Refuses to run if `lib/features` already has a feature (fixed this session — it used to unconditionally overwrite `route_names.dart`/`routes.dart`). | none |
+| `create_feature` | Adding a brand-new feature module (own data/domain/presentation). | `page_name` (feature name, despite the var name) |
+| `add_screen` | Adding another screen to a feature that already exists. | `feature_name`, `screen_name` |
+| `remove_screen` | Deleting one screen and its `route_names.dart`/`routes.dart`/barrel-export wiring. Inverse of `add_screen`. | `feature_name`, `screen_name`, `confirm` |
+| `remove_feature` | Deleting an entire feature module — discovers every screen under `presentation/*/` (not just the feature's original one) and removes each one's wiring before deleting the directory. Inverse of `create_feature`. | `feature_name`, `confirm` |
+| `add_firebase` | Adding Firebase Auth as a **drop-in alternative** to REST auth — implements the same `IAuthRepository` interface, maps to the same `UserSession` domain type. Does **not** activate itself (see below). | `confirm` |
+| `remove_firebase` | Undoing `add_firebase`. Refuses to run if Firebase is currently the active `IAuthRepository`. | `confirm` |
+| `asset_generator` | Regenerating asset path constants after adding files under `assets/`. | `project_name` |
+| `export_generator` | **Orphaned/unused** — regenerates `lib/app_exports.dart`, but nothing in the current codebase imports that file (everything uses per-feature `*_exports.dart` barrels instead, e.g. `auth_exports.dart`). Don't build new code assuming `app_exports.dart` is the barrel — `flutter_architecture` used to assume this and was fixed this session. |  `directory` |
 
-Registration order in `Binding`: DataSource → Repository → Usecase → ViewModel.
-Never call `Get.put` inside `build()`.
+**`add_firebase` never flips `IAuthRepository` to
+`FirebaseAuthRepositoryImpl` itself** — that's a deliberate one-line
+manual edit in `lib/features/auth/presentation/signin/dependencies/signin_binding.dart`,
+documented in the brick's own console output. Never make a brick change
+which backend is *active* without the user asking for that specific
+switch.
 
-> **`SessionController` is a Dart singleton** — use `SessionController.instance` directly, not `Get.find<SessionController>()`. It is registered with `Get.put(..., permanent: true)` in `AppBindings` only to satisfy Dio's `AuthInterceptor` which reads the token from the singleton.
+**Boolean vars need `=` on the CLI**: `--confirm=true`, not bare
+`--confirm` (errors with "Missing argument"). Interactive runs (no
+flags) prompt y/N instead.
 
----
+**Removal bricks scan `lib/` for external references before deleting**,
+and warn about anything outside brick-generated files that still points
+at what's being removed (e.g. removing `auth` warns that
+`lib/core/services/session_manager.dart` depends on `UserSession`/the
+auth feature). This is a *warning*, not a block — `confirm` is the
+actual gate. When writing a new removal brick, exclude from that scan
+whatever files the brick's own `post_gen.dart` already auto-fixes —
+otherwise the warning is just noise about work that's about to happen
+anyway (a real bug this session hit and fixed).
 
-## 7. `executeUseCase` HELPER
+## Known gotchas
 
-```dart
-await executeUseCase<T>(
-  useCase: () => _myUsecase(params),
-  onSuccess: (data) { /* update reactive state */ },
-  onError: (failure) { /* optional extra handling */ },
-  loadingState: isLoading,   // RxBool — toggled automatically
-  showError: true,           // default true — auto-shows toast on failure
-);
+- **No `.paddingAll()` extension exists.** Both the hand-written
+  `signin_view.dart` and, until this session, `add_screen`/
+  `flutter_architecture`'s generated templates called it anyway — use
+  `.withPadding(const EdgeInsets.all(16))` (from `WidgetExtensions`) in
+  any new code.
+- **Each screen's `Bindings` independently registers its own
+  dependencies**, tied to its own `GetPage`. A feature with multiple
+  screens (e.g. a shared `DataSource`/`Repository` used by more than
+  one) only has those shared dependencies registered once the screen
+  that first `Get.lazyPut`s them has actually had its binding run — i.e.
+  whichever screen's route the user navigated to first. This is an
+  existing characteristic of this branch's DI lifecycle, not something
+  the add/remove bricks change or something to "fix" incidentally while
+  touching nearby code.
+- **`route_paths.dart` is vestigial** — just `export 'route_names.dart';`
+  for backward compatibility. Use `RouteNames` directly; don't write a
+  `RoutePaths` class (an old version of `flutter_architecture` did this
+  and was fixed this session).
+- **`domain/entities/`** often ends up unused in practice — e.g.
+  `SigninEntity` is dead code; the real domain success type flowing
+  through `IAuthRepository`/`UserSession` is
+  `lib/core/shared/domain/entities/user_session.dart`
+  (`accessToken`/`refreshToken`/`tokenType` — no id/name/email). Check
+  what a usecase/repository actually returns before assuming the
+  `entities/` file is the real domain type.
+
+## Verification workflow — do not skip this
+
+**Never run `mason make`/`build_runner`/`flutter pub get` directly
+against this repo's own tracked working tree when developing or testing
+a brick.** Copy the repo to a scratch temp directory first, run the
+brick there, verify, then discard the copy.
+
+```sh
+robocopy "D:\path\to\this\repo" "C:\path\to\scratch\dir" //E //XD .git build .dart_tool //XF *.dill
 ```
 
----
+Use `//E` (double slash) on Windows/Git Bash — a single `/E` gets
+mangled by MSYS path conversion into `E:/`. Verify the destination path
+landed correctly before trusting the copy.
 
-## 8. NETWORK LAYER (`DioHelper`)
+After copying, **always** `rm -rf .mason mason-lock.json && mason get`
+in the scratch copy before running anything there — a copied
+`.mason/bricks.json` still points at this repo's own absolute paths
+(this repo's `.mason/bricks.json` has been found pointing at a stale
+`C:/Users/User/Flutter-Template/...` path from a different clone
+location before — always regenerate rather than trust it). A brick that
+isn't found, or a var that mysteriously doesn't exist, is almost always
+this stale-cache problem, not a bug in the brick.
 
-> **Parameter names are `url:` and `requestBody:` — not `endpoint:` / `body:`.**
+Round-trip test any add/remove brick pair by running both in the same
+scratch copy and diffing the touched files against their pre-`add_*`
+state — they should be identical except for incidental blank-line
+differences from `dart format`. If they're not, something in the removal
+regex/splicing logic is wrong.
 
-```dart
-final data = await _dio.getApi(url: ApiEndPoints.products);
-final data = await _dio.getApi(url: ApiEndPoints.search, queryParameters: {'q': query});
+After verifying in scratch, run `flutter analyze --fatal-infos` and
+`flutter test` in the real repo as a final sanity check — this project's
+own hook `.dart` files (e.g. `bricks/create_feature/hooks/post_gen.dart`)
+are **not** excluded from analysis (only `bricks/**/__brick__/**` is), so
+a bug in a hook script shows up in `flutter analyze` same as any other
+Dart file.
 
-final data = await _dio.postApi(url: ApiEndPoints.login, requestBody: request.toJson());
-final data = await _dio.putApi(url: ApiEndPoints.updateUser(id), requestBody: body);
-final data = await _dio.patchApi(url: ApiEndPoints.patchUser(id), requestBody: body);
-final data = await _dio.deleteApi(url: ApiEndPoints.deleteUser(id));
+## Line endings
 
-// File upload
-await _dio.uploadSingleFile(url: ApiEndPoints.avatar, fieldName: 'avatar', filePath: '/path/file.jpg');
-await _dio.uploadMultipleFiles(url: ApiEndPoints.attachments, fieldName: 'files', filePaths: [...]);
+Files in this repo are CRLF (Windows/git `autocrlf`). Any brick hook
+that does plain string/regex matching against existing file content
+needs to normalize CRLF -> LF before matching and convert back before
+writing, or the match silently fails against real files. See the
+`_RawFile` helper class in `add_firebase`/`remove_screen`/
+`remove_feature`/`remove_firebase`'s `hooks/post_gen.dart`.
 
-// Multipart with mixed fields + files
-await _dio.sendMultipartRequest(
-  url: ApiEndPoints.upload,
-  fields: {'title': 'Photo'},
-  files: [FileUploadModel(fieldName: 'file', filePath: '/path/file.jpg')],
-  onSendProgress: (sent, total) => ...,
-);
-```
+## Mason build cache
 
-Set base URL in `lib/core/constants/api_endpoints.dart` → `static const baseUrl = '...'`.
-
-`AuthInterceptor` auto-attaches `Bearer` token and handles 401 → clears session → `Get.offAllNamed(RouteNames.signin)`.
-
----
-
-## 9. ERROR HANDLING CHAIN
-
-```
-DioException → AppException (in DioHelper._handleDioError)
-    → e.toFailure()  (AppExceptionToFailure extension in exception_mapper.dart)
-    → Left(Failure) returned from repository
-    → executeUseCase showError toast / onError callback in ViewModel
-```
-
-**Failure types** (`core/error/failures.dart`):
-`NetworkFailure`, `TimeoutFailure`, `ServerFailure(message, statusCode?)`,
-`UnauthorizedFailure`, `ForbiddenFailure`, `NotFoundFailure`,
-`ValidationFailure`, `RateLimitFailure`, `CacheFailure`, `UnknownFailure`
-
----
-
-## 10. ROUTING
-
-```dart
-Get.toNamed(RouteNames.product);
-Get.toNamed(RouteNames.product, arguments: {'id': id});
-Get.offNamed(RouteNames.home);       // replace current
-Get.offAllNamed(RouteNames.signin);  // clear stack
-Get.back();
-Get.back(result: value);
-
-// Read arguments (in ViewModel.onInit or view)
-final args = Get.arguments as Map<String, dynamic>;
-```
-
-Never use `Navigator.push()`.
-
----
-
-## 11. THEME & STYLING
-
-**Context color extensions** (`theme_utils.dart`):
-```dart
-context.primary / context.secondary / context.tertiary
-context.success / context.error / context.warning / context.info
-context.background / context.surface / context.surfaceElevated
-context.textPrimary / context.textSecondary / context.textDisabled
-context.border / context.divider / context.overlay
-context.isDark  // bool
-```
-
-**Context text style extensions** — full M3 scale:
-`context.displayLarge/Medium/Small`, `context.headlineLarge/Medium/Small`,
-`context.titleLarge/Medium/Small`, `context.bodyLarge/Medium/Small`, `context.labelLarge/Medium/Small`
-
-**ThemeController:**
-```dart
-ThemeController.to.toggleTheme();
-ThemeController.to.setTheme(true);   // true = dark
-ThemeController.to.isDarkMode        // bool
-```
-
-Colors: `AppColors.*`. Never hardcode `Colors.*` or raw font sizes.
-
----
-
-## 12. LOCAL STORAGE
-
-```dart
-await storage.setValues(StorageKeys.token, accessToken);
-final token = await storage.readValues(StorageKeys.token);  // String?
-await storage.clearValues(StorageKeys.token);
-await storage.clearAll();   // logout
-```
-
-`StorageKeys`: `loggedIn`, `token`, `refreshToken`, `userId`, `userDetails`, `isDarkMode`
-
----
-
-## 13. UTILITIES
-
-### Spacing helpers (`extensions.dart`)
-```dart
-heightBox(16)   // SizedBox(height: 16)
-widthBox(8)     // SizedBox(width: 8)
-```
-
-### Widget extensions (`widget_utils.dart`) — chainable on any `Widget`
-`.center()`, `.expanded(flex?)`, `.flexible(flex?, fit?)`, `.withPadding(EdgeInsets)`,
-`.withMargin(EdgeInsets)`, `.onTap(fn)`, `.onLongPress(fn)`, `.onDoubleTap(fn)`,
-`.showIf(bool)`, `.visible(bool, replacement?)`, `.withSize(width?, height?)`,
-`.withBorder(color, width, borderRadius?)`, `.withBackground(color, borderRadius?)`,
-`.withHero(tag:)`, `.withRoundedCorners(radius)`, `.withOpacity(opacity)`,
-`.withShadow(...)`, `.scrollable()`, `.safeArea(...)`, `.absorbPointer()`,
-`.ignorePointer()`, `.fitted(fit?)`, `.clipOval()`, `.asCard(...)`,
-`.align(alignment)`, `.container(...)`, `.color(color)`,
-`.withFadeAnimation(controller)`, `.withScaleAnimation(scale)`,
-`.withSlideAnimation(position)`, `.withRotation(angle)`,
-`.positioned(top?, bottom?, left?, right?)`, `.withAspectRatio(ratio)`,
-`.constrained(minWidth?, maxWidth?, ...)`, `.intrinsicHeight()`, `.intrinsicWidth()`
-
-### Toasts — **no `BuildContext` needed**, uses `Get.context` internally
-```dart
-AppToastsUtils.showSuccessTop(message);
-AppToastsUtils.showErrorTop(message);
-AppToastsUtils.show(message: '...', type: ToastType.warning, position: ToastPosition.bottom);
-AppToastsUtils.showLoading('Processing...');   // persistent with progress bar
-AppToastsUtils.showWithAction(message: '...', actionText: 'Undo', onActionPressed: fn);
-AppToastsUtils.dismissCurrent();
-```
-
-### Validators
-```dart
-Validator.email(value) / Validator.password(value) / Validator.phone(value)
-Validator.required(value) / Validator.minLength(value, 6)
-```
-
-### Logging (use instead of `print()`)
-```dart
-printValue(value, tag: 'TAG');   // pretty-prints JSON or primitives, debug-only
-```
-
----
-
-## 14. CORE WIDGETS REFERENCE
-
-```dart
-// Forms & inputs
-CustomButton(text: 'Submit', onPressed: fn, isLoading: vm.isLoading.value)
-CustomTextFormField(label: 'Email', hintText: '...', controller: ctrl, validator: Validator.email)
-CustomAppBar(title: 'Screen')
-CustomDropdown(...)
-CustomSearchField(onChanged: fn)
-DebouncedTextField(onChanged: fn, debounceDuration: Duration(milliseconds: 500))
-
-// State
-LoadingIndicator()                                    // inline spinner
-LoadingPopup()                                        // blocking overlay popup
-EmptyStateWidget(title: '...', icon: Icons.inbox, subtitle: '...', action: widget)
-ErrorStateWidget(message: '...', onRetry: fn)
-LoadingStack(isLoading: bool, child: ...)             // Stack overlay
-LoadingOverlay(isLoading: bool, child: ...)           // Stack overlay with custom color/widget
-ShimmerLoading(isLoading: bool, child: ...)           // skeleton shimmer
-PlaceholderBox(width: ..., height: ..., text: ...)    // dev placeholder           // skeleton shimmer
-
-// Layout helpers
-UnfocusWrapper(child: Scaffold(...))                  // dismiss keyboard on tap outside
-CardWrapper(child: ..., onTap: fn, borderRadius: 12)
-DividerWithText(text: 'OR')
-GradientContainer(colors: [...], child: ...)
-PullToRefreshWrapper(onRefresh: fn, child: ...)
-ScrollToHide(controller: scrollCtrl, child: bottomBar)
-StatusBarColor(color: color, child: ...)
-
-// Builders
-AsyncBuilder<T>(future: fut, builder: (ctx, data) => ..., loading: ..., error: ...)
-StreamBuilderWrapper<T>(stream: s, builder: (ctx, data) => ...)
-ResponsiveBuilder(mobile: ..., tablet: ..., desktop: ...)
-AnimatedVisibility(visible: bool, child: ...)
-
-// Wrappers
-ConditionalWrapper(condition: bool, wrapper: (child) => ..., child: ...)
-SafeAreaWrapper(child: ..., top: true, bottom: true)
-PaddingWrapper(child: ..., all: 16)
-KeyboardDismisser(child: ...)
-```
-
----
-
-## 15. UI STANDARDS
-
-| Instead of | Use |
-|---|---|
-| `ElevatedButton` | `CustomButton` |
-| `TextField` / `TextFormField` | `CustomTextFormField` |
-| `AppBar` | `CustomAppBar` |
-| `CircularProgressIndicator` | `LoadingIndicator()` |
-| `SizedBox(height: x)` | `heightBox(x)` |
-| `SizedBox(width: x)` | `widthBox(x)` |
-| `Center(child: x)` | `x.center()` |
-| `Padding(padding: p, child: x)` | `x.withPadding(p)` |
-| `GestureDetector(onTap: fn, child: x)` | `x.onTap(fn)` |
-| `Expanded(child: x)` | `x.expanded()` |
-| `Theme.of(context).colorScheme.primary` | `context.primary` |
-| `MediaQuery.of(context).size.width` | `context.screenWidth` |
-
-Keep `Obx` as narrow as possible — wrap only the subtree that reads reactive state, never the entire `Scaffold`.
-Prefer `const` constructors everywhere eligible.
-
----
-
-## 16. FILE NAMING
-
-| Type | Convention | Example |
-|---|---|---|
-| Files | `snake_case.dart` | `product_viewmodel.dart` |
-| Classes | `PascalCase` | `ProductViewModel` |
-| Variables/methods | `camelCase` | `fetchProductById` |
-| Barrel files | `<feature>_exports.dart` | `auth_exports.dart` |
-| Bindings | `<screen>_binding.dart` | `signin_binding.dart` |
-| ViewModels | `<screen>_viewmodel.dart` | `signin_viewmodel.dart` |
-
----
-
-## 17. TESTING
-
-```
-test/
-├── unit/features/<feature>/
-│   ├── domain/       # Usecase tests — mock repository with Mockito
-│   ├── data/         # Repository impl tests — mock datasource
-│   └── presentation/ # ViewModel tests — mock usecase
-└── widget/features/<feature>/
-```
-
-```dart
-setUp(() {
-  mockRepo = MockIProductRepository();
-  viewModel = ProductViewModel(GetProductUsecase(mockRepo));
-});
-tearDown(() => Get.reset());  // always reset GetX between tests
-```
-
----
-
-## 18. SELF-AUDIT CHECKLIST
-
-**Architecture**
-- [ ] No Data layer imports in Presentation layer
-- [ ] Domain layer has zero Flutter/Dio/GetX imports
-- [ ] All repository methods return `Future<Either<Failure, T>>`
-- [ ] ViewModels use `Get.lazyPut` in a `Binding`, not `Get.put(..., permanent: true)`
-
-**UI**
-- [ ] No raw `ElevatedButton`, `TextField`, `AppBar`, `CircularProgressIndicator` in feature views
-- [ ] No `SizedBox(height/width: x)` — use `heightBox`/`widthBox`
-- [ ] Colors from `context.*` or `AppColors.*`, never `Colors.*`
-- [ ] Text styles from `context.bodyMedium` etc., never hardcoded sizes
-- [ ] Every `const`-eligible widget has the `const` keyword
-- [ ] Loading state shows `LoadingIndicator()`, error state surfaces message, empty list shows `EmptyStateWidget`
-
-**Code quality**
-- [ ] No `print()` calls — use `printValue()` or remove
-- [ ] No commented-out code committed
-- [ ] No business logic inside view widgets
-- [ ] `Navigator.push()` not used — always `Get.toNamed(RouteNames.x)`
-
----
-
-*Last updated: 2026-05-25 (verified against codebase)*
+`bricks/*/hooks/build/hooks/{pre_gen,post_gen}/*.dill` and
+`bricks/*/hooks/pubspec.lock` are committed — compiled hook caches that
+speed up `mason make`. Re-commit them after editing a hook's `.dart`
+source (the hash in the filename changes). `.mason/bricks.json` also
+needs a refresh (`rm -rf .mason mason-lock.json && mason get`) after
+renaming/adding/removing a brick or registering one in `mason.yaml` for
+the first time.

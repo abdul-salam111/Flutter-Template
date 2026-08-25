@@ -243,7 +243,7 @@ abstract interface class I${className}Repository {
 }
 ''';
 
-/// UseCase — domain layer, returns Either<Failure, T>.
+/// UseCase — domain layer, returns `Either<Failure, T>`.
 /// Import depth from domain/usecases/ → 2 levels up to feature root.
 String _usecaseTemplate(String className, String fileName) =>
     '''import '../../${fileName}_exports.dart';
@@ -366,7 +366,7 @@ class ${className}RepositoryImpl extends BaseRepository
 // Presentation templates
 // ---------------------------------------------------------------------------
 
-/// View — GetView<VM>, uses UnfocusWrapper, CustomButton.
+/// View — `GetView<VM>`, uses UnfocusWrapper, CustomButton.
 /// Import depth from presentation/{fileName}/views/ → 3 levels up to feature root.
 String _viewTemplate(String className, String fileName) =>
     '''import 'package:flutter/material.dart';

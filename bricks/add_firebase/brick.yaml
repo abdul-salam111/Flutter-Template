@@ -1,0 +1,22 @@
+name: add_firebase
+description: >-
+  Adds Firebase Authentication as a drop-in alternative to this
+  template's REST-backed auth: a FirebaseAuthHelper + Firebase-specific
+  exception mapping (core/networks), a FirebaseAuthRepositoryImpl
+  implementing the existing IAuthRepository contract, and the
+  pubspec/Gradle/main.dart/app_dependencies.dart wiring Firebase itself
+  needs. Not registered as the active IAuthRepository by default — see
+  this brick's console output for the one-line DI swap.
+version: 0.1.0
+environment:
+  mason: ">=0.1.0 <0.2.0"
+
+vars:
+  confirm:
+    type: boolean
+    description: >-
+      Adds new dependencies and Android/iOS build config. Not
+      destructive, but changes pubspec.yaml/Gradle files/main.dart/
+      app_dependencies.dart.
+    default: false
+    prompt: Add Firebase Auth infrastructure to this project?

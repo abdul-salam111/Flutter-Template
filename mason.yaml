@@ -3,6 +3,16 @@ bricks:
     path: "bricks\\flutter_architecture"
   create_feature:
     path: "bricks\\create_feature"
+  add_screen:
+    path: "bricks\\add_screen"
+  remove_screen:
+    path: "bricks\\remove_screen"
+  remove_feature:
+    path: "bricks\\remove_feature"
+  add_firebase:
+    path: "bricks\\add_firebase"
+  remove_firebase:
+    path: "bricks\\remove_firebase"
   asset_generator:
     path: "bricks\\asset_generator"
   export_generator:
