@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
 import '../../../error/failures.dart';
 import '../../../networks/exceptions/app_exceptions.dart';
@@ -14,6 +15,10 @@ abstract class BaseRepository {
     } on AppException catch (e) {
       return Left(e.toFailure());
     } catch (e) {
+      // Raw exception text (stack internals, plugin error text) is kept for
+      // debugging only — UnknownFailure.message is always the generic,
+      // user-safe string. See UnknownFailure.debugMessage.
+      if (kDebugMode) debugPrint('BaseRepository.execute() caught: $e');
       return Left(UnknownFailure(e.toString()));
     }
   }

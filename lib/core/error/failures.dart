@@ -50,6 +50,11 @@ final class CacheFailure extends Failure {
 }
 
 final class UnknownFailure extends Failure {
-  const UnknownFailure([super.message = 'An unexpected error occurred']);
+  /// Raw diagnostic detail (e.g. `e.toString()`) — for logging only.
+  /// Never shown to the user; [message] always stays the generic text below.
+  final String? debugMessage;
+
+  const UnknownFailure([this.debugMessage])
+      : super('An unexpected error occurred. Please try again.');
 }
 

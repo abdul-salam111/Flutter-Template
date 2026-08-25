@@ -9,6 +9,8 @@ import 'utils/file_picker.dart';
 class AppBindings extends Bindings {
   @override
   Future<void> dependencies() async {
+    // Order matters: DioHelper's Get.find() below resolves the Dio
+    // registered on the line above it, so this line must run first.
     Get.put<Dio>(getDio(), permanent: true);
     Get.put(DioHelper(Get.find()), permanent: true);
 

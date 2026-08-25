@@ -50,6 +50,17 @@ class LocalStorage {
   }
 
   // ─── WRITE ────────────────────────────────────────────────────────────────
+  //
+  // On Android, `PlatformException` from the secure storage plugin almost
+  // always means the Keystore-encrypted master key can no longer be
+  // decrypted (a known OS-level issue after things like a backup restore,
+  // OS upgrade, or biometric/lock-screen reset) — not a transient blip.
+  // Deleting only the failing key does not fix this, since the corruption
+  // is in the shared master key, not per-entry — the documented recovery
+  // is a full reset. That's why this branch (and `init()` above) wipes
+  // everything rather than just the one key `readValues` deletes on error.
+  // A `TimeoutException` or any other error is treated as transient and
+  // does NOT wipe storage — only a genuine `PlatformException` does.
   Future<bool> setValues(String key, String value) async {
     try {
       await _storage

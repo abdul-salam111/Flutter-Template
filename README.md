@@ -393,17 +393,17 @@ Obx(() => vm.isLoading.value
 
 ```dart
 // GET
-final response = await dioHelper.getApi(endpoint: ApiEndPoints.users);
+final response = await dioHelper.getApi(url: ApiEndPoints.loginByUid);
 
 // POST with JSON body
 final response = await dioHelper.postApi(
-  endpoint: ApiEndPoints.login,
-  body: loginRequest.toJson(),
+  url: ApiEndPoints.loginByUid,
+  requestBody: loginRequest.toJson(),
 );
 
 // File upload
 final response = await dioHelper.uploadSingleFile(
-  endpoint: ApiEndPoints.avatar,
+  url: ApiEndPoints.signupUser,
   filePath: '/path/to/file.jpg',
   fieldName: 'avatar',
 );
@@ -496,9 +496,6 @@ mason make flutter_architecture
 
 # Generate asset constant classes from assets/ folder
 mason make asset_generator
-
-# Add a constant to core/constants/
-mason make add_constant
 ```
 
 ---
@@ -554,7 +551,7 @@ flutter build windows --release
 flutter test
 
 # Run a specific test file
-flutter test test/unit/features/auth/signin_viewmodel_test.dart
+flutter test test/widget_test.dart
 
 # Run with coverage
 flutter test --coverage
@@ -585,27 +582,33 @@ dart fix --apply
 
 ## Environment Configuration
 
-Pass values with `--dart-define`:
+By default, the API base URL is a single hardcoded constant in
+`lib/core/constants/api_endpoints.dart` — there's no `--dart-define`
+wiring out of the box. If you want per-environment URLs (dev/staging/
+prod), wire it up yourself:
 
-**macOS / Linux:**
-```bash
-flutter run \
-  --dart-define=ENV=staging \
-  --dart-define=BASE_URL=https://staging.api.yourapp.com
-```
+1. In `api_endpoints.dart`, change `baseUrl` to read from the
+   environment:
+   ```dart
+   class ApiEndPoints {
+     static const baseUrl = String.fromEnvironment(
+       'BASE_URL',
+       defaultValue: 'https://api.example.com/v1/',
+     );
+     static const String loginByUid = "${baseUrl}user/signinUid";
+   }
+   ```
+2. Pass the value at build/run time:
 
-**Windows (PowerShell):**
-```powershell
-flutter run `
-  --dart-define=ENV=staging `
-  --dart-define=BASE_URL=https://staging.api.yourapp.com
-```
+   **macOS / Linux:**
+   ```bash
+   flutter run --dart-define=BASE_URL=https://staging.api.yourapp.com/v1/
+   ```
 
-Read in Dart:
-```dart
-const env = String.fromEnvironment('ENV', defaultValue: 'dev');
-const baseUrl = String.fromEnvironment('BASE_URL', defaultValue: 'http://localhost:3000');
-```
+   **Windows (PowerShell):**
+   ```powershell
+   flutter run --dart-define=BASE_URL=https://staging.api.yourapp.com/v1/
+   ```
 
 ---
 

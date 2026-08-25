@@ -59,6 +59,17 @@ whatever the datasource throws and maps it: `AppException -> e.toFailure()`
 `RateLimitFailure`, `CacheFailure` (currently unused — nothing throws a
 cache-related `AppException` yet), `UnknownFailure`.
 
+`UnknownFailure.message` is always the fixed, user-safe string "An
+unexpected error occurred. Please try again." — never the raw
+`e.toString()`. The raw exception text is only available on
+`UnknownFailure.debugMessage`, for logs, never for display. This is
+deliberate: `executeUseCase` shows `failure.message` directly in a toast
+by default, so anything put in `Failure.message` is user-facing. When
+adding a new `Failure` subtype or exception mapping, only put
+server/validation text a user should see in `message` — route anything
+that could contain stack internals or plugin error text through a
+debug-only field instead, the same way `UnknownFailure` does.
+
 `executeUseCase` (`lib/core/utils/usecase_executor.dart`, re-exported via
 `execute_usecase.dart`) is what ViewModels call — not a mixin like the
 provider branch's `UseCaseExecutor`, a plain top-level function:
@@ -327,6 +338,17 @@ anyway (a real bug this session hit and fixed).
   (`accessToken`/`refreshToken`/`tokenType` — no id/name/email). Check
   what a usecase/repository actually returns before assuming the
   `entities/` file is the real domain type.
+- **`LocalStorage.setValues()` wiping all of secure storage (including
+  the active session) on a `PlatformException` is deliberate, not a
+  bug.** On Android, that exception almost always means the
+  Keystore-encrypted master key is corrupted (a known OS-level issue
+  after a backup restore, OS upgrade, or lock-screen/biometric reset) —
+  deleting only the failing key doesn't fix it since the corruption is
+  in the shared master key, not per-entry, so a full reset is the
+  documented recovery. `TimeoutException`/other errors are treated as
+  transient and do NOT wipe storage. Don't "fix" this into a
+  per-key-only delete without understanding this — see the doc comment
+  above `setValues()` in `lib/core/local_storage/storage.dart`.
 
 ## Verification workflow — do not skip this
 
