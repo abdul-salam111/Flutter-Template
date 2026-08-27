@@ -2,9 +2,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'core/di/di_exports.dart';
+import 'core/services/connectivity_cubit.dart';
+import 'core/services/connectivity_service.dart';
 import 'core/shared/presentation/bloc_observer/app_bloc_observer.dart';
 import 'core/shared/shared_exports.dart';
 import 'core/theme/theme_exports.dart';
+import 'core/widgets/connectivity_banner.dart';
 import 'routes/routes_exports.dart';
 
 void main() {
@@ -57,8 +60,16 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => ThemeBloc(localStorage: sl())..add(const LoadTheme()),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) => ThemeBloc(localStorage: sl())..add(const LoadTheme()),
+        ),
+        BlocProvider(
+          create: (context) =>
+              ConnectivityCubit(connectivityService: sl<ConnectivityService>()),
+        ),
+      ],
       child: BlocBuilder<ThemeBloc, ThemeState>(
         builder: (context, state) {
           return MaterialApp.router(
@@ -68,6 +79,8 @@ class MyApp extends StatelessWidget {
             themeMode: state.themeMode,
             debugShowCheckedModeBanner: false,
             routerConfig: AppRoutes.router,
+            builder: (context, child) =>
+                ConnectivityBanner(child: child ?? const SizedBox.shrink()),
           );
         },
       ),

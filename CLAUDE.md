@@ -110,16 +110,19 @@ lib/
 │   │   ├── session_manager.dart      # SessionController (plain Dart, DI via GetIt)
 │   │   ├── session_entity.dart
 │   │   ├── splash_services.dart
-│   │   └── connectivity_service.dart
+│   │   ├── connectivity_service.dart # Thin wrapper over internet_connection_checker_plus
+│   │   └── connectivity_cubit.dart   # App-wide online/offline Cubit<bool>, drives ConnectivityBanner
 │   ├── shared/
 │   │   ├── datasource/base_datasource.dart   # BaseRemoteDatasource (typed HTTP helpers)
 │   │   ├── domain/
 │   │   │   ├── failures/failure.dart         # Failure hierarchy (pure Dart)
 │   │   │   ├── repository/base_repository.dart  # BaseRepository.execute() error wrapper
-│   │   │   └── usecases/usecase.dart         # Usecase<SuccessType, Params> interface + NoParams
+│   │   │   ├── usecases/usecase.dart         # Usecase<SuccessType, Params> interface + NoParams
+│   │   │   └── usecases/pagination_params.dart   # PaginationParams(page, limit) for paginated usecases
 │   │   ├── presentation/
 │   │   │   ├── bloc_observer/app_bloc_observer.dart
-│   │   │   └── mixins/usecase_executer_mixin.dart  # UsecaseExecuterMixin for Bloc
+│   │   │   ├── mixins/usecase_executer_mixin.dart  # UsecaseExecuterMixin for Bloc
+│   │   │   └── pagination/                   # PaginationCubit<T> + PaginationState<T>, see §7a
 │   │   └── shared_exports.dart       # Re-exports equatable, flutter_bloc, fpdart, base classes
 │   ├── theme/
 │   │   ├── theme.dart                # AppThemes (light/dark ThemeData)
@@ -376,13 +379,70 @@ Future<void> _onEvent(MyEvent event, Emitter<MyState> emit) =>
       emit: emit,
       currentState: state,
       usecase: () => _usecase(params),
-      stateBuilder: (status, {data, error}) =>
-          state.copyWith(apiStatus: status, data: data, message: error),
+      stateBuilder: (status, {data, error, failure}) =>
+          state.copyWith(apiStatus: status, data: data, message: error, failure: failure),
     );
 ```
 
-Emits `ApiStatus.LOADING` → then `ApiStatus.SUCCESS` (with `data`) or `ApiStatus.FAILURE` (with `error` message).  
-**Do not use this mixin** for pagination, optimistic updates, or multi-step flows — handle those inline.
+Emits `ApiStatus.LOADING` → then `ApiStatus.SUCCESS` (with `data`) or `ApiStatus.FAILURE`
+(with both `error` — the plain message string — and `failure` — the original `Failure`
+object, so listeners can run it through `AppFailureMapper` to pick a display strategy).
+**Do not use this mixin** for pagination or multi-step/optimistic-update flows — pagination
+has its own dedicated pattern below; other multi-step flows should be handled inline.
+
+---
+
+## 7a. Pagination (`PaginationCubit` + `PaginatedListView`)
+
+Don't hand-roll page/hasReachedMax bookkeeping per feature — use the generic
+`PaginationCubit<T>` (in `core/shared/shared_exports.dart`) paired with the
+`PaginatedListView<T>` widget (in `core/widgets/widgets_exports.dart`).
+
+```dart
+// 1. Usecase takes PaginationParams, returns Either<Failure, List<T>>
+class GetProductsUsecase implements Usecase<List<ProductEntity>, PaginationParams> {
+  final IProductRepository _repo;
+  GetProductsUsecase({required IProductRepository repository}) : _repo = repository;
+
+  @override
+  Future<Either<Failure, List<ProductEntity>>> call(PaginationParams params) =>
+      _repo.getProducts(page: params.page, limit: params.limit);
+}
+
+// 2. Create the cubit where the screen is built (not registered in GetIt —
+//    it closes over one usecase call, so build it per-screen)
+final cubit = PaginationCubit<ProductEntity>(
+  fetchPage: (page) => sl<GetProductsUsecase>()(PaginationParams(page: page)),
+);
+
+// 3. Drop it into the view — first page loads on mount, next page loads
+//    automatically near the bottom of the scroll, loading/empty/error states
+//    are handled for you
+PaginatedListView<ProductEntity>(
+  cubit: cubit,
+  itemBuilder: (context, product) => ListTile(title: Text(product.name)),
+)
+```
+
+Dispose the cubit (`cubit.close()`) in the screen's `dispose()`/`BlocProvider` teardown
+the same as any other Bloc/Cubit you construct manually.
+
+---
+
+## 7b. Connectivity (offline banner)
+
+`ConnectivityService` (in `core/services/connectivity_service.dart`) wraps
+`internet_connection_checker_plus`. `ConnectivityCubit` (in
+`core/services/connectivity_cubit.dart`) turns that into an app-wide
+`Cubit<bool>` (`true` = offline) — it's provided once at the app root in
+`main.dart`'s `MyApp` via `MultiBlocProvider`, alongside `ThemeBloc`.
+
+`ConnectivityBanner` wraps `MaterialApp.router`'s `builder`, so a "No internet
+connection" banner appears at the top of **every** screen automatically the
+moment `ConnectivityCubit` reports offline, and disappears on reconnect — no
+per-screen wiring needed. Don't add your own connectivity checks/banners in
+individual features; read `context.watch<ConnectivityCubit>().state` if a
+screen needs to react to connectivity itself (e.g. disable a submit button).
 
 ---
 
@@ -695,7 +755,7 @@ CustomButton.text(label: 'Skip', onPressed: fn, textColor: color)
 
 // Inputs
 CustomTextFormField(label: 'Email', hintText: '...', controller: ctrl, validator: Validator.email)
-CustomDropdown(...)
+SearchableDropdown(items: [...], controller: ctrl, onChanged: fn, label: 'Category')
 CustomSearchField(onChanged: fn)
 
 // App chrome
@@ -705,6 +765,10 @@ AppLogo()
 // Loading / state
 LoadingIndicator()    // inline spinner
 LoadingPopup()        // blocking overlay popup
+
+// Lists / connectivity — see §7a and §7b
+PaginatedListView<T>(cubit: cubit, itemBuilder: (context, item) => ...)
+ConnectivityBanner(child: ...)   // wraps MaterialApp.router's builder in main.dart
 ```
 
 > **Note:** `EmptyStateWidget`, `ShimmerLoading`, `CardWrapper`, `PullToRefreshWrapper`, and similar widgets listed in older docs are **not yet implemented**. Build them inline or add them to `core/widgets/` following the existing patterns.
