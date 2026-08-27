@@ -8,6 +8,7 @@ import 'core/shared/presentation/bloc_observer/app_bloc_observer.dart';
 import 'core/shared/shared_exports.dart';
 import 'core/theme/theme_exports.dart';
 import 'core/widgets/connectivity_banner.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'routes/routes_exports.dart';
 
 void main() {
@@ -78,6 +79,8 @@ class MyApp extends StatelessWidget {
             darkTheme: AppThemes.darkTheme,
             themeMode: state.themeMode,
             debugShowCheckedModeBanner: false,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             routerConfig: AppRoutes.router,
             builder: (context, child) =>
                 ConnectivityBanner(child: child ?? const SizedBox.shrink()),

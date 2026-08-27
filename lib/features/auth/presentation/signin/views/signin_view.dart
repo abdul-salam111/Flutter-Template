@@ -44,7 +44,7 @@ class _SignInBodyState extends State<_SignInBody> {
         if (state.apiStatus == ApiStatus.SUCCESS) {
           AppToastsUtils.showSuccessTop(
             context,
-            AppConstants.youHaveLoggedInSuccessfully,
+            context.l10n.youHaveLoggedInSuccessfully,
           );
         }
         if (state.apiStatus == ApiStatus.FAILURE && state.failure != null) {
@@ -54,7 +54,7 @@ class _SignInBodyState extends State<_SignInBody> {
               showDialog<void>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text(AppConstants.signIn),
+                  title: Text(context.l10n.signIn),
                   content: Text(error.message),
                   actions: [
                     TextButton(
@@ -74,7 +74,7 @@ class _SignInBodyState extends State<_SignInBody> {
       builder: (context, state) {
         return UnfocusWrapper(
           child: Scaffold(
-            appBar: const CustomAppBar(title: AppConstants.signIn),
+            appBar: CustomAppBar(title: context.l10n.signIn),
             body: Center(
               child: Form(
                 key: _formKey,
@@ -87,9 +87,9 @@ class _SignInBodyState extends State<_SignInBody> {
                       builder: (context, state) {
                         return CustomTextFormField(
                           prefixIcon: Iconsax.sms,
-                          label: AppConstants.email,
+                          label: context.l10n.email,
                           keyboardType: TextInputType.emailAddress,
-                          hintText: AppConstants.enterYourEmail,
+                          hintText: context.l10n.enterYourEmail,
                           onChanged: (email) {
                             context.read<SignInBloc>().add(
                               EmailChangedEvent(email),
@@ -110,8 +110,8 @@ class _SignInBodyState extends State<_SignInBody> {
                           },
                           obscureText: true,
                           prefixIcon: Iconsax.lock,
-                          label: AppConstants.password,
-                          hintText: AppConstants.enterYourPassword,
+                          label: context.l10n.password,
+                          hintText: context.l10n.enterYourPassword,
                           keyboardType: TextInputType.visiblePassword,
                         );
                       },
@@ -122,7 +122,7 @@ class _SignInBodyState extends State<_SignInBody> {
                       builder: (context, state) {
                         return CustomButton(
                           isLoading: state.apiStatus == ApiStatus.LOADING,
-                          label: AppConstants.signInBtn,
+                          label: context.l10n.signInBtn,
                           onPressed: () {
                             if (_formKey.currentState!.validate()) {
                               context.read<SignInBloc>().add(SignInSubmitted());
@@ -134,7 +134,7 @@ class _SignInBodyState extends State<_SignInBody> {
                     ),
                     heightBox(16),
                     CustomButton.text(
-                      label: AppConstants.dontHaveAnAccount,
+                      label: context.l10n.dontHaveAnAccount,
                       onPressed: () => context.go(RoutePaths.signup),
                     ),
                   ],

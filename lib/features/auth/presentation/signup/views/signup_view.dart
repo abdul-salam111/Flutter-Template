@@ -42,7 +42,7 @@ class _SignUpBodyState extends State<_SignUpBody> {
         if (state.apiStatus == ApiStatus.SUCCESS) {
           AppToastsUtils.showSuccessTop(
             context,
-            AppConstants.youHaveSignedUpSuccessfully,
+            context.l10n.youHaveSignedUpSuccessfully,
           );
           context.go(RoutePaths.signin);
         }
@@ -53,7 +53,7 @@ class _SignUpBodyState extends State<_SignUpBody> {
               showDialog<void>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text(AppConstants.signUp),
+                  title: Text(context.l10n.signUp),
                   content: Text(error.message),
                   actions: [
                     TextButton(
@@ -73,7 +73,7 @@ class _SignUpBodyState extends State<_SignUpBody> {
       builder: (context, state) {
         return UnfocusWrapper(
           child: Scaffold(
-            appBar: const CustomAppBar(title: AppConstants.signUp),
+            appBar: CustomAppBar(title: context.l10n.signUp),
             body: Center(
               child: Form(
                 key: _formKey,
@@ -86,9 +86,9 @@ class _SignUpBodyState extends State<_SignUpBody> {
                       builder: (context, state) {
                         return CustomTextFormField(
                           prefixIcon: Iconsax.user,
-                          label: AppConstants.name,
+                          label: context.l10n.name,
                           keyboardType: TextInputType.name,
-                          hintText: AppConstants.enterYourName,
+                          hintText: context.l10n.enterYourName,
                           validator: Validator.validateName,
                           onChanged: (name) {
                             context.read<SignupBloc>().add(
@@ -104,9 +104,9 @@ class _SignUpBodyState extends State<_SignUpBody> {
                       builder: (context, state) {
                         return CustomTextFormField(
                           prefixIcon: Iconsax.sms,
-                          label: AppConstants.email,
+                          label: context.l10n.email,
                           keyboardType: TextInputType.emailAddress,
-                          hintText: AppConstants.enterYourEmail,
+                          hintText: context.l10n.enterYourEmail,
                           validator: Validator.validateEmail,
                           onChanged: (email) {
                             context.read<SignupBloc>().add(
@@ -128,8 +128,8 @@ class _SignUpBodyState extends State<_SignUpBody> {
                           },
                           obscureText: true,
                           prefixIcon: Iconsax.lock,
-                          label: AppConstants.password,
-                          hintText: AppConstants.enterYourPassword,
+                          label: context.l10n.password,
+                          hintText: context.l10n.enterYourPassword,
                           keyboardType: TextInputType.visiblePassword,
                           validator: Validator.validatePassword,
                         );
@@ -149,8 +149,8 @@ class _SignUpBodyState extends State<_SignUpBody> {
                           },
                           obscureText: true,
                           prefixIcon: Iconsax.lock,
-                          label: AppConstants.confirmPassword,
-                          hintText: AppConstants.enterYourConfirmPassword,
+                          label: context.l10n.confirmPassword,
+                          hintText: context.l10n.enterYourConfirmPassword,
                           keyboardType: TextInputType.visiblePassword,
                           validator: (value) =>
                               Validator.validatePasswordMatch(value, state.password),
@@ -163,7 +163,7 @@ class _SignUpBodyState extends State<_SignUpBody> {
                       builder: (context, state) {
                         return CustomButton(
                           isLoading: state.apiStatus == ApiStatus.LOADING,
-                          label: AppConstants.signUpBtn,
+                          label: context.l10n.signUpBtn,
                           onPressed: () {
                             if (_formKey.currentState!.validate()) {
                               context.read<SignupBloc>().add(SignupSubmitted());
@@ -175,7 +175,7 @@ class _SignUpBodyState extends State<_SignUpBody> {
                     ),
                     heightBox(16),
                     CustomButton.text(
-                      label: AppConstants.alreadyHaveAnAccount,
+                      label: context.l10n.alreadyHaveAnAccount,
                       onPressed: () => context.go(RoutePaths.signin),
                     ),
                   ],
