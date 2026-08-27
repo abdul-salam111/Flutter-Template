@@ -16,7 +16,10 @@ Future<void> setupLocator() async {
   await registerNetwork();
   await registerCore();
 
-  sl<Dio>().interceptors.add(
+  // Inserted at index 0 so the auth token is attached before the cache
+  // interceptor (added in registerNetwork()) evaluates the request.
+  sl<Dio>().interceptors.insert(
+    0,
     AuthInterceptor(
       sessionController: sl<SessionController>(),
       appToken: ApiEndPoints.appToken,

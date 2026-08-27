@@ -87,12 +87,12 @@ class AppToastsUtils {
       forwardAnimationCurve: Curves.easeOutBack,
       reverseAnimationCurve: Curves.fastOutSlowIn,
       boxShadows: const [
-        BoxShadow(color: Colors.black26, offset: Offset(0, 2), blurRadius: 8),
+        BoxShadow(color: AppColors.shadowMedium, offset: Offset(0, 2), blurRadius: 8),
       ],
       mainButton: mainButton,
       onTap: onTap != null ? (_) => onTap() : null,
       showProgressIndicator: showProgressIndicator,
-      progressIndicatorBackgroundColor: Colors.white24,
+      progressIndicatorBackgroundColor: AppColors.whiteFaded,
       progressIndicatorValueColor: AlwaysStoppedAnimation<Color>(
         textColor ?? AppColors.white,
       ),

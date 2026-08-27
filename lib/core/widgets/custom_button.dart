@@ -62,7 +62,7 @@ class CustomButton extends StatelessWidget {
     this.isLoading = false,
     this.fontSize = 16,
   })  : _variant = _ButtonVariant.outline,
-        backgroundColor = Colors.transparent,
+        backgroundColor = AppColors.transparent,
         elevation = 0;
 
   const CustomButton.text({
@@ -80,7 +80,7 @@ class CustomButton extends StatelessWidget {
     this.isLoading = false,
     this.fontSize = 16,
   })  : _variant = _ButtonVariant.text,
-        backgroundColor = Colors.transparent,
+        backgroundColor = AppColors.transparent,
         elevation = 0,
         outlineColor = null,
         outlineWidth = 0;
@@ -155,7 +155,7 @@ class CustomButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: isLoading ? null : onPressed,
       style: ElevatedButton.styleFrom(
-        shadowColor: Colors.transparent,
+        shadowColor: AppColors.transparent,
         backgroundColor: resolvedBg,
         shape: shape,
         elevation: elevation,

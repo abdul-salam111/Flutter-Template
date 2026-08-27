@@ -121,7 +121,7 @@ extension WidgetExtensions on Widget {
 
   // Add shadow to a widget
   Widget withShadow({
-    Color color = Colors.black26,
+    Color color = AppColors.shadowMedium,
     double blurRadius = 4.0,
     Offset offset = Offset.zero,
     double spreadRadius = 0.0,
@@ -454,7 +454,7 @@ class LoadingOverlay extends StatelessWidget {
         child,
         if (isLoading)
           Container(
-            color: overlayColor ?? Colors.black54,
+            color: overlayColor ?? AppColors.overlayMedium,
             child: Center(
               child: loadingWidget ?? const LoadingIndicator(size: 30),
             ),

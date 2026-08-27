@@ -1,9 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter/foundation.dart';
+import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import '../networks/network_manager/app_logger.dart';
 import '../networks/network_manager/dio_helper.dart';
 import 'app_dependencies.dart';
@@ -45,27 +45,14 @@ Dio _createDio() {
 
   if (kDebugMode) {
     dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          appLogger.d('→ ${options.method} ${options.uri}');
-          appLogger.d('Headers: ${options.headers}');
-          try {
-            appLogger.d('Body: ${jsonEncode(options.data)}');
-          } catch (_) {}
-          return handler.next(options);
-        },
-        onResponse: (response, handler) {
-          appLogger.d('← ${response.statusCode} ${response.requestOptions.uri}');
-          appLogger.d('Response: ${response.data}');
-          return handler.next(response);
-        },
-        onError: (e, handler) {
-          appLogger.e(
-            '✗ ${e.response?.statusCode} ${e.requestOptions.uri}',
-            error: e,
-          );
-          return handler.next(e);
-        },
+      PrettyDioLogger(
+        requestHeader: true,
+        requestBody: true,
+        responseHeader: false,
+        responseBody: true,
+        error: true,
+        compact: true,
+        logPrint: (object) => appLogger.d(object.toString()),
       ),
     );
   }

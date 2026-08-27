@@ -31,6 +31,7 @@ dependencies:
   internet_connection_checker_plus: ^2.0.0
   logger: ^2.0.0
   dio_cache_interceptor: ^3.4.4
+  pretty_dio_logger: ^1.4.0
 
 dev_dependencies:
   flutter_test:

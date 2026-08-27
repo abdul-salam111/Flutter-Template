@@ -124,6 +124,16 @@ class AppColors {
   /// Scrim for blocking interactions
   static const Color scrim = Color(0x66000000); // 40% black
 
+  /// Medium-strength shadow (equivalent to Material's Colors.black26)
+  static const Color shadowMedium = Color(0x42000000); // 26% black
+
+  /// Blocking overlay (equivalent to Material's Colors.black54)
+  static const Color overlayMedium = Color(0x8A000000); // 54% black
+
+  /// Faded white, e.g. progress-indicator tracks on colored backgrounds
+  /// (equivalent to Material's Colors.white24)
+  static const Color whiteFaded = Color(0x3DFFFFFF); // 24% white
+
   // ============================================
   // SPECIAL PURPOSE COLORS
   // ============================================
