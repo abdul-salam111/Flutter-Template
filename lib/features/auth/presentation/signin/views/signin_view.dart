@@ -47,14 +47,34 @@ class _SignInBodyState extends State<_SignInBody> {
             AppConstants.youHaveLoggedInSuccessfully,
           );
         }
-        if (state.apiStatus == ApiStatus.FAILURE) {
-          AppToastsUtils.showErrorTop(context, state.message.toString());
+        if (state.apiStatus == ApiStatus.FAILURE && state.failure != null) {
+          final error = AppFailureMapper.map(state.failure!);
+          switch (error.display) {
+            case ErrorDisplay.dialog:
+              showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text(AppConstants.signIn),
+                  content: Text(error.message),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('OK'),
+                    ),
+                  ],
+                ),
+              );
+            case ErrorDisplay.toast:
+            case ErrorDisplay.inline:
+            case ErrorDisplay.fullScreen:
+              AppToastsUtils.showErrorTop(context, error.message);
+          }
         }
       },
       builder: (context, state) {
         return UnfocusWrapper(
           child: Scaffold(
-            appBar: AppBar(title: const Text(AppConstants.signIn)),
+            appBar: const CustomAppBar(title: AppConstants.signIn),
             body: Center(
               child: Form(
                 key: _formKey,

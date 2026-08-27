@@ -46,14 +46,34 @@ class _SignUpBodyState extends State<_SignUpBody> {
           );
           context.go(RoutePaths.signin);
         }
-        if (state.apiStatus == ApiStatus.FAILURE) {
-          AppToastsUtils.showErrorTop(context, state.message.toString());
+        if (state.apiStatus == ApiStatus.FAILURE && state.failure != null) {
+          final error = AppFailureMapper.map(state.failure!);
+          switch (error.display) {
+            case ErrorDisplay.dialog:
+              showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text(AppConstants.signUp),
+                  content: Text(error.message),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('OK'),
+                    ),
+                  ],
+                ),
+              );
+            case ErrorDisplay.toast:
+            case ErrorDisplay.inline:
+            case ErrorDisplay.fullScreen:
+              AppToastsUtils.showErrorTop(context, error.message);
+          }
         }
       },
       builder: (context, state) {
         return UnfocusWrapper(
           child: Scaffold(
-            appBar: AppBar(title: const Text(AppConstants.signUp)),
+            appBar: const CustomAppBar(title: AppConstants.signUp),
             body: Center(
               child: Form(
                 key: _formKey,

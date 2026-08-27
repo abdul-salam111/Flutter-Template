@@ -30,8 +30,12 @@ class SignInBloc extends Bloc<SignInEvent, SignInState>
       usecase: () => _signinUsecase(
         SignInParams(uid: state.email, password: state.password),
       ),
-      stateBuilder: (status, {data, error}) =>
-          state.copyWith(apiStatus: status, signinEntity: data, message: error),
+      stateBuilder: (status, {data, error, failure}) => state.copyWith(
+        apiStatus: status,
+        signinEntity: data,
+        message: error,
+        failure: failure,
+      ),
     );
   }
 }

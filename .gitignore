@@ -32,6 +32,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+bricks/**/hooks/build/
 
 # Symbolication related
 app.*.symbols

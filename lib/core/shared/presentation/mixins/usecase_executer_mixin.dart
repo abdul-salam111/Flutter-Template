@@ -15,8 +15,12 @@ import '../../../constants/app_enums.dart';
 /// 2. Call [executeUsecase] inside an event handler, providing:
 ///    - [usecase]      — a closure that calls your use-case and returns
 ///                       `Future<Either<Failure, T>>`.
-///    - [stateBuilder] — maps `(ApiStatus, {data, error})` to your state.
-///                       Called three times: loading, then success or failure.
+///    - [stateBuilder] — maps `(ApiStatus, {data, error, failure})` to your
+///                       state. Called three times: loading, then success or
+///                       failure. `error` is `failure?.message` for quick
+///                       display; keep the `Failure` itself on state too if
+///                       you want `AppFailureMapper` to pick a display
+///                       strategy (toast/dialog/inline) in the listener.
 ///    - [emit]         — the emitter from the event handler.
 ///    - [currentState] — passed through so [stateBuilder] can use `copyWith`.
 ///
@@ -45,13 +49,20 @@ mixin UsecaseExecuterMixin<Event, State> on Bloc<Event, State> {
     required Emitter<State> emit,
     required State currentState,
     required Future<Either<Failure, T>> Function() usecase,
-    required State Function(ApiStatus status, {T? data, String? error})
+    required State Function(
+      ApiStatus status, {
+      T? data,
+      String? error,
+      Failure? failure,
+    })
         stateBuilder,
   }) async {
     emit(stateBuilder(ApiStatus.LOADING));
     final result = await usecase();
     result.fold(
-      (failure) => emit(stateBuilder(ApiStatus.FAILURE, error: failure.message)),
+      (failure) => emit(
+        stateBuilder(ApiStatus.FAILURE, error: failure.message, failure: failure),
+      ),
       (data) => emit(stateBuilder(ApiStatus.SUCCESS, data: data)),
     );
   }

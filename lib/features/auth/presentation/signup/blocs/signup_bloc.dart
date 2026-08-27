@@ -41,8 +41,12 @@ class SignupBloc extends Bloc<SignupEvent, SignupState>
           password: state.password,
         ),
       ),
-      stateBuilder: (status, {data, error}) =>
-          state.copyWith(apiStatus: status, signupEntity: data, message: error),
+      stateBuilder: (status, {data, error, failure}) => state.copyWith(
+        apiStatus: status,
+        signupEntity: data,
+        message: error,
+        failure: failure,
+      ),
     );
   }
 }
