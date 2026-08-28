@@ -254,12 +254,18 @@ class ProductState extends Equatable {
   final ProductEntity? product;
   final ApiStatus apiStatus;
   final String? message;
-  const ProductState({this.product, this.apiStatus = ApiStatus.INITIAL, this.message});
+  final Failure? failure;
+  const ProductState({
+    this.product,
+    this.apiStatus = ApiStatus.INITIAL,
+    this.message,
+    this.failure,
+  });
 
   ProductState copyWith({...}) => ProductState(...);
 
   @override
-  List<Object?> get props => [product, apiStatus, message];
+  List<Object?> get props => [product, apiStatus, message, failure];
 }
 
 // Events
@@ -280,8 +286,12 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> with UsecaseExecuterM
         emit: emit,
         currentState: state,
         usecase: () => _usecase(event.id),
-        stateBuilder: (status, {data, error}) =>
-            state.copyWith(apiStatus: status, product: data, message: error),
+        stateBuilder: (status, {data, error, failure}) => state.copyWith(
+          apiStatus: status,
+          product: data,
+          message: error,
+          failure: failure,
+        ),
       );
 }
 ```
@@ -335,11 +345,14 @@ class _ProductBody extends StatelessWidget {
           AppToastsUtils.showErrorTop(context, state.message ?? 'Error');
         }
       },
-      builder: (context, state) {
-        if (state.apiStatus == ApiStatus.LOADING) return const LoadingIndicator();
-        if (state.product == null) return const EmptyStateWidget(title: 'No product');
-        return Text(state.product!.name);
-      },
+      builder: (context, state) => ApiStatusBuilder<ProductEntity>(
+        status: state.apiStatus,
+        data: state.product,
+        failure: state.failure,
+        emptyWidget: const EmptyStateWidget(title: 'No product'),
+        onRetry: () => context.read<ProductBloc>().add(FetchProductEvent('id')),
+        builder: (context, product) => Text(product.name),
+      ),
     );
   }
 }
@@ -815,13 +828,37 @@ AppLogo()
 // Loading / state
 LoadingIndicator()    // inline spinner
 LoadingPopup()        // blocking overlay popup
+EmptyStateWidget(title: 'No results', subtitle: '...', icon: Iconsax.box, action: retryBtn)
+ErrorStateWidget(message: '...', onRetry: fn)
+ApiStatusBuilder<T>(     // collapses loading/empty/error/success branching — see below
+  status: state.apiStatus,
+  data: state.item,
+  failure: state.failure,
+  onRetry: fn,
+  builder: (context, item) => Text(item.name),
+)
 
 // Lists / connectivity — see §7a and §7b
 PaginatedListView<T>(cubit: cubit, itemBuilder: (context, item) => ...)
 ConnectivityBanner(child: ...)   // wraps MaterialApp.router's builder in main.dart
 ```
 
-> **Note:** `EmptyStateWidget`, `ShimmerLoading`, `CardWrapper`, `PullToRefreshWrapper`, and similar widgets listed in older docs are **not yet implemented**. Build them inline or add them to `core/widgets/` following the existing patterns.
+`ApiStatusBuilder<T>` (`core/widgets/api_status_builder.dart`) is the
+standard way to render a `BlocBuilder`'s `ApiStatus` — don't hand-roll the
+`if (state.apiStatus == ApiStatus.LOADING) ...` branching per screen.
+`LOADING`/`INITIAL` → `LoadingIndicator` (override via `loadingWidget`);
+`FAILURE` → `ErrorStateWidget` with the message run through
+`AppFailureMapper` (override via `onRetry`); `SUCCESS` with null/empty
+data (see `isEmpty`) → `EmptyStateWidget` (override via `emptyWidget`);
+otherwise your `builder` renders the real content. `PaginatedListView`
+(§7a) already uses `EmptyStateWidget`/`ErrorStateWidget` internally for
+the same reason — reuse these three instead of writing another inline
+`Column` per feature.
+
+> **Note:** `ShimmerLoading`, `CardWrapper`, `PullToRefreshWrapper`, `LoadingOverlay`,
+> `DividerWithText`, and similar widgets mentioned in older docs are **not yet
+> implemented**. Build them inline or add them to `core/widgets/` following the
+> existing patterns.
 
 ---
 

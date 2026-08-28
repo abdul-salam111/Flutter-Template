@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../shared/presentation/pagination/pagination_cubit.dart';
 import '../shared/presentation/pagination/pagination_state.dart';
-import '../utils/extensions.dart';
-import 'custom_button.dart';
+import '../utils/failure_mapper.dart';
+import 'empty_state_widget.dart';
+import 'error_state_widget.dart';
 import 'loading_indicator.dart';
 
 /// Infinite-scroll list wired to a [PaginationCubit] — fetches the first
@@ -69,23 +70,16 @@ class _PaginatedListViewState<T> extends State<PaginatedListView<T>> {
         }
 
         if (state.status == PaginationStatus.failure && state.items.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(state.failure?.message ?? 'Something went wrong'),
-                heightBox(12),
-                CustomButton.text(
-                  label: 'Retry',
-                  onPressed: widget.cubit.fetchFirstPage,
-                ),
-              ],
-            ),
+          return ErrorStateWidget(
+            message: state.failure != null
+                ? AppFailureMapper.map(state.failure!).message
+                : 'Something went wrong',
+            onRetry: widget.cubit.fetchFirstPage,
           );
         }
 
         if (state.items.isEmpty) {
-          return widget.emptyWidget ?? const Center(child: Text('Nothing here yet'));
+          return widget.emptyWidget ?? const EmptyStateWidget();
         }
 
         return RefreshIndicator(

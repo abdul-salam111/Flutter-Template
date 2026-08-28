@@ -241,21 +241,22 @@ context.titleLarge     // TextStyle
 | `LoadingIndicator()` | `CircularProgressIndicator` |
 | `EmptyStateWidget(title:, icon:)` | inline Column |
 | `ErrorStateWidget(message:, onRetry:)` | inline Column |
-| `ShimmerLoading(isLoading:, child:)` | raw animation |
-| `CardWrapper(child:, onTap:)` | `Card` + `InkWell` |
-| `LoadingOverlay(isLoading:, child:)` | `Stack` + `Container` |
-| `PullToRefreshWrapper(onRefresh:, child:)` | `RefreshIndicator` |
-| `DividerWithText(text:)` | `Row` + `Divider` |
+| `ApiStatusBuilder<T>(status:, data:, builder:)` | hand-rolled `if (state.apiStatus == ...)` branching |
 
-### ApiStatus in views — always handle all states
+Not yet implemented — build inline or add to `core/widgets/` if you need
+them: `ShimmerLoading`, `CardWrapper`, `LoadingOverlay`,
+`PullToRefreshWrapper`, `DividerWithText`.
+
+### ApiStatus in views — `ApiStatusBuilder` handles all states for you
 ```dart
 BlocBuilder<ProductBloc, ProductState>(
-  builder: (context, state) => switch (state.apiStatus) {
-    ApiStatus.LOADING => ShimmerLoading(isLoading: true, child: _Placeholder()),
-    ApiStatus.FAILURE => ErrorStateWidget(message: state.message, onRetry: () => ...),
-    ApiStatus.SUCCESS => _ProductList(items: state.items),
-    _ => const SizedBox.shrink(),
-  },
+  builder: (context, state) => ApiStatusBuilder<ProductEntity>(
+    status: state.apiStatus,
+    data: state.product,
+    failure: state.failure,
+    onRetry: () => context.read<ProductBloc>().add(FetchProductEvent('id')),
+    builder: (context, product) => Text(product.name),
+  ),
 )
 ```
 
