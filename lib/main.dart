@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/networks/network_manager/app_logger.dart';
 import 'core/theme/theme_exports.dart';
 import 'core/widgets/connectivity_banner.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -44,8 +45,7 @@ void main() {
 /// logs, and only in debug builds.
 void _reportError(Object error, StackTrace? stack) {
   if (kDebugMode) {
-    debugPrint('Uncaught error: $error');
-    if (stack != null) debugPrint('$stack');
+    appLogger.e('Uncaught error', error: error, stackTrace: stack);
   }
 }
 

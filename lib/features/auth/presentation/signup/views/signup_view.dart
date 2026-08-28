@@ -98,7 +98,7 @@ class _SignUpBodyState extends ConsumerState<_SignUpBody> {
                     );
                   },
                 ),
-                const SizedBox(height: 16),
+                heightBox(16),
                 Consumer(
                   builder: (context, ref, _) {
                     ref.watch(signupControllerProvider.select((s) => s.email));
@@ -113,7 +113,7 @@ class _SignUpBodyState extends ConsumerState<_SignUpBody> {
                     );
                   },
                 ),
-                const SizedBox(height: 16),
+                heightBox(16),
                 Consumer(
                   builder: (context, ref, _) {
                     ref.watch(signupControllerProvider.select((s) => s.password));
@@ -130,7 +130,7 @@ class _SignUpBodyState extends ConsumerState<_SignUpBody> {
                     );
                   },
                 ),
-                const SizedBox(height: 16),
+                heightBox(16),
                 Consumer(
                   builder: (context, ref, _) {
                     final password = ref.watch(

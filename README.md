@@ -199,7 +199,7 @@ features/<feature>/
 │   └── usecases/                # One class per use case
 └── presentation/
     └── <screen>/
-        ├── blocs/               # BLoC event, state, bloc
+        ├── providers/           # Riverpod screen state + controller
         └── views/               # Screen widgets
 ```
 
@@ -291,7 +291,7 @@ mason make add_constant
 |---|---|
 | `add_model` | Freezed request + response model pair in the correct feature folder |
 | `add_usecase` | Usecase class + DI registration + repository method stub |
-| `generate_tests` | BLoC test scaffold with mock repo, happy-path + failure cases |
+| `generate_tests` | Controller test scaffold with mock repo, happy-path + failure cases |
 
 ---
 
@@ -516,7 +516,7 @@ After cloning and renaming:
 - [ ] Replace `assets/icons/logo.png` with your app logo
 - [ ] Update brand colors in `lib/core/theme/colors.dart`
 - [ ] Add features with `mason make create_feature` or screens with `mason make add_screen`
-- [ ] Write unit tests for each usecase and BLoC
+- [ ] Write unit tests for each usecase and controller
 - [ ] Set up CI/CD (GitHub Actions recommended)
 - [ ] Configure Firebase (Analytics + Crashlytics) for release builds
 - [ ] Add localization if targeting multiple languages

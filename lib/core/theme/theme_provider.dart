@@ -9,7 +9,7 @@ part 'theme_provider.g.dart';
 /// Bloc-sibling `ThemeBloc`. `build()` loads the saved value on first
 /// watch (no separate `LoadTheme` event needed); `MyApp` reads
 /// `.value ?? false` while it resolves.
-@riverpod
+@Riverpod(keepAlive: true)
 class ThemeModeNotifier extends _$ThemeModeNotifier {
   @override
   Future<bool> build() async {

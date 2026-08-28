@@ -11,7 +11,7 @@ part of 'theme_provider.dart';
 /// Persisted dark-mode flag — the Riverpod equivalent of this template's
 /// Bloc-sibling `ThemeBloc`. `build()` loads the saved value on first
 /// watch (no separate `LoadTheme` event needed); `MyApp` reads
-/// `.valueOrNull ?? false` while it resolves.
+/// `.value ?? false` while it resolves.
 
 @ProviderFor(ThemeModeNotifier)
 const themeModeProvider = ThemeModeNotifierProvider._();
@@ -19,20 +19,20 @@ const themeModeProvider = ThemeModeNotifierProvider._();
 /// Persisted dark-mode flag — the Riverpod equivalent of this template's
 /// Bloc-sibling `ThemeBloc`. `build()` loads the saved value on first
 /// watch (no separate `LoadTheme` event needed); `MyApp` reads
-/// `.valueOrNull ?? false` while it resolves.
+/// `.value ?? false` while it resolves.
 final class ThemeModeNotifierProvider
     extends $AsyncNotifierProvider<ThemeModeNotifier, bool> {
   /// Persisted dark-mode flag — the Riverpod equivalent of this template's
   /// Bloc-sibling `ThemeBloc`. `build()` loads the saved value on first
   /// watch (no separate `LoadTheme` event needed); `MyApp` reads
-  /// `.valueOrNull ?? false` while it resolves.
+  /// `.value ?? false` while it resolves.
   const ThemeModeNotifierProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
         name: r'themeModeProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -45,12 +45,12 @@ final class ThemeModeNotifierProvider
   ThemeModeNotifier create() => ThemeModeNotifier();
 }
 
-String _$themeModeNotifierHash() => r'aaaa8cd294fb3a8932cec05c10fa598ccbc81c88';
+String _$themeModeNotifierHash() => r'fcf41024dc14b66ea490c6f395b973665de59ad9';
 
 /// Persisted dark-mode flag — the Riverpod equivalent of this template's
 /// Bloc-sibling `ThemeBloc`. `build()` loads the saved value on first
 /// watch (no separate `LoadTheme` event needed); `MyApp` reads
-/// `.valueOrNull ?? false` while it resolves.
+/// `.value ?? false` while it resolves.
 
 abstract class _$ThemeModeNotifier extends $AsyncNotifier<bool> {
   FutureOr<bool> build();

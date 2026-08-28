@@ -29,10 +29,6 @@ GoRouter appRouter(Ref ref) {
       // Unauthenticated user trying to access a protected route → signin
       if (!isLoggedIn && !isPublic) return RoutePaths.signin;
 
-      // Logged-in user landing on signin → send to home
-      // Uncomment once the home route exists:
-      // if (isLoggedIn && location == RoutePaths.signin) return RoutePaths.home;
-
       return null;
     },
     routes: [
