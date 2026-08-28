@@ -2,9 +2,9 @@ name: add_screen
 description: >
   Adds a new screen (presentation layer only) to a feature.
   If the feature doesn't exist yet, creates a presentation-only feature scaffold
-  (no data/domain layers). Generates BLoC or Cubit + view, updates the feature
-  barrel, routes, and DI.
-version: 0.1.0+1
+  (no data/domain layers). Generates a Riverpod screen controller + view, updates
+  the feature barrel, routes, and the feature's `<feature>_providers.dart`.
+version: 0.2.0
 
 vars:
   feature_name:
@@ -17,9 +17,13 @@ vars:
     prompt: "Screen name (e.g. signup, forgot_password, otp_verification)"
   state_management:
     type: enum
-    description: State management approach for this screen
-    prompt: "State management"
+    description: >
+      Screen state shape (see CLAUDE.md §5 "Screen controller"). 'form' is
+      fields + one async submission (SignInFormState shape). 'async' is a
+      screen whose entire state is one async value fetched in build()
+      (SplashController shape).
+    prompt: "Screen shape"
     values:
-      - bloc
-      - cubit
-    default: bloc
+      - form
+      - async
+    default: form

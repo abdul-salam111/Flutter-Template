@@ -34,6 +34,10 @@ Future<void> run(HookContext context) async {
   logger.info('2. Define your models in data/models/');
   logger.info('3. Implement business logic in usecases');
   logger.info('4. Design UI in presentation/$screenFile/views/');
+  logger.info(
+    '5. Run `dart run build_runner build --delete-conflicting-outputs` '
+    'to generate the new providers',
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -56,6 +60,7 @@ void _createCleanFeature(
     // Data layer
     'features/$featureFile/data',
     'features/$featureFile/data/datasources',
+    'features/$featureFile/data/datasources/${featureFile}_remote_datasource',
     'features/$featureFile/data/models',
     'features/$featureFile/data/models/request_models',
     'features/$featureFile/data/models/response_models',
@@ -68,7 +73,7 @@ void _createCleanFeature(
     // Presentation layer — nested under screen name
     'features/$featureFile/presentation',
     'features/$featureFile/presentation/$screenFile',
-    'features/$featureFile/presentation/$screenFile/blocs',
+    'features/$featureFile/presentation/$screenFile/providers',
     'features/$featureFile/presentation/$screenFile/views',
   ];
 
@@ -78,7 +83,7 @@ void _createCleanFeature(
   }
 
   // ── Files ─────────────────────────────────────────────────────────────────
-  _createBlocFiles(
+  _createProviderFiles(
       featureDir, featureClass, featureFile, screenClass, screenFile, logger,);
   _createDataSourceFiles(featureDir, featureClass, featureFile, logger);
   _createRepositoryFiles(featureDir, featureClass, featureFile, logger);
@@ -87,7 +92,7 @@ void _createCleanFeature(
   _createEntityFiles(featureDir, featureClass, featureFile, logger);
 
   _updateRoutes(libDir, featureFile, screenClass, screenFile, logger);
-  _createDiRegistration(
+  _createFeatureProviders(
       libDir, featureClass, featureFile, screenClass, screenFile, logger,);
   _updateApiEndpoints(libDir, featureFile, logger);
   _createFeatureBarrel(
@@ -95,9 +100,9 @@ void _createCleanFeature(
 }
 
 // ---------------------------------------------------------------------------
-// 🧩 Bloc Files  (nested at presentation/{screenFile}/blocs/)
+// 🧩 Screen state + controller (nested at presentation/{screenFile}/providers/)
 // ---------------------------------------------------------------------------
-void _createBlocFiles(
+void _createProviderFiles(
   Directory featureDir,
   String featureClass,
   String featureFile,
@@ -105,96 +110,66 @@ void _createBlocFiles(
   String screenFile,
   Logger logger,
 ) {
-  final blocDir = '${featureDir.path}/presentation/$screenFile/blocs';
+  final providersDir = '${featureDir.path}/presentation/$screenFile/providers';
   final viewDir = '${featureDir.path}/presentation/$screenFile/views';
-  final lc = _toLowerCamelCase(screenClass);
+  final lcScreen = _lowerFirst(screenClass);
 
   // ── View ─────────────────────────────────────────────────────────────────
-
   File('$viewDir/${screenFile}_view.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import 'package:flutter/material.dart';
 import '../../../../../core/shared/shared_exports.dart';
-import '../../../../../core/constants/const_exports.dart';
-import '../../../../../core/di/di_exports.dart';
 import '../../../../../core/widgets/widgets_exports.dart';
 import '../../../../../core/utils/utils_exports.dart';
-import '../blocs/${screenFile}_bloc.dart';
-import '../blocs/${screenFile}_event.dart';
-import '../blocs/${screenFile}_state.dart';
+import '../providers/${screenFile}_provider.dart';
+import '../providers/${screenFile}_state.dart';
 
-class ${screenClass}View extends StatelessWidget {
+class ${screenClass}View extends ConsumerWidget {
   const ${screenClass}View({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<${screenClass}Bloc>(),
-      child: const _${screenClass}Body(),
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<${screenClass}ScreenState>(${lcScreen}ControllerProvider, (previous, next) {
+      final submission = next.submission;
+      if (submission == null || submission == previous?.submission) return;
+
+      submission.when(
+        loading: () {},
+        data: (_) => AppToastsUtils.showSuccessTop(context, 'Success!'),
+        error: (error, stackTrace) {
+          if (error is! Failure) return;
+          AppToastsUtils.showErrorTop(context, AppFailureMapper.map(error).message);
+        },
+      );
+    });
+
+    final isLoading = ref.watch(
+      ${lcScreen}ControllerProvider.select((s) => s.submission?.isLoading ?? false),
     );
-  }
-}
 
-class _${screenClass}Body extends StatefulWidget {
-  const _${screenClass}Body();
-
-  @override
-  State<_${screenClass}Body> createState() => _${screenClass}BodyState();
-}
-
-class _${screenClass}BodyState extends State<_${screenClass}Body> {
-  final _formKey = GlobalKey<FormState>();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocConsumer<${screenClass}Bloc, ${screenClass}State>(
-      listener: (context, state) {
-        if (state.apiStatus == ApiStatus.SUCCESS) {
-          AppToastsUtils.showSuccessTop(context, 'Success!');
-        }
-        if (state.apiStatus == ApiStatus.FAILURE) {
-          AppToastsUtils.showErrorTop(context, state.message.toString());
-        }
-      },
-      builder: (context, state) {
-        return UnfocusWrapper(
-          child: Scaffold(
-            appBar: CustomAppBar(title: '$screenClass'),
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    children: [
-                      // TODO: Add your UI widgets here
-                      const Text('$screenClass View'),
-                      heightBox(context.screenHeight * 0.05),
-                      BlocBuilder<${screenClass}Bloc, ${screenClass}State>(
-                        buildWhen: (p, n) => p.apiStatus != n.apiStatus,
-                        builder: (context, state) {
-                          return CustomButton(
-                            isLoading: state.apiStatus == ApiStatus.LOADING,
-                            text: 'Submit',
-                            onPressed: () {
-                              if (_formKey.currentState!.validate()) {
-                                context
-                                    .read<${screenClass}Bloc>()
-                                    .add(${screenClass}Submitted());
-                              }
-                            },
-                            radius: 10,
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+    return UnfocusWrapper(
+      child: Scaffold(
+        appBar: CustomAppBar(title: '$screenClass'),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                // TODO: Add your UI widgets here
+                const Text('$screenClass View'),
+                heightBox(context.screenHeight * 0.05),
+                CustomButton(
+                  isLoading: isLoading,
+                  label: 'Submit',
+                  onPressed: () => ref.read(${lcScreen}ControllerProvider.notifier).submit(),
+                  radius: 10,
                 ),
-              ),
+              ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -203,97 +178,57 @@ class _${screenClass}BodyState extends State<_${screenClass}Body> {
     '🧱 Created: lib/features/$featureFile/presentation/$screenFile/views/${screenFile}_view.dart',
   );
 
-  // ── BLoC ─────────────────────────────────────────────────────────────────
-  File('$blocDir/${screenFile}_bloc.dart')
+  // ── State ─────────────────────────────────────────────────────────────────
+  File('$providersDir/${screenFile}_state.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
-import '../../../../../core/constants/const_exports.dart';
-import '${screenFile}_event.dart';
+    ..writeAsStringSync('''import 'package:equatable/equatable.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// The current submission attempt (if any). Riverpod's `AsyncValue` already
+/// models loading/data/error, so there's no separate `ApiStatus` enum here.
+class ${screenClass}ScreenState extends Equatable {
+  final AsyncValue<dynamic>? submission;
+
+  const ${screenClass}ScreenState({this.submission});
+
+  ${screenClass}ScreenState copyWith({AsyncValue<dynamic>? submission}) {
+    return ${screenClass}ScreenState(submission: submission ?? this.submission);
+  }
+
+  @override
+  List<Object?> get props => [submission];
+}
+''');
+  logger.success(
+    '🧱 Created: lib/features/$featureFile/presentation/$screenFile/providers/${screenFile}_state.dart',
+  );
+
+  // ── Controller ───────────────────────────────────────────────────────────
+  File('$providersDir/${screenFile}_provider.dart')
+    ..createSync(recursive: true)
+    ..writeAsStringSync('''import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../../../../../core/shared/shared_exports.dart';
+import '../../../${featureFile}_providers.dart';
 import '${screenFile}_state.dart';
 
-class ${screenClass}Bloc extends Bloc<${screenClass}Event, ${screenClass}State>
-    with UsecaseExecuterMixin {
-  final ${featureClass}Usecase ${lc}Usecase;
+part '${screenFile}_provider.g.dart';
 
-  ${screenClass}Bloc({required this.${lc}Usecase})
-      : super(const ${screenClass}State()) {
-    on<${screenClass}Submitted>(_on${screenClass}Submitted);
-  }
+@riverpod
+class ${screenClass}Controller extends _\$${screenClass}Controller {
+  @override
+  ${screenClass}ScreenState build() => const ${screenClass}ScreenState();
 
-  Future<void> _on${screenClass}Submitted(
-    ${screenClass}Submitted event,
-    Emitter<${screenClass}State> emit,
-  ) async {
-    await executeUsecase(
-      emit: emit,
-      currentState: state,
-      usecase: () => ${lc}Usecase.call(
-        // TODO: Pass your parameters here
-        NoParams(),
-      ),
-      stateBuilder: (status, {data, error}) =>
-          state.copyWith(apiStatus: status, data: data, message: error),
+  Future<void> submit() async {
+    state = state.copyWith(submission: const AsyncValue.loading());
+    final usecase = ref.read(${lcScreen}UsecaseProvider);
+    state = state.copyWith(
+      submission: await executeUsecase(() => usecase(NoParams())),
     );
   }
 }
 ''');
   logger.success(
-    '🧱 Created: lib/features/$featureFile/presentation/$screenFile/blocs/${screenFile}_bloc.dart',
-  );
-
-  // ── Event ─────────────────────────────────────────────────────────────────
-  File('$blocDir/${screenFile}_event.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
-
-abstract class ${screenClass}Event extends Equatable {
-  const ${screenClass}Event();
-
-  @override
-  List<Object> get props => [];
-}
-
-class ${screenClass}Submitted extends ${screenClass}Event {}
-''');
-  logger.success(
-    '🧱 Created: lib/features/$featureFile/presentation/$screenFile/blocs/${screenFile}_event.dart',
-  );
-
-  // ── State ─────────────────────────────────────────────────────────────────
-  File('$blocDir/${screenFile}_state.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../../core/shared/shared_exports.dart';
-import '../../../../../core/constants/const_exports.dart';
-
-class ${screenClass}State extends Equatable {
-  final dynamic data;
-  final String? message;
-  final ApiStatus apiStatus;
-
-  const ${screenClass}State({
-    this.data,
-    this.message,
-    this.apiStatus = ApiStatus.INITIAL,
-  });
-
-  ${screenClass}State copyWith({
-    dynamic data,
-    String? message,
-    ApiStatus? apiStatus,
-  }) {
-    return ${screenClass}State(
-      data: data ?? this.data,
-      message: message ?? this.message,
-      apiStatus: apiStatus ?? this.apiStatus,
-    );
-  }
-
-  @override
-  List<Object?> get props => [data, message, apiStatus];
-}
-''');
-  logger.success(
-    '🧱 Created: lib/features/$featureFile/presentation/$screenFile/blocs/${screenFile}_state.dart',
+    '🧱 Created: lib/features/$featureFile/presentation/$screenFile/providers/${screenFile}_provider.dart',
   );
 }
 
@@ -306,20 +241,20 @@ void _createDataSourceFiles(
   String featureFile,
   Logger logger,
 ) {
-  File(
-      '${featureDir.path}/data/datasources/remote_${featureFile}_datasource.dart',)
+  final dsDir = '${featureDir.path}/data/datasources/${featureFile}_remote_datasource';
+  File('$dsDir/${featureFile}_remote_datasource.dart')
     ..createSync(recursive: true)
-    ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
-import '../../../../core/constants/const_exports.dart';
+    ..writeAsStringSync('''import '../../../../../core/constants/const_exports.dart';
+import '../../../../../core/shared/shared_exports.dart';
 
-abstract interface class IRemote${featureClass}DataSource {
+abstract interface class I${featureClass}RemoteDatasource {
   // TODO: Define your datasource methods here
   Future<dynamic> performAction();
 }
 
-class Remote${featureClass}DataSourceImpl extends BaseRemoteDatasource
-    implements IRemote${featureClass}DataSource {
-  Remote${featureClass}DataSourceImpl({required super.dioHelper});
+class ${featureClass}RemoteDatasourceImpl extends BaseRemoteDatasource
+    implements I${featureClass}RemoteDatasource {
+  ${featureClass}RemoteDatasourceImpl({required super.dioHelper});
 
   @override
   Future<dynamic> performAction() async {
@@ -332,7 +267,7 @@ class Remote${featureClass}DataSourceImpl extends BaseRemoteDatasource
 }
 ''');
   logger.success(
-    '🧱 Created: lib/features/$featureFile/data/datasources/remote_${featureFile}_datasource.dart',
+    '🧱 Created: lib/features/$featureFile/data/datasources/${featureFile}_remote_datasource/${featureFile}_remote_datasource.dart',
   );
 }
 
@@ -345,12 +280,12 @@ void _createRepositoryFiles(
   String featureFile,
   Logger logger,
 ) {
-  // Abstract interface (Dart convention: no I-prefix)
+  // Abstract interface — I-prefixed, matching this template's own features/.
   File('${featureDir.path}/domain/repositories/${featureFile}_repository.dart')
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
 
-abstract interface class ${featureClass}Repository {
+abstract interface class I${featureClass}Repository {
   // TODO: Define your repository methods here
   Future<Either<Failure, dynamic>> performAction();
 }
@@ -365,18 +300,19 @@ abstract interface class ${featureClass}Repository {
     ..createSync(recursive: true)
     ..writeAsStringSync('''import '../../../../core/shared/shared_exports.dart';
 import '../../domain/repositories/${featureFile}_repository.dart';
-import '../datasources/remote_${featureFile}_datasource.dart';
+import '../datasources/${featureFile}_remote_datasource/${featureFile}_remote_datasource.dart';
 
 class ${featureClass}RepositoryImpl extends BaseRepository
-    implements ${featureClass}Repository {
-  final IRemote${featureClass}DataSource dataSource;
+    implements I${featureClass}Repository {
+  final I${featureClass}RemoteDatasource _dataSource;
 
-  ${featureClass}RepositoryImpl({required this.dataSource});
+  ${featureClass}RepositoryImpl({required I${featureClass}RemoteDatasource dataSource})
+      : _dataSource = dataSource;
 
   @override
   Future<Either<Failure, dynamic>> performAction() {
     return execute(
-      call: () => dataSource.performAction(),
+      call: () => _dataSource.performAction(),
     );
   }
 }
@@ -403,7 +339,7 @@ void _createUseCaseFiles(
 import '../repositories/${featureFile}_repository.dart';
 
 class ${screenClass}Usecase implements Usecase<dynamic, NoParams> {
-  final ${featureClass}Repository repository;
+  final I${featureClass}Repository repository;
 
   ${screenClass}Usecase({required this.repository});
 
@@ -531,12 +467,16 @@ void _updateRoutesFile(
       ..createSync(recursive: true)
       ..writeAsStringSync(
         "import 'package:go_router/go_router.dart';\n"
+        "import 'package:riverpod_annotation/riverpod_annotation.dart';\n"
+        "import '../features/$featureFile/${featureFile}_exports.dart';\n"
         "import 'route_names.dart';\n"
         "import 'route_paths.dart';\n"
-        "import '../features/$featureFile/${featureFile}_exports.dart';\n"
         '\n'
-        'class AppRoutes {\n'
-        '  static final GoRouter router = GoRouter(\n'
+        "part 'routes.g.dart';\n"
+        '\n'
+        '@Riverpod(keepAlive: true)\n'
+        'GoRouter appRouter(Ref ref) {\n'
+        '  return GoRouter(\n'
         '    initialLocation: RoutePaths.$screenFile,\n'
         '    routes: [\n'
         '      GoRoute(\n'
@@ -593,9 +533,9 @@ void _updateRoutesFile(
 }
 
 // ---------------------------------------------------------------------------
-// 🧩 DI Registration
+// 🧩 Feature Providers  (DataSource → Repository → Usecase, keepAlive: true)
 // ---------------------------------------------------------------------------
-void _createDiRegistration(
+void _createFeatureProviders(
   Directory libDir,
   String featureClass,
   String featureFile,
@@ -603,92 +543,46 @@ void _createDiRegistration(
   String screenFile,
   Logger logger,
 ) {
-  final diDir = Directory('${libDir.path}/core/di');
-  if (!diDir.existsSync()) diDir.createSync(recursive: true);
-
-  final registerFile = File('${diDir.path}/register_$featureFile.dart');
-  if (registerFile.existsSync()) {
+  final providersFile = File('${libDir.path}/features/$featureFile/${featureFile}_providers.dart');
+  if (providersFile.existsSync()) {
     logger.warn(
-      '⚠️  core/di/register_$featureFile.dart already exists. Skipping.',
+      '⚠️  features/$featureFile/${featureFile}_providers.dart already exists. Skipping.',
     );
     return;
   }
 
-  final lc = _toLowerCamelCase(screenClass);
-  registerFile.writeAsStringSync(
-    '''import '../../features/$featureFile/data/datasources/remote_${featureFile}_datasource.dart';
-import '../../features/$featureFile/data/repositories_impl/${featureFile}_repository_impl.dart';
-import '../../features/$featureFile/domain/repositories/${featureFile}_repository.dart';
-import '../../features/$featureFile/domain/usecases/${screenFile}_usecase.dart';
-import '../../features/$featureFile/presentation/$screenFile/blocs/${screenFile}_bloc.dart';
-import 'app_dependencies.dart';
+  final lcFeature = _lowerFirst(featureClass);
+  final lcScreen = _lowerFirst(screenClass);
 
-Future<void> register$featureClass() async {
-  // DataSource
-  sl.registerLazySingleton<IRemote${featureClass}DataSource>(
-    () => Remote${featureClass}DataSourceImpl(dioHelper: sl()),
-  );
+  providersFile
+    ..createSync(recursive: true)
+    ..writeAsStringSync(
+      '''import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../../core/providers/network_providers.dart';
+import 'data/datasources/${featureFile}_remote_datasource/${featureFile}_remote_datasource.dart';
+import 'data/repositories_impl/${featureFile}_repository_impl.dart';
+import 'domain/repositories/${featureFile}_repository.dart';
+import 'domain/usecases/${screenFile}_usecase.dart';
 
-  // Repository
-  sl.registerLazySingleton<${featureClass}Repository>(
-    () => ${featureClass}RepositoryImpl(dataSource: sl()),
-  );
+part '${featureFile}_providers.g.dart';
 
-  // UseCases
-  sl.registerLazySingleton<${screenClass}Usecase>(
-    () => ${screenClass}Usecase(repository: sl()),
-  );
+/// DataSource → Repository → Usecase, all `keepAlive: true` — built once,
+/// reused for the app's lifetime (Riverpod's DI equivalent of the old
+/// `sl.registerLazySingleton`).
+@Riverpod(keepAlive: true)
+I${featureClass}RemoteDatasource ${lcFeature}RemoteDatasource(Ref ref) =>
+    ${featureClass}RemoteDatasourceImpl(dioHelper: ref.watch(dioHelperProvider));
 
-  // BLoCs
-  sl.registerFactory<${screenClass}Bloc>(
-    () => ${screenClass}Bloc(${lc}Usecase: sl()),
-  );
-}
+@Riverpod(keepAlive: true)
+I${featureClass}Repository ${lcFeature}Repository(Ref ref) =>
+    ${featureClass}RepositoryImpl(dataSource: ref.watch(${lcFeature}RemoteDatasourceProvider));
+
+@Riverpod(keepAlive: true)
+${screenClass}Usecase ${lcScreen}Usecase(Ref ref) =>
+    ${screenClass}Usecase(repository: ref.watch(${lcFeature}RepositoryProvider));
 ''',
-  );
-  logger.success('🔧 Created: lib/core/di/register_$featureFile.dart');
-
-  // Wire into app_dependencies.dart
-  final depFile = File('${diDir.path}/app_dependencies.dart');
-  if (!depFile.existsSync()) {
-    logger.warn(
-      '⚠️  core/di/app_dependencies.dart not found. Add manually:\n'
-      "  import 'register_$featureFile.dart';\n"
-      '  await register$featureClass();',
     );
-    return;
-  }
-
-  String content = depFile.readAsStringSync();
-  if (content.contains('register$featureClass()')) {
-    logger.warn('⚠️  register$featureClass() already in app_dependencies.dart');
-    return;
-  }
-
-  final importLine = "import 'register_$featureFile.dart';";
-  final lastImportIndex = content.lastIndexOf("import '");
-  if (lastImportIndex != -1) {
-    final endOfImport = content.indexOf(';', lastImportIndex) + 1;
-    content =
-        '${content.substring(0, endOfImport)}\n$importLine${content.substring(endOfImport)}';
-  }
-
-  final setupMatch =
-      RegExp(r'Future<void>\s+setupLocator\s*\(\s*\)\s+async\s*\{')
-          .firstMatch(content);
-  if (setupMatch != null) {
-    final closingBrace = content.indexOf('}', setupMatch.end);
-    if (closingBrace != -1) {
-      content =
-          '${content.substring(0, closingBrace)}  await register$featureClass();\n'
-          '${content.substring(closingBrace)}';
-    }
-  }
-
-  depFile.writeAsStringSync(content);
-  logger.success(
-    '🔧 Wired register_$featureFile.dart into core/di/app_dependencies.dart',
-  );
+  logger.success('🔧 Created: lib/features/$featureFile/${featureFile}_providers.dart');
 }
 
 // ---------------------------------------------------------------------------
@@ -703,8 +597,12 @@ void _updateApiEndpoints(Directory libDir, String featureFile, Logger logger) {
     return;
   }
 
+  // camelCase field name — must match the camelCase reference the generated
+  // datasource uses (ApiEndPoints.${_toLowerCamelCase(featureFile)}).
+  final fieldName = _toLowerCamelCase(featureFile);
+
   String content = endpointsFile.readAsStringSync();
-  if (content.contains('static const String $featureFile')) {
+  if (content.contains('static String get $fieldName')) {
     logger.warn(
       '⚠️  Endpoint for $featureFile already exists in api_endpoints.dart',
     );
@@ -713,10 +611,10 @@ void _updateApiEndpoints(Directory libDir, String featureFile, Logger logger) {
 
   final closingBrace = content.lastIndexOf('}');
   content = '${content.substring(0, closingBrace)}'
-      "  static const String $featureFile = '\${baseUrl}$featureFile';\n"
+      "  static String get $fieldName => '\${baseUrl}$featureFile';\n"
       '${content.substring(closingBrace)}';
   endpointsFile.writeAsStringSync(content);
-  logger.success('🔗 Added $featureFile endpoint to api_endpoints.dart');
+  logger.success('🔗 Added $fieldName endpoint to api_endpoints.dart');
 }
 
 // ---------------------------------------------------------------------------
@@ -737,16 +635,17 @@ void _createFeatureBarrel(
     ..writeAsStringSync(
         '''// $featureClass feature barrel — public API of this feature.
 // Import this from outside the feature instead of individual file paths.
-// Data layer and domain internals (datasources, repository impls, repository
-// interfaces, usecases) are intentionally excluded — imported directly by DI.
 
 // Domain
 export 'domain/entities/${featureFile}_entity.dart';
+export 'domain/repositories/${featureFile}_repository.dart';
+
+// Providers — DataSource/Repository/Usecase chain
+export '${featureFile}_providers.dart';
 
 // Presentation — $screenFile screen
-export 'presentation/$screenFile/blocs/${screenFile}_bloc.dart';
-export 'presentation/$screenFile/blocs/${screenFile}_event.dart';
-export 'presentation/$screenFile/blocs/${screenFile}_state.dart';
+export 'presentation/$screenFile/providers/${screenFile}_provider.dart';
+export 'presentation/$screenFile/providers/${screenFile}_state.dart';
 export 'presentation/$screenFile/views/${screenFile}_view.dart';
 ''');
   logger.success(
@@ -779,3 +678,11 @@ String _toLowerCamelCase(String text) {
   final pascal = _toPascalCase(text);
   return pascal[0].toLowerCase() + pascal.substring(1);
 }
+
+/// Lowercases just the first character of an already-PascalCase identifier
+/// (e.g. `OrderDetail` -> `orderDetail`). Unlike [_toLowerCamelCase] — which
+/// re-derives PascalCase from snake_case input and would mangle a multi-word
+/// PascalCase string that has no underscores — this is safe to use on
+/// `featureClass`/`screenClass` values, which are already PascalCase.
+String _lowerFirst(String text) =>
+    text.isEmpty ? text : text[0].toLowerCase() + text.substring(1);

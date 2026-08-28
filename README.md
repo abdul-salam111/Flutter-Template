@@ -17,7 +17,7 @@ forever. Sibling branches exist for other stacks: `clean_bloc` (flutter_bloc + G
 - **fpdart** — `Either<Failure, Success>` at the domain layer, folded into `AsyncValue` at the presentation layer
 - **flutter_secure_storage** — Encrypted token storage (Keychain on iOS, Keystore on Android)
 - **Light / Dark theme** — persisted `AsyncNotifier<bool>` provider
-- **Mason CLI bricks** — Scaffold features, screens, and barrel exports in seconds (note: `create_feature`/`add_screen`/`remove_screen`/`flutter_architecture` still generate Bloc/GetIt-shaped code — see [CLAUDE.md](CLAUDE.md) §19)
+- **Mason CLI bricks** — Scaffold features, screens, and barrel exports in seconds, Riverpod-shaped (see [CLAUDE.md](CLAUDE.md) §19)
 - **70+ utilities** — Date, currency, validators, extensions, type converters
 
 ---

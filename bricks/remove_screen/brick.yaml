@@ -1,12 +1,13 @@
 name: remove_screen
 description: >-
-  The inverse of add_screen — permanently deletes a screen (bloc/cubit +
-  view) from an existing feature, and removes its route_paths.dart/
-  route_names.dart/routes.dart/barrel-export/DI wiring. Does not touch
-  the feature's shared datasource/repository registration — those are
-  one-per-feature, not one-per-screen. For deleting an entire feature
-  module, use remove_feature instead.
-version: 0.1.0
+  The inverse of add_screen — permanently deletes a screen (Riverpod
+  controller + view) from an existing feature, and removes its
+  route_paths.dart/route_names.dart/routes.dart/barrel-export/
+  <feature>_providers.dart wiring. Does not touch the feature's shared
+  datasource/repository providers — those are one-per-feature, not
+  one-per-screen. For deleting an entire feature module, use remove_feature
+  instead.
+version: 0.2.0
 environment:
   mason: ">=0.1.0 <0.2.0"
 

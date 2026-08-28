@@ -28,12 +28,6 @@ Future<void> run(HookContext context) async {
   final hasDataLayer = Directory('${featureDir.path}/data').existsSync() ||
       Directory('${featureDir.path}/domain').existsSync();
 
-  final isBloc =
-      File('${screenBaseDir.path}/blocs/${screenFile}_bloc.dart').existsSync();
-  final isCubit =
-      File('${screenBaseDir.path}/cubit/${screenFile}_cubit.dart').existsSync();
-  final stateManagement = isBloc ? 'bloc' : (isCubit ? 'cubit' : 'bloc');
-
   logger.info('\n🗑️  Removing screen "$screenName" from feature "$featureName"');
 
   if (hasDataLayer) {
@@ -43,13 +37,12 @@ Future<void> run(HookContext context) async {
     _removeUsecaseFile(featureDir, screenFile, logger);
     _removeEntityFile(featureDir, screenFile, logger);
     _removeApiEndpoint(libDir, methodName, logger);
+    _removeFeatureProviderUsecase(
+        libDir, featureFile, featureClass, screenClass, screenFile, methodName, logger);
   }
 
-  _removeDiRegistration(
-      libDir, featureFile, screenClass, screenFile, methodName, stateManagement, logger);
   _removeRoutes(libDir, screenFile, screenClass, logger);
-  _removeBarrelExports(
-      featureDir, featureFile, screenFile, stateManagement, hasDataLayer, logger);
+  _removeBarrelExports(featureDir, featureFile, screenFile, hasDataLayer, logger);
 
   // Delete presentation files/folder
   if (useScreenFolder) {
@@ -58,12 +51,9 @@ Future<void> run(HookContext context) async {
       logger.success('🗑️  Deleted: ${_rel(screenBaseDir.path)}');
     }
   } else {
-    final stateFolder = stateManagement == 'bloc' ? 'blocs' : 'cubit';
     for (final f in [
-      File('${screenBaseDir.path}/$stateFolder/${screenFile}_bloc.dart'),
-      File('${screenBaseDir.path}/$stateFolder/${screenFile}_cubit.dart'),
-      File('${screenBaseDir.path}/$stateFolder/${screenFile}_event.dart'),
-      File('${screenBaseDir.path}/$stateFolder/${screenFile}_state.dart'),
+      File('${screenBaseDir.path}/providers/${screenFile}_provider.dart'),
+      File('${screenBaseDir.path}/providers/${screenFile}_state.dart'),
       File('${screenBaseDir.path}/views/${screenFile}_view.dart'),
     ]) {
       if (f.existsSync()) {
@@ -76,6 +66,10 @@ Future<void> run(HookContext context) async {
   _runDartFormat(logger);
 
   logger.success('\n✅ $screenClass screen removed from $featureClass.');
+  logger.info(
+    '\n📦 Run `dart run build_runner build --delete-conflicting-outputs` '
+    'to clean up the removed provider\'s generated code.',
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -185,68 +179,54 @@ void _removeApiEndpoint(Directory libDir, String methodName, Logger logger) {
   if (!file.existsSync()) return;
   final updated = _removeLineContaining(
     file.readAsStringSync(),
-    'static const String $methodName =',
+    'static String get $methodName =>',
   );
   file.writeAsStringSync(updated);
   logger.success('🌐 Removed $methodName endpoint from ApiEndPoints');
 }
 
 // ---------------------------------------------------------------------------
-// DI — reverses add_screen's _updateDiRegistration exactly
+// `<feature>_providers.dart` — reverses add_screen's _updateFeatureProviders'
+// usecase-provider addition exactly. Leaves the shared datasource/repository
+// providers alone — those are one-per-feature, not one-per-screen.
 // ---------------------------------------------------------------------------
-void _removeDiRegistration(
+void _removeFeatureProviderUsecase(
   Directory libDir,
   String featureFile,
+  String featureClass,
   String screenClass,
   String screenFile,
   String methodName,
-  String stateManagement,
   Logger logger,
 ) {
-  final registerFile = File('${libDir.path}/core/di/register_$featureFile.dart');
-  if (!registerFile.existsSync()) return;
-
-  String content = registerFile.readAsStringSync();
-  final slVar =
-      (content.contains('final _sl') || content.contains('_sl.register')) ? '_sl' : 'sl';
-
-  final controllerType = '$screenClass${stateManagement == 'bloc' ? 'Bloc' : 'Cubit'}';
-  final usecaseParam = '${methodName}Usecase';
-
-  final blocBlock = '  // BLoC — $screenClass screen\n'
-      '  $slVar.registerFactory<$controllerType>(\n'
-      '    () => $controllerType($usecaseParam: $slVar()),\n'
-      '  );\n';
-  final blocBlockNoUsecase = '  // BLoC — $screenClass screen\n'
-      '  $slVar.registerFactory<$controllerType>(\n'
-      '    () => $controllerType(/* inject usecases */),\n'
-      '  );\n';
-  final cubitBlock = '  // Cubit — $screenClass screen\n'
-      '  $slVar.registerFactory<$controllerType>(\n'
-      '    () => $controllerType(),\n'
-      '  );\n';
-
-  var changed = false;
-  for (final block in [blocBlock, blocBlockNoUsecase, cubitBlock]) {
-    if (content.contains(block)) {
-      content = content.replaceFirst(block, '');
-      changed = true;
-    }
-  }
+  final providersFile = File('${libDir.path}/features/$featureFile/${featureFile}_providers.dart');
+  if (!providersFile.existsSync()) return;
 
   final usecaseType = '${screenClass}Usecase';
-  final usecaseBlock = '  // UseCase — $screenClass\n'
-      '  $slVar.registerLazySingleton<$usecaseType>(\n'
-      '    () => $usecaseType(repository: $slVar()),\n'
-      '  );\n';
-  if (content.contains(usecaseBlock)) {
-    content = content.replaceFirst(usecaseBlock, '');
-    changed = true;
-  }
+  final lcFeature = _lowerFirst(featureClass);
+  String content = providersFile.readAsStringSync();
 
-  if (changed) {
-    registerFile.writeAsStringSync(content);
-    logger.success('🔧 Removed $controllerType registration from register_$featureFile.dart');
+  final block = '''
+
+@Riverpod(keepAlive: true)
+$usecaseType ${methodName}Usecase(Ref ref) =>
+    $usecaseType(repository: ref.watch(${lcFeature}RepositoryProvider));
+''';
+
+  if (content.contains(block)) {
+    content = content.replaceFirst(block, '');
+    // Also drop this screen's now-dangling usecase import — reverses
+    // add_screen's _updateFeatureProviders import insertion exactly.
+    final usecaseImport = "import 'domain/usecases/${screenFile}_usecase.dart';";
+    content = content.replaceFirst('\n$usecaseImport', '');
+    content = content.replaceFirst('$usecaseImport\n', '');
+    providersFile.writeAsStringSync(content);
+    logger.success('🔧 Removed $usecaseType from ${featureFile}_providers.dart');
+  } else {
+    logger.warn(
+      '⚠️  Could not find the exact $usecaseType provider block in '
+      '${featureFile}_providers.dart — remove it manually.',
+    );
   }
 }
 
@@ -302,7 +282,6 @@ void _removeBarrelExports(
   Directory featureDir,
   String featureFile,
   String screenFile,
-  String stateManagement,
   bool hasDataLayer,
   Logger logger,
 ) {
@@ -311,10 +290,8 @@ void _removeBarrelExports(
 
   String content = barrelFile.readAsStringSync();
   content = _removeLineContaining(content, '// Presentation — $screenFile screen');
-  content = _removeLineContaining(content, '${screenFile}_bloc.dart');
-  content = _removeLineContaining(content, '${screenFile}_event.dart');
+  content = _removeLineContaining(content, '${screenFile}_provider.dart');
   content = _removeLineContaining(content, '${screenFile}_state.dart');
-  content = _removeLineContaining(content, '${screenFile}_cubit.dart');
   content = _removeLineContaining(content, '${screenFile}_view.dart');
   if (hasDataLayer) {
     content = _removeLineContaining(content, '${screenFile}_entity.dart');
@@ -367,3 +344,11 @@ String _toCamelCase(String snake) {
   return parts[0] +
       parts.skip(1).map((w) => w.isEmpty ? '' : w[0].toUpperCase() + w.substring(1)).join('');
 }
+
+/// Lowercases just the first character of an already-PascalCase identifier
+/// (e.g. `OrderDetail` -> `orderDetail`). `featureClass`/`screenClass` are
+/// already PascalCase, so re-deriving PascalCase from them via
+/// `_toPascalCase` (which assumes snake_case input) would mangle any
+/// multi-word value that has no underscores.
+String _lowerFirst(String text) =>
+    text.isEmpty ? text : text[0].toLowerCase() + text.substring(1);

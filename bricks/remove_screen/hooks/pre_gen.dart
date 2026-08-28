@@ -45,7 +45,7 @@ Future<void> run(HookContext context) async {
     'lib/routes/route_names.dart',
     'lib/routes/routes.dart',
     'lib/features/$featureFile/${featureFile}_exports.dart',
-    'lib/core/di/register_$featureFile.dart',
+    'lib/features/$featureFile/${featureFile}_providers.dart',
     'lib/core/constants/api_endpoints.dart',
   };
 
@@ -62,8 +62,7 @@ Future<void> run(HookContext context) async {
       if (autoFixedFiles.contains(normalizedRel)) continue;
 
       final content = entity.readAsStringSync();
-      if (content.contains('${screenFile}_bloc.dart') ||
-          content.contains('${screenFile}_cubit.dart') ||
+      if (content.contains('${screenFile}_provider.dart') ||
           content.contains('${screenFile}_view.dart') ||
           content.contains('${_toPascalCase(screenName)}View(')) {
         externalRefs.add(normalizedRel);

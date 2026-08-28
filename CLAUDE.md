@@ -30,7 +30,7 @@ unchanged from it.
 | Caching | `dio_cache_interceptor` (in-memory, 7-day stale) |
 | Secrets | `envied` — `.env` → obfuscated `Env` class, see `SECRETS.txt` |
 | Localization | `flutter_localizations` + ARB files, see §13a |
-| Scaffold | Mason CLI bricks — **`create_feature`/`add_screen`/`remove_screen`/`flutter_architecture` still generate Bloc+GetIt-shaped code, not yet ported to this branch's stack. See §19.** |
+| Scaffold | Mason CLI bricks — `create_feature`/`add_screen`/`remove_screen`/`flutter_architecture` generate this branch's Riverpod-shaped code. See §19. |
 
 ---
 
@@ -59,7 +59,7 @@ dart run build_runner clean
 dart format lib/ --line-length 100
 dart fix --apply
 
-# Mason scaffolding (see §19 — these still generate Bloc/GetIt code)
+# Mason scaffolding (see §19 — these generate this branch's Riverpod-shaped code)
 mason make create_feature
 mason make add_screen
 mason make remove_screen
@@ -600,23 +600,30 @@ See `test/unit/core/pagination_notifier_test.dart` for a full worked example.
 
 ---
 
-## 19. KNOWN GAP — Mason bricks not yet ported
+## 19. MASON BRICKS — ported to this branch's stack
 
 `bricks/create_feature`, `bricks/add_screen`, `bricks/remove_screen`, and
-`bricks/flutter_architecture` still generate Bloc+GetIt-shaped code (event/state/bloc
-files, `register_<feature>.dart`, `sl.registerLazySingleton`/`registerFactory`) —
-they were not ported when this branch was created from `clean_bloc`. Running them today
-produces code inconsistent with the rest of this branch. `bricks/asset_generator`,
-`bricks/export_generator`, and `bricks/add_constant` are stack-agnostic and safe to use
-as-is.
+`bricks/flutter_architecture` were ported from Bloc+GetIt-shaped generator output to this
+branch's Riverpod stack (screen `providers/` instead of `blocs/`, `<feature>_providers.dart`
+with `@Riverpod(keepAlive: true)` functions instead of `register_<feature>.dart` +
+`sl.registerLazySingleton`/`registerFactory` — a screen controller needs no separate
+registration step at all, since `@riverpod` codegen creates its provider automatically).
+`bricks/asset_generator`, `bricks/export_generator`, and `bricks/add_constant` were already
+stack-agnostic and needed no changes.
 
-Porting them means rewriting each hook's string-templated output (provider file instead
-of bloc/event/state trio, no `register_<feature>.dart` — a `@riverpod` provider needs no
-separate registration step) and verifying the generated code actually compiles end to
-end. Until that's done, scaffold new features by hand following §5's pattern, or by
-copying `features/auth/` and adapting it.
+`add_screen` asks for a screen shape instead of a state-management library: `form` (fields +
+one async `submission` — the `SignInFormState` shape) or `async` (the entire state is one
+async value fetched in `build()` — the `SplashController` shape). See §5 for which to pick.
+
+All four hooks were verified end to end (`mason make` → `dart run build_runner build` →
+`flutter analyze`, zero errors) across: a fresh feature, a screen added to an existing
+feature in both shapes, a screen added to a brand-new presentation-only feature, screen
+removal, and the full `flutter_architecture` project scaffold including its dependency
+installer. `remove_feature` does not exist as a brick yet — deleting a whole feature module
+is still a manual `rm -rf lib/features/<feature>` plus removing its route/barrel
+references by hand.
 
 ---
 
 *Branched from `clean_bloc` on 2026-08-28 — ported state management/DI from
-flutter_bloc + GetIt to flutter_riverpod (codegen). See §19 for what's not yet ported.*
+flutter_bloc + GetIt to flutter_riverpod (codegen), including the Mason bricks (§19).*
