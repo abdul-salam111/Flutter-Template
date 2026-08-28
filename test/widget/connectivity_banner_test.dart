@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_template/core/services/connectivity_cubit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_template/core/providers/core_providers.dart';
 import 'package:flutter_template/core/services/connectivity_service.dart';
 import 'package:flutter_template/core/widgets/connectivity_banner.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,17 +26,16 @@ class _FakeConnectivityService implements ConnectivityService {
 void main() {
   testWidgets('hides the banner when online and shows it when offline', (tester) async {
     final fakeService = _FakeConnectivityService();
-    final cubit = ConnectivityCubit(connectivityService: fakeService);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: BlocProvider.value(
-          value: cubit,
-          child: const ConnectivityBanner(child: Scaffold(body: Text('content'))),
+      ProviderScope(
+        overrides: [connectivityServiceProvider.overrideWithValue(fakeService)],
+        child: const MaterialApp(
+          home: ConnectivityBanner(child: Scaffold(body: Text('content'))),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(find.text('No internet connection'), findsNothing);
 
@@ -50,7 +49,6 @@ void main() {
 
     expect(find.text('No internet connection'), findsNothing);
 
-    await cubit.close();
     fakeService.dispose();
   });
 }

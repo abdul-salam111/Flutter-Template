@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import '../shared/presentation/pagination/pagination_cubit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../shared/presentation/pagination/pagination_notifier.dart';
 import '../shared/presentation/pagination/pagination_state.dart';
 import '../utils/failure_mapper.dart';
 import 'empty_state_widget.dart';
 import 'error_state_widget.dart';
 import 'loading_indicator.dart';
 
-/// Infinite-scroll list wired to a [PaginationCubit] — fetches the first
-/// page on mount, fetches the next page when the user scrolls near the
-/// bottom, and renders the standard loading / empty / error states so
-/// individual features don't have to rebuild this every time.
-class PaginatedListView<T> extends StatefulWidget {
-  final PaginationCubit<T> cubit;
+/// Infinite-scroll list wired to a [paginationNotifierProvider] — fetches
+/// the first page on mount, fetches the next page when the user scrolls
+/// near the bottom, and renders the standard loading / empty / error
+/// states so individual features don't have to rebuild this every time.
+class PaginatedListView<T> extends ConsumerStatefulWidget {
+  final NotifierProvider<PaginationNotifier<T>, PaginationState<T>> provider;
   final Widget Function(BuildContext context, T item) itemBuilder;
   final Widget? separator;
   final EdgeInsetsGeometry? padding;
@@ -24,7 +24,7 @@ class PaginatedListView<T> extends StatefulWidget {
 
   const PaginatedListView({
     super.key,
-    required this.cubit,
+    required this.provider,
     required this.itemBuilder,
     this.separator,
     this.padding,
@@ -33,23 +33,23 @@ class PaginatedListView<T> extends StatefulWidget {
   });
 
   @override
-  State<PaginatedListView<T>> createState() => _PaginatedListViewState<T>();
+  ConsumerState<PaginatedListView<T>> createState() => _PaginatedListViewState<T>();
 }
 
-class _PaginatedListViewState<T> extends State<PaginatedListView<T>> {
+class _PaginatedListViewState<T> extends ConsumerState<PaginatedListView<T>> {
   final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    widget.cubit.fetchFirstPage();
+    Future.microtask(() => ref.read(widget.provider.notifier).fetchFirstPage());
     _scrollController.addListener(_onScroll);
   }
 
   void _onScroll() {
     final position = _scrollController.position;
     if (position.pixels >= position.maxScrollExtent - widget.loadMoreThreshold) {
-      widget.cubit.fetchNextPage();
+      ref.read(widget.provider.notifier).fetchNextPage();
     }
   }
 
@@ -62,45 +62,43 @@ class _PaginatedListViewState<T> extends State<PaginatedListView<T>> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<PaginationCubit<T>, PaginationState<T>>(
-      bloc: widget.cubit,
-      builder: (context, state) {
-        if (state.status == PaginationStatus.loadingFirstPage) {
-          return const LoadingIndicator();
-        }
+    final state = ref.watch(widget.provider);
+    final notifier = ref.read(widget.provider.notifier);
 
-        if (state.status == PaginationStatus.failure && state.items.isEmpty) {
-          return ErrorStateWidget(
-            message: state.failure != null
-                ? AppFailureMapper.map(state.failure!).message
-                : 'Something went wrong',
-            onRetry: widget.cubit.fetchFirstPage,
-          );
-        }
+    if (state.status == PaginationStatus.loadingFirstPage) {
+      return const LoadingIndicator();
+    }
 
-        if (state.items.isEmpty) {
-          return widget.emptyWidget ?? const EmptyStateWidget();
-        }
+    if (state.status == PaginationStatus.failure && state.items.isEmpty) {
+      return ErrorStateWidget(
+        message: state.failure != null
+            ? AppFailureMapper.map(state.failure!).message
+            : 'Something went wrong',
+        onRetry: notifier.fetchFirstPage,
+      );
+    }
 
-        return RefreshIndicator(
-          onRefresh: widget.cubit.refresh,
-          child: ListView.separated(
-            controller: _scrollController,
-            padding: widget.padding,
-            itemCount: state.items.length + (state.hasReachedMax ? 0 : 1),
-            separatorBuilder: (_, __) => widget.separator ?? const SizedBox.shrink(),
-            itemBuilder: (context, index) {
-              if (index >= state.items.length) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: LoadingIndicator(size: 24),
-                );
-              }
-              return widget.itemBuilder(context, state.items[index]);
-            },
-          ),
-        );
-      },
+    if (state.items.isEmpty) {
+      return widget.emptyWidget ?? const EmptyStateWidget();
+    }
+
+    return RefreshIndicator(
+      onRefresh: notifier.refresh,
+      child: ListView.separated(
+        controller: _scrollController,
+        padding: widget.padding,
+        itemCount: state.items.length + (state.hasReachedMax ? 0 : 1),
+        separatorBuilder: (_, __) => widget.separator ?? const SizedBox.shrink(),
+        itemBuilder: (context, index) {
+          if (index >= state.items.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: LoadingIndicator(size: 24),
+            );
+          }
+          return widget.itemBuilder(context, state.items[index]);
+        },
+      ),
     );
   }
 }

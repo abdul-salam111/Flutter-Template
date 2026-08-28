@@ -1,61 +1,57 @@
 import 'package:flutter/material.dart';
-import '../../../../../core/constants/const_exports.dart';
 import '../../../../../core/shared/shared_exports.dart';
-import '../../../../../core/di/di_exports.dart';
 import '../../../../../core/widgets/widgets_exports.dart';
 import '../../../../../core/utils/utils_exports.dart';
 import '../../../../../routes/routes_exports.dart';
-import '../blocs/signin_bloc.dart';
-import '../blocs/signin_event.dart';
-import '../blocs/signin_state.dart';
-
-
+import '../providers/signin_provider.dart';
+import '../providers/signin_state.dart';
 
 /// Public entry point for the Sign-In screen.
-/// Provides [SignInBloc] to the subtree and delegates UI to [_SignInBody].
 class SignInView extends StatelessWidget {
   const SignInView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<SignInBloc>(),
-      child: const _SignInBody(),
-    );
+    return const _SignInBody();
   }
 }
 
-/// Private body widget — owns the [GlobalKey<FormState>] which must
-/// survive rebuilds, hence [StatefulWidget] is appropriate here.
-class _SignInBody extends StatefulWidget {
+/// Owns the [GlobalKey<FormState>], which must survive rebuilds, hence
+/// [ConsumerStatefulWidget] is appropriate here.
+class _SignInBody extends ConsumerStatefulWidget {
   const _SignInBody();
 
   @override
-  State<_SignInBody> createState() => _SignInBodyState();
+  ConsumerState<_SignInBody> createState() => _SignInBodyState();
 }
 
-class _SignInBodyState extends State<_SignInBody> {
+class _SignInBodyState extends ConsumerState<_SignInBody> {
   final _formKey = GlobalKey<FormState>();
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<SignInBloc, SignInState>(
-      listener: (context, state) {
-        if (state.apiStatus == ApiStatus.SUCCESS) {
+    ref.listen<SignInFormState>(signinControllerProvider, (previous, next) {
+      final submission = next.submission;
+      if (submission == null || submission == previous?.submission) return;
+
+      submission.when(
+        loading: () {},
+        data: (_) {
           AppToastsUtils.showSuccessTop(
             context,
             context.l10n.youHaveLoggedInSuccessfully,
           );
-        }
-        if (state.apiStatus == ApiStatus.FAILURE && state.failure != null) {
-          final error = AppFailureMapper.map(state.failure!);
-          switch (error.display) {
+        },
+        error: (error, stackTrace) {
+          if (error is! Failure) return;
+          final mapped = AppFailureMapper.map(error);
+          switch (mapped.display) {
             case ErrorDisplay.dialog:
               showDialog<void>(
                 context: context,
                 builder: (context) => AlertDialog(
                   title: Text(context.l10n.signIn),
-                  content: Text(error.message),
+                  content: Text(mapped.message),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
@@ -67,83 +63,76 @@ class _SignInBodyState extends State<_SignInBody> {
             case ErrorDisplay.toast:
             case ErrorDisplay.inline:
             case ErrorDisplay.fullScreen:
-              AppToastsUtils.showErrorTop(context, error.message);
+              AppToastsUtils.showErrorTop(context, mapped.message);
           }
-        }
-      },
-      builder: (context, state) {
-        return UnfocusWrapper(
-          child: Scaffold(
-            appBar: CustomAppBar(title: context.l10n.signIn),
-            body: Center(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  children: [
-                    const AppLogo(),
-                    heightBox(context.screenHeight * 0.1),
-                    BlocBuilder<SignInBloc, SignInState>(
-                      buildWhen: (p, n) => p.email != n.email,
-                      builder: (context, state) {
-                        return CustomTextFormField(
-                          prefixIcon: Iconsax.sms,
-                          label: context.l10n.email,
-                          keyboardType: TextInputType.emailAddress,
-                          hintText: context.l10n.enterYourEmail,
-                          onChanged: (email) {
-                            context.read<SignInBloc>().add(
-                              EmailChangedEvent(email),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    BlocBuilder<SignInBloc, SignInState>(
-                      buildWhen: (p, n) => p.password != n.password,
-                      builder: (context, state) {
-                        return CustomTextFormField(
-                          onChanged: (password) {
-                            context.read<SignInBloc>().add(
-                              PasswordChangedEvent(password),
-                            );
-                          },
-                          obscureText: true,
-                          prefixIcon: Iconsax.lock,
-                          label: context.l10n.password,
-                          hintText: context.l10n.enterYourPassword,
-                          keyboardType: TextInputType.visiblePassword,
-                        );
-                      },
-                    ),
-                    heightBox(context.screenHeight * 0.05),
-                    BlocBuilder<SignInBloc, SignInState>(
-                      buildWhen: (p, n) => p.apiStatus != n.apiStatus,
-                      builder: (context, state) {
-                        return CustomButton(
-                          isLoading: state.apiStatus == ApiStatus.LOADING,
-                          label: context.l10n.signInBtn,
-                          onPressed: () {
-                            if (_formKey.currentState!.validate()) {
-                              context.read<SignInBloc>().add(SignInSubmitted());
-                            }
-                          },
-                          radius: 10,
-                        );
-                      },
-                    ),
-                    heightBox(16),
-                    CustomButton.text(
-                      label: context.l10n.dontHaveAnAccount,
-                      onPressed: () => context.go(RoutePaths.signup),
-                    ),
-                  ],
+        },
+      );
+    });
+
+    final isLoading = ref.watch(
+      signinControllerProvider.select((s) => s.submission?.isLoading ?? false),
+    );
+
+    return UnfocusWrapper(
+      child: Scaffold(
+        appBar: CustomAppBar(title: context.l10n.signIn),
+        body: Center(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              children: [
+                const AppLogo(),
+                heightBox(context.screenHeight * 0.1),
+                Consumer(
+                  builder: (context, ref, _) {
+                    ref.watch(signinControllerProvider.select((s) => s.email));
+                    return CustomTextFormField(
+                      prefixIcon: Iconsax.sms,
+                      label: context.l10n.email,
+                      keyboardType: TextInputType.emailAddress,
+                      hintText: context.l10n.enterYourEmail,
+                      onChanged: (email) =>
+                          ref.read(signinControllerProvider.notifier).emailChanged(email),
+                    );
+                  },
                 ),
-              ),
+                const SizedBox(height: 16),
+                Consumer(
+                  builder: (context, ref, _) {
+                    ref.watch(signinControllerProvider.select((s) => s.password));
+                    return CustomTextFormField(
+                      onChanged: (password) => ref
+                          .read(signinControllerProvider.notifier)
+                          .passwordChanged(password),
+                      obscureText: true,
+                      prefixIcon: Iconsax.lock,
+                      label: context.l10n.password,
+                      hintText: context.l10n.enterYourPassword,
+                      keyboardType: TextInputType.visiblePassword,
+                    );
+                  },
+                ),
+                heightBox(context.screenHeight * 0.05),
+                CustomButton(
+                  isLoading: isLoading,
+                  label: context.l10n.signInBtn,
+                  onPressed: () {
+                    if (_formKey.currentState!.validate()) {
+                      ref.read(signinControllerProvider.notifier).submit();
+                    }
+                  },
+                  radius: 10,
+                ),
+                heightBox(16),
+                CustomButton.text(
+                  label: context.l10n.dontHaveAnAccount,
+                  onPressed: () => context.go(RoutePaths.signup),
+                ),
+              ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

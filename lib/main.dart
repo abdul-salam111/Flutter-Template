@@ -1,11 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'core/di/di_exports.dart';
-import 'core/services/connectivity_cubit.dart';
-import 'core/services/connectivity_service.dart';
-import 'core/shared/presentation/bloc_observer/app_bloc_observer.dart';
-import 'core/shared/shared_exports.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme/theme_exports.dart';
 import 'core/widgets/connectivity_banner.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -35,9 +31,7 @@ void main() {
             const Material(child: Center(child: Text('Something went wrong.')));
       }
 
-      Bloc.observer = AppBlocObserver();
-      await setupLocator();
-      runApp(const MyApp());
+      runApp(const ProviderScope(child: MyApp()));
     },
     // Errors from anything outside the two handlers above — e.g. an
     // un-awaited Future that throws.
@@ -53,40 +47,27 @@ void _reportError(Object error, StackTrace? stack) {
     debugPrint('Uncaught error: $error');
     if (stack != null) debugPrint('$stack');
   }
-
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider(
-          create: (context) => ThemeBloc(localStorage: sl())..add(const LoadTheme()),
-        ),
-        BlocProvider(
-          create: (context) =>
-              ConnectivityCubit(connectivityService: sl<ConnectivityService>()),
-        ),
-      ],
-      child: BlocBuilder<ThemeBloc, ThemeState>(
-        builder: (context, state) {
-          return MaterialApp.router(
-            title: 'Flutter Project',
-            theme: AppThemes.lightTheme,
-            darkTheme: AppThemes.darkTheme,
-            themeMode: state.themeMode,
-            debugShowCheckedModeBanner: false,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            routerConfig: AppRoutes.router,
-            builder: (context, child) =>
-                ConnectivityBanner(child: child ?? const SizedBox.shrink()),
-          );
-        },
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = ref.watch(themeModeProvider).value ?? false;
+    final router = ref.watch(appRouterProvider);
+
+    return MaterialApp.router(
+      title: 'Flutter Project',
+      theme: AppThemes.lightTheme,
+      darkTheme: AppThemes.darkTheme,
+      themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+      debugShowCheckedModeBanner: false,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: router,
+      builder: (context, child) =>
+          ConnectivityBanner(child: child ?? const SizedBox.shrink()),
     );
   }
 }

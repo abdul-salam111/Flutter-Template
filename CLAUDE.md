@@ -1,6 +1,15 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Persistent context for AI agents working in this repo. Read this before exploring the
+codebase from scratch — it saves re-deriving conventions that aren't obvious from the
+code alone. This is the `clean_mvvm_riverpod` branch — sibling branches `clean_bloc`
+(flutter_bloc + GetIt + fpdart `Either`), `clean_mvvm_provider` (Provider/ChangeNotifier
++ GetIt + a custom `Result<T>` type), and `clean_mvvm_getx` (GetX + GetX's own
+`Bindings` DI + fpdart `Either`) exist using different stacks. Don't assume anything
+from one applies to another without checking — this branch was built by porting
+`clean_bloc` and swapping its state-management/DI layer for Riverpod; the rest
+(networking, error handling, theme, utils, widgets, localization, secrets) is
+unchanged from it.
 
 > **Role:** Senior Flutter developer, architect, and team lead.
 
@@ -11,18 +20,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Concern | Library |
 |---|---|
 | Architecture | Clean Architecture (Domain / Data / Presentation) |
-| State management | flutter_bloc (`Bloc`, `Cubit`) |
-| DI | GetIt service locator (`sl`) |
-| Navigation | go_router (`GoRouter`, `GoRoute`) |
+| State management + DI | `flutter_riverpod` + `riverpod_annotation`/`riverpod_generator` (codegen, not the legacy manual API) |
+| Navigation | go_router, itself a `@Riverpod(keepAlive: true)` provider (`appRouterProvider`) |
 | HTTP | Dio via `DioHelper` + `BaseRemoteDatasource` |
 | Models | Freezed + json_serializable |
-| Error handling | fpdart `Either<Failure, T>` |
+| Error handling | fpdart `Either<Failure, T>` at the domain layer; `AsyncValue<T>` at the presentation layer |
 | Storage | `flutter_secure_storage` via `LocalStorage` singleton |
 | Toasts | `another_flushbar` via `AppToastsUtils` |
 | Caching | `dio_cache_interceptor` (in-memory, 7-day stale) |
-| Secrets | `envied` — `.env` → obfuscated `Env` class, see SECRETS.txt |
+| Secrets | `envied` — `.env` → obfuscated `Env` class, see `SECRETS.txt` |
 | Localization | `flutter_localizations` + ARB files, see §13a |
-| Scaffold | Mason CLI bricks |
+| Scaffold | Mason CLI bricks — **`create_feature`/`add_screen`/`remove_screen`/`flutter_architecture` still generate Bloc+GetIt-shaped code, not yet ported to this branch's stack. See §19.** |
 
 ---
 
@@ -37,56 +45,32 @@ flutter analyze
 
 # Tests
 flutter test
-flutter test test/unit/features/auth/domain/signin_usecase_test.dart  # single file
+flutter test test/unit/core/pagination_notifier_test.dart  # single file
 
-# Code generation (Freezed models)
+# Code generation (Freezed models, riverpod_generator, envied)
 dart run build_runner build --delete-conflicting-outputs
 dart run build_runner watch --delete-conflicting-outputs
+
+# If build_runner behaves oddly after adding/removing a .env value or a
+# provider, clear its incremental cache first:
+dart run build_runner clean
 
 # Format & fix
 dart format lib/ --line-length 100
 dart fix --apply
 
-# Mason scaffolding
-mason make create_feature      # full feature scaffold (data + domain + presentation + DI)
-mason make add_screen           # add screen to existing feature
-mason make remove_screen        # inverse of add_screen
-mason make remove_feature       # inverse of create_feature
-mason make add_firebase         # drop-in Firebase Auth alternative (not auto-activated)
-mason make remove_firebase      # inverse of add_firebase
-mason make flutter_architecture # generate full project folder structure from scratch
-mason make asset_generator      # regenerate asset constants after adding images/icons
-mason make export_generator     # regenerate barrel exports
-mason make add_constant         # add a constant to core/constants/
+# Mason scaffolding (see §19 — these still generate Bloc/GetIt code)
+mason make create_feature
+mason make add_screen
+mason make remove_screen
+mason make flutter_architecture
+mason make asset_generator      # stack-agnostic — safe to use as-is
+mason make export_generator     # stack-agnostic — safe to use as-is
+mason make add_constant         # stack-agnostic — safe to use as-is
 ```
 
-**`bricks/create_feature` and `bricks/add_screen` generate slightly
-different shapes for an existing feature's datasource/repository**:
-`add_screen` matches the real hand-written `auth` feature (I-prefixed
-interfaces, `data/datasources/<feature>_remote_datasource/<feature>_remote_datasource.dart`),
-while `create_feature` generates a flat
-`data/datasources/remote_<feature>_datasource.dart` with different
-class names (no I-prefix on the repository interface, reversed word
-order on the datasource interface). This is a pre-existing inconsistency
-between the two bricks, not something recently introduced — worth fixing
-eventually, but `remove_screen`/`remove_feature` were built to tolerate
-either shape (discovering actual on-disk structure rather than assuming
-one specific naming) rather than silently picking a side.
-
-**`bricks/add_page`/`remove_page` don't exist on this branch** — this
-branch calls the concept "screen" (`add_screen`/`remove_screen`), not
-"page." Five stray, untracked, content-free `bricks/*/hooks/.dart_tool/`
-cache directories (`add_firebase`, `add_page`, `remove_feature`,
-`remove_firebase`, `remove_page`) were found and removed before building
-the real `remove_screen`/`remove_feature`/`add_firebase`/`remove_firebase`
-bricks — they were never in git, just leftover `mason new` scaffolding
-with no `brick.yaml` or hook source.
-
-### Multi-environment builds & secrets
-Full pattern — `.env` setup, the `Env` class, adding a new secret, CI, and
-`--dart-define` for non-secret flavor flags — lives in **[SECRETS.txt](SECRETS.txt)**.
-Short version: `cp .env.example .env`, fill in real values, then
-`dart run build_runner build --delete-conflicting-outputs`.
+Secrets setup (`.env`, first-time clone, CI): see **`SECRETS.txt`**, unchanged from
+`clean_bloc`.
 
 ---
 
@@ -94,78 +78,57 @@ Short version: `cp .env.example .env`, fill in real values, then
 
 ```
 lib/
-├── main.dart                         # Entry: setupLocator() → Bloc.observer → BlocProvider<ThemeBloc>
+├── main.dart                          # Entry: ProviderScope(child: MyApp())
 ├── core/
-│   ├── constants/                    # API endpoints, app constants, enums (ApiStatus), icons/images
-│   │   ├── env.dart                  # @Envied secrets class — committed, see SECRETS.txt
-│   │   └── env.g.dart                # generated, gitignored (embeds local .env values)
-│   ├── di/
-│   │   ├── app_dependencies.dart     # setupLocator() orchestrator + global `sl` GetIt instance
-│   │   ├── register_network.dart     # Dio + DioHelper (with DioCacheInterceptor)
-│   │   ├── register_core.dart        # LocalStorage, SessionController, ConnectivityService
-│   │   ├── register_splash.dart      # SplashCubit
-│   │   └── register_auth.dart        # Auth DS → Repo → Usecase → Bloc (factory)
-│   ├── local_storage/storage.dart    # LocalStorage singleton + StorageKeys
-│   ├── networks/
-│   │   ├── exceptions/app_exceptions.dart  # AppException hierarchy
+│   ├── constants/                     # API endpoints, app constants, enums, icons/images
+│   │   ├── env.dart                   # @Envied secrets class — committed
+│   │   └── env.g.dart                 # generated, gitignored (embeds local .env values)
+│   ├── providers/                     # Riverpod equivalent of the old core/di/
+│   │   ├── core_providers.dart        # LocalStorage, SessionController, SplashServices, ConnectivityService
+│   │   ├── network_providers.dart     # Dio, DioHelper
+│   │   └── connectivity_provider.dart # isOfflineProvider (Stream<bool>)
+│   ├── local_storage/storage.dart     # LocalStorage singleton + StorageKeys
+│   ├── networks/                      # unchanged from clean_bloc
+│   │   ├── exceptions/app_exceptions.dart
 │   │   ├── interceptors/auth_interceptor.dart
-│   │   └── network_manager/dio_helper.dart  # HTTP verbs; useAppToken flag
+│   │   └── network_manager/dio_helper.dart
 │   ├── services/
-│   │   ├── session_manager.dart      # SessionController (plain Dart, DI via GetIt)
+│   │   ├── session_manager.dart       # SessionController — plain Dart, provided via core_providers.dart
 │   │   ├── session_entity.dart
 │   │   ├── splash_services.dart
-│   │   ├── connectivity_service.dart # Thin wrapper over internet_connection_checker_plus
-│   │   └── connectivity_cubit.dart   # App-wide online/offline Cubit<bool>, drives ConnectivityBanner
+│   │   └── connectivity_service.dart
 │   ├── shared/
-│   │   ├── datasource/base_datasource.dart   # BaseRemoteDatasource (typed HTTP helpers)
+│   │   ├── datasource/base_datasource.dart
 │   │   ├── domain/
-│   │   │   ├── failures/failure.dart         # Failure hierarchy (pure Dart)
-│   │   │   ├── repository/base_repository.dart  # BaseRepository.execute() error wrapper
-│   │   │   ├── usecases/usecase.dart         # Usecase<SuccessType, Params> interface + NoParams
-│   │   │   └── usecases/pagination_params.dart   # PaginationParams(page, limit) for paginated usecases
+│   │   │   ├── failures/failure.dart
+│   │   │   ├── repository/base_repository.dart
+│   │   │   ├── usecases/usecase.dart
+│   │   │   └── usecases/pagination_params.dart
 │   │   ├── presentation/
-│   │   │   ├── bloc_observer/app_bloc_observer.dart
-│   │   │   ├── mixins/usecase_executer_mixin.dart  # UsecaseExecuterMixin for Bloc
-│   │   │   └── pagination/                   # PaginationCubit<T> + PaginationState<T>, see §7a
-│   │   └── shared_exports.dart       # Re-exports equatable, flutter_bloc, fpdart, base classes
+│   │   │   ├── usecase/execute_usecase.dart      # AsyncNotifier equivalent of executeUsecase, see §7
+│   │   │   └── pagination/                        # PaginationNotifier<T> + PaginationState<T>, see §7a
+│   │   └── shared_exports.dart
 │   ├── theme/
-│   │   ├── theme.dart                # AppThemes (light/dark ThemeData)
-│   │   ├── colors.dart               # AppColors
-│   │   ├── theme_utils.dart          # BuildContext extensions (context.primary, context.bodyMedium…)
-│   │   └── theme_bloc/               # ThemeBloc, ThemeEvent, ThemeState
-│   ├── utils/
-│   │   ├── apptoast_utils.dart       # AppToastsUtils (requires BuildContext)
-│   │   ├── failure_mapper.dart       # AppFailureMapper → UserFacingError + ErrorDisplay
-│   │   ├── extensions.dart           # heightBox / widthBox + misc
-│   │   ├── widget_utils.dart         # Chainable Widget extensions
-│   │   ├── validators.dart           # Validator.*
-│   │   ├── date_utils.dart           # DateTimeExtensions, DurationExtensions, StringToDateTime
-│   │   ├── currency_utils.dart       # CurrencyFormatting, StringToNumber extensions on num/String
-│   │   ├── math_utils.dart           # PercentageFormatting, DecimalFormatting, FileSizeFormatting
-│   │   └── type_conversion.dart      # safeToInt/Double/String/Bool/List/Map/DateTime/Color/Enum…
-│   └── widgets/                      # Reusable UI components
+│   │   ├── theme.dart
+│   │   ├── colors.dart
+│   │   ├── theme_provider.dart        # ThemeModeNotifier — provider name is themeModeProvider, see §7c
+│   │   └── theme_utils.dart
+│   ├── utils/                         # unchanged from clean_bloc — see §13 inventory
+│   └── widgets/                       # unchanged except api_status_builder.dart -> async_value_widget.dart
 ├── features/
 │   └── <feature>/
-│       ├── <feature>_exports.dart    # Barrel export
-│       ├── data/
-│       │   ├── datasources/          # Extends BaseRemoteDatasource
-│       │   ├── models/{request_models,response_models}/   # Freezed
-│       │   └── repositories_impl/   # Extends BaseRepository
-│       ├── domain/
-│       │   ├── entities/
-│       │   ├── repositories/         # Abstract interfaces
-│       │   └── usecases/             # Implements Usecase<T, P>
+│       ├── <feature>_exports.dart
+│       ├── <feature>_providers.dart   # DataSource/Repository/Usecase providers — replaces register_<feature>.dart
+│       ├── data/                      # unchanged shape from clean_bloc
+│       ├── domain/                    # unchanged shape from clean_bloc — usecases still return Either<Failure, T>
 │       └── presentation/<screen>/
-│           ├── blocs/                # Bloc + events + state  (or cubit/ for Cubit)
+│           ├── providers/             # <screen>_state.dart + <screen>_provider.dart — replaces blocs/
 │           └── views/
-├── l10n/                             # ARB source files + generated/, see §13a
-│   ├── app_en.arb
-│   ├── app_es.arb
-│   └── generated/
+├── l10n/                              # unchanged from clean_bloc, see §13a
 └── routes/
-    ├── route_names.dart              # RouteNames string constants (named routes)
-    ├── route_paths.dart              # RoutePaths string constants (URL paths)
-    └── routes.dart                   # AppRoutes.router (GoRouter with redirect guard)
+    ├── route_names.dart
+    ├── route_paths.dart
+    └── routes.dart                    # appRouterProvider — GoRouter itself as a @Riverpod(keepAlive: true) provider
 ```
 
 ---
@@ -174,322 +137,252 @@ lib/
 
 **Layer dependency direction:** `Presentation → Domain ← Data`, `Core` shared by all.
 
-1. **Domain** — pure Dart only. No Flutter, Dio, GetIt, or BLoC imports.
-2. **Data** — implements Domain interfaces; uses Freezed models; extends `BaseRepository` for error mapping.
-3. **Presentation** — imports Domain only. Never imports Data. Uses `BlocProvider`/`BlocConsumer`/`BlocBuilder`.
+1. **Domain** — pure Dart only. No Flutter, Dio, Riverpod, or provider imports. Usecases
+   still `implements Usecase<SuccessType, Params>` and return `Future<Either<Failure, T>>`
+   — this did not change from `clean_bloc`.
+2. **Data** — implements Domain interfaces; uses Freezed models; extends `BaseRepository`
+   for error mapping. Unchanged from `clean_bloc`.
+3. **Presentation** — imports Domain only. Never imports Data. Uses `ConsumerWidget`/
+   `ConsumerStatefulWidget`/`Consumer`, never `StatefulWidget` for anything that reads a
+   provider (read via `ref`, not `context`).
 4. **Core** — no feature-specific imports.
 
-All repository methods return `Future<Either<Failure, T>>`.
+**No `get_it`, no `sl<T>()`, anywhere.** Riverpod's provider graph is the DI container.
+Every dependency a class needs is either a constructor parameter supplied by a provider
+function, or read via `ref.watch`/`ref.read` inside one.
 
 ---
 
 ## 5. ADDING A FEATURE
 
-### Step 1: Domain
+Domain and Data layers are unchanged from `clean_bloc` — an entity, an abstract
+repository interface, a usecase implementing `Usecase<SuccessType, Params>`, a Freezed
+model, a datasource extending `BaseRemoteDatasource`, a repository extending
+`BaseRepository`. See `features/auth/` for a full worked example (all four layers).
+
+### Providers (replaces GetIt registration)
+
 ```dart
-// entities/product_entity.dart
-class ProductEntity { final String id; final String name; ... }
+// features/product/product_providers.dart
+part 'product_providers.g.dart';
 
-// repositories/i_product_repository.dart
-abstract class IProductRepository {
-  Future<Either<Failure, ProductEntity>> getProduct(String id);
-}
+@Riverpod(keepAlive: true)
+IProductRemoteDatasource productRemoteDatasource(Ref ref) =>
+    ProductRemoteDatasourceImpl(dioHelper: ref.watch(dioHelperProvider));
 
-// usecases/get_product_usecase.dart
-class GetProductUsecase implements Usecase<ProductEntity, String> {
-  final IProductRepository _repo;
-  GetProductUsecase({required IProductRepository repository}) : _repo = repository;
+@Riverpod(keepAlive: true)
+IProductRepository productRepository(Ref ref) =>
+    ProductRepositoryImpl(dataSource: ref.watch(productRemoteDatasourceProvider));
 
-  @override
-  Future<Either<Failure, ProductEntity>> call(String id) => _repo.getProduct(id);
-}
+@Riverpod(keepAlive: true)
+GetProductUsecase getProductUsecase(Ref ref) =>
+    GetProductUsecase(repository: ref.watch(productRepositoryProvider));
 ```
 
-### Step 2: Data — Freezed model
-```dart
-@freezed
-class ProductModel with _$ProductModel {
-  const factory ProductModel({
-    required String id,
-    @JsonKey(name: 'product_name') required String name,
-  }) = _ProductModel;
-  factory ProductModel.fromJson(Map<String, dynamic> json) => _$ProductModelFromJson(json);
-}
-```
-Run: `dart run build_runner build --delete-conflicting-outputs`
+`keepAlive: true` mirrors GetIt's `registerLazySingleton` — created once, reused for the
+app's lifetime. Data/Repository/Usecase providers are always `keepAlive: true`; screen
+controllers (below) are left `autoDispose` (the `@riverpod` default) — a fresh instance
+per screen visit, mirroring the old `sl.registerFactory<XBloc>()`.
 
-### Step 3: Data — Datasource & Repository
+### Screen controller (replaces Bloc/Event/State)
+
 ```dart
-// Datasource extends BaseRemoteDatasource — use typed helpers instead of DioHelper directly
-class ProductRemoteDatasourceImpl extends BaseRemoteDatasource
-    implements IProductRemoteDatasource {
-  const ProductRemoteDatasourceImpl({required super.dioHelper});
+// features/product/presentation/product/providers/product_state.dart
+class ProductScreenState extends Equatable {
+  final AsyncValue<ProductEntity>? product;
+  const ProductScreenState({this.product});
+
+  ProductScreenState copyWith({AsyncValue<ProductEntity>? product}) =>
+      ProductScreenState(product: product ?? this.product);
 
   @override
-  Future<ProductModel> getProduct(String id) => get(
-        url: ApiEndPoints.product(id),
-        parser: (data) => ProductModel.fromJson(data as Map<String, dynamic>),
-      );
+  List<Object?> get props => [product];
 }
 
-// Repository extends BaseRepository — execute() handles AppException → Failure mapping
-class ProductRepositoryImpl extends BaseRepository implements IProductRepository {
-  final IProductRemoteDatasource _ds;
-  ProductRepositoryImpl({required IProductRemoteDatasource dataSource}) : _ds = dataSource;
+// features/product/presentation/product/providers/product_provider.dart
+part 'product_provider.g.dart';
 
+@riverpod
+class ProductController extends _$ProductController {
   @override
-  Future<Either<Failure, ProductEntity>> getProduct(String id) => execute(
-        call: () async {
-          final model = await _ds.getProduct(id);
-          return ProductEntity(id: model.id, name: model.name);
-        },
-      );
-}
-```
+  ProductScreenState build() => const ProductScreenState();
 
-### Step 4: BLoC
-```dart
-// State — extend Equatable, not Freezed
-class ProductState extends Equatable {
-  final ProductEntity? product;
-  final ApiStatus apiStatus;
-  final String? message;
-  final Failure? failure;
-  const ProductState({
-    this.product,
-    this.apiStatus = ApiStatus.INITIAL,
-    this.message,
-    this.failure,
-  });
-
-  ProductState copyWith({...}) => ProductState(...);
-
-  @override
-  List<Object?> get props => [product, apiStatus, message, failure];
-}
-
-// Events
-abstract class ProductEvent {}
-class FetchProductEvent extends ProductEvent { final String id; FetchProductEvent(this.id); }
-
-// BLoC — use UsecaseExecuterMixin for standard load/success/failure flows
-class ProductBloc extends Bloc<ProductEvent, ProductState> with UsecaseExecuterMixin {
-  final GetProductUsecase _usecase;
-  ProductBloc({required GetProductUsecase getProductUsecase})
-      : _usecase = getProductUsecase,
-        super(const ProductState()) {
-    on<FetchProductEvent>(_onFetch);
+  Future<void> fetch(String id) async {
+    state = state.copyWith(product: const AsyncValue.loading());
+    final usecase = ref.read(getProductUsecaseProvider);
+    state = state.copyWith(product: await executeUsecase(() => usecase(id)));
   }
-
-  Future<void> _onFetch(FetchProductEvent event, Emitter<ProductState> emit) =>
-      executeUsecase(
-        emit: emit,
-        currentState: state,
-        usecase: () => _usecase(event.id),
-        stateBuilder: (status, {data, error, failure}) => state.copyWith(
-          apiStatus: status,
-          product: data,
-          message: error,
-          failure: failure,
-        ),
-      );
 }
 ```
 
-### Step 5: Register with GetIt
-```dart
-// core/di/register_product.dart
-Future<void> registerProduct() async {
-  sl.registerLazySingleton<IProductRemoteDatasource>(
-    () => ProductRemoteDatasourceImpl(dioHelper: sl()),
-  );
-  sl.registerLazySingleton<IProductRepository>(
-    () => ProductRepositoryImpl(dataSource: sl()),
-  );
-  sl.registerLazySingleton<GetProductUsecase>(
-    () => GetProductUsecase(repository: sl()),
-  );
-  // Factory so each screen navigation gets a fresh BLoC instance
-  sl.registerFactory<ProductBloc>(() => ProductBloc(getProductUsecase: sl()));
-}
-```
-Call `await registerProduct()` inside `setupLocator()` in `app_dependencies.dart`.
+`executeUsecase` (`core/shared/presentation/usecase/execute_usecase.dart`) folds the
+usecase's `Either<Failure, T>` into an `AsyncValue<T>` — the one piece of shared
+boilerplate every controller uses instead of hand-rolling the fold. See §7.
 
-### Step 6: View — provide BLoC via `BlocProvider`, consume via `BlocConsumer`
+If a screen's entire state *is* one async value with no extra form fields, skip the
+wrapper class and make the controller's `build()`/state directly `AsyncValue<T>` (or
+better, an `AsyncNotifier<T>` whose `build()` does the fetch) — `SplashController`
+(`features/splash/presentation/providers/splash_provider.dart`) is that simpler shape;
+`SigninController`/`SignupController` are the "form fields + one async submission field"
+shape. Pick whichever fits the screen — don't force every screen into the same shape.
+
+### View
+
 ```dart
-// Public screen entry — wraps private body
-class ProductView extends StatelessWidget {
+class ProductView extends ConsumerWidget {
   const ProductView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<ProductBloc>()..add(FetchProductEvent('id')),
-      child: const _ProductBody(),
-    );
-  }
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final product = ref.watch(productControllerProvider.select((s) => s.product));
 
-// Private body — use StatefulWidget only when local state is needed (e.g. FormKey)
-class _ProductBody extends StatelessWidget {
-  const _ProductBody();
+    ref.listen(productControllerProvider, (previous, next) {
+      // one-shot side effects (toasts, dialogs, navigation) go here —
+      // the ref.listen equivalent of a BlocConsumer/GetX ever() listener
+    });
 
-  @override
-  Widget build(BuildContext context) {
-    return BlocConsumer<ProductBloc, ProductState>(
-      listener: (context, state) {
-        if (state.apiStatus == ApiStatus.SUCCESS) {
-          AppToastsUtils.showSuccessTop(context, 'Loaded!');
-        }
-        if (state.apiStatus == ApiStatus.FAILURE) {
-          AppToastsUtils.showErrorTop(context, state.message ?? 'Error');
-        }
-      },
-      builder: (context, state) => ApiStatusBuilder<ProductEntity>(
-        status: state.apiStatus,
-        data: state.product,
-        failure: state.failure,
-        emptyWidget: const EmptyStateWidget(title: 'No product'),
-        onRetry: () => context.read<ProductBloc>().add(FetchProductEvent('id')),
-        builder: (context, product) => Text(product.name),
-      ),
+    return Scaffold(
+      body: product == null
+          ? const LoadingIndicator()
+          : AsyncValueWidget<ProductEntity>(
+              value: product,
+              onRetry: () => ref.read(productControllerProvider.notifier).fetch('id'),
+              builder: (context, product) => Text(product.name),
+            ),
     );
   }
 }
 ```
 
-### Step 7: Route
+`.select(...)` is this branch's `buildWhen`/`BlocBuilder` equivalent — scope a widget's
+rebuilds to one field instead of the whole state object. Wrap the narrowed part in its
+own `Consumer` (see `signin_view.dart` for the pattern with per-field text inputs) so
+only that subtree rebuilds on keystroke.
+
+### Route
+
+Unchanged mechanically from `clean_bloc` — add the `GoRoute` inside `appRouter`'s
+`routes` list in `routes.dart` (it's a provider function body now, not a static field,
+but the `GoRoute`/`RoutePaths`/`RouteNames` usage is identical).
+
+---
+
+## 6. NAMING QUIRK — riverpod_generator strips a trailing "Notifier"
+
+A class named `FooNotifier` generates a provider named `fooProvider`, **not**
+`fooNotifierProvider` — the generator strips the `Notifier` suffix. A class named
+`FooController` generates `fooControllerProvider` (nothing stripped, since it doesn't
+end in "Notifier"). This bit `theme_provider.dart` during this port: `ThemeModeNotifier`
+produces `themeModeProvider`, not `themeModeNotifierProvider`. Check the generated
+`.g.dart` file's `const xProvider = ...` line if a provider name doesn't resolve —
+don't assume the class name maps predictably.
+
+---
+
+## 7. `executeUsecase` (AsyncNotifier helper)
+
 ```dart
-// route_paths.dart
-static const String product = '/product';
-
-// route_names.dart
-static const String product = 'product';
-
-// routes.dart
-GoRoute(
-  path: RoutePaths.product,
-  name: RouteNames.product,
-  builder: (context, state) => const ProductView(),
-),
+Future<AsyncValue<T>> executeUsecase<T>(
+  Future<Either<Failure, T>> Function() usecase,
+) async {
+  final result = await usecase();
+  return result.fold(
+    (failure) => AsyncValue<T>.error(failure, StackTrace.current),
+    (data) => AsyncValue<T>.data(data),
+  );
+}
 ```
 
----
-
-## 6. DEPENDENCY INJECTION (GetIt)
-
-| Scope | Method | Typical use |
-|---|---|---|
-| Network / Core | `sl.registerLazySingleton` | Dio, DioHelper, LocalStorage, SessionController |
-| Data (DS/Repo/Usecase) | `sl.registerLazySingleton` | One instance app-wide |
-| BLoC per screen | `sl.registerFactory` | Fresh instance each navigation |
-
-Registration order per feature: DataSource → Repository → Usecase → Bloc.
-
-Retrieve: `sl<T>()` or `sl.get<T>()`.
-
----
-
-## 7. `UsecaseExecuterMixin` (BLoC helper)
-
-Add `with UsecaseExecuterMixin` to a `Bloc` to get `executeUsecase`:
+Call it from a controller method, assigning straight to `state`:
 
 ```dart
-Future<void> _onEvent(MyEvent event, Emitter<MyState> emit) =>
-    executeUsecase(
-      emit: emit,
-      currentState: state,
-      usecase: () => _usecase(params),
-      stateBuilder: (status, {data, error, failure}) =>
-          state.copyWith(apiStatus: status, data: data, message: error, failure: failure),
-    );
+Future<void> submit() async {
+  state = state.copyWith(submission: const AsyncValue.loading());
+  state = state.copyWith(submission: await executeUsecase(() => _usecase(params)));
+}
 ```
 
-Emits `ApiStatus.LOADING` → then `ApiStatus.SUCCESS` (with `data`) or `ApiStatus.FAILURE`
-(with both `error` — the plain message string — and `failure` — the original `Failure`
-object, so listeners can run it through `AppFailureMapper` to pick a display strategy).
-**Do not use this mixin** for pagination or multi-step/optimistic-update flows — pagination
-has its own dedicated pattern below; other multi-step flows should be handled inline.
+The `Failure` becomes the `AsyncValue`'s error — pattern-match on it in a view's
+`ref.listen` (`error is Failure`) the same way the Bloc siblings match on `state.failure`,
+and run it through `AppFailureMapper` to pick toast vs. dialog. See `signin_view.dart`'s
+`ref.listen` block for the full worked example.
 
 ---
 
-## 7a. Pagination (`PaginationCubit` + `PaginatedListView`)
+## 7a. Pagination (`PaginationNotifier` + `PaginatedListView`)
 
-Don't hand-roll page/hasReachedMax bookkeeping per feature — use the generic
-`PaginationCubit<T>` (in `core/shared/shared_exports.dart`) paired with the
-`PaginatedListView<T>` widget (in `core/widgets/widgets_exports.dart`).
+`PaginationNotifier<T>` is **not** `@riverpod`-annotated — it's generic over `T` and
+closes over a `fetchPage` closure supplied per-screen, which doesn't fit codegen's
+one-provider-per-annotated-class model. Build its provider with the
+`paginationNotifierProvider<T>(...)` helper function instead, stored in a `late final`
+field so the same provider instance is reused across rebuilds:
 
 ```dart
-// 1. Usecase takes PaginationParams, returns Either<Failure, List<T>>
-class GetProductsUsecase implements Usecase<List<ProductEntity>, PaginationParams> {
-  final IProductRepository _repo;
-  GetProductsUsecase({required IProductRepository repository}) : _repo = repository;
+class _ProductListViewState extends ConsumerState<ProductListView> {
+  late final productsPaginationProvider = paginationNotifierProvider<ProductEntity>(
+    fetchPage: (page) => ref.read(getProductsUsecaseProvider)(
+      PaginationParams(page: page, limit: 20),
+    ),
+  );
 
   @override
-  Future<Either<Failure, List<ProductEntity>>> call(PaginationParams params) =>
-      _repo.getProducts(page: params.page, limit: params.limit);
+  Widget build(BuildContext context) {
+    return PaginatedListView<ProductEntity>(
+      provider: productsPaginationProvider,
+      itemBuilder: (context, product) => ListTile(title: Text(product.name)),
+    );
+  }
 }
-
-// 2. Create the cubit where the screen is built (not registered in GetIt —
-//    it closes over one usecase call, so build it per-screen)
-final cubit = PaginationCubit<ProductEntity>(
-  fetchPage: (page) => sl<GetProductsUsecase>()(PaginationParams(page: page)),
-);
-
-// 3. Drop it into the view — first page loads on mount, next page loads
-//    automatically near the bottom of the scroll, loading/empty/error states
-//    are handled for you
-PaginatedListView<ProductEntity>(
-  cubit: cubit,
-  itemBuilder: (context, product) => ListTile(title: Text(product.name)),
-)
 ```
 
-Dispose the cubit (`cubit.close()`) in the screen's `dispose()`/`BlocProvider` teardown
-the same as any other Bloc/Cubit you construct manually.
+`PaginatedListView` fetches the first page on mount, fetches the next page near the
+bottom of the scroll, and handles loading/empty/error UI via `EmptyStateWidget`/
+`ErrorStateWidget` — same contract as the Bloc sibling's version, just Riverpod-backed.
 
 ---
 
 ## 7b. Connectivity (offline banner)
 
-`ConnectivityService` (in `core/services/connectivity_service.dart`) wraps
-`internet_connection_checker_plus`. `ConnectivityCubit` (in
-`core/services/connectivity_cubit.dart`) turns that into an app-wide
-`Cubit<bool>` (`true` = offline) — it's provided once at the app root in
-`main.dart`'s `MyApp` via `MultiBlocProvider`, alongside `ThemeBloc`.
+`isOfflineProvider` (`core/providers/connectivity_provider.dart`) is a
+`@Riverpod(keepAlive: true) Stream<bool>` wrapping `ConnectivityService`. `ConnectivityBanner`
+(`core/widgets/connectivity_banner.dart`) watches it (`.value ?? false`) and wraps
+`MaterialApp.router`'s `builder` in `main.dart` — every screen gets the "No internet
+connection" banner automatically, no per-screen wiring. Don't add per-feature
+connectivity checks; read `ref.watch(isOfflineProvider).value` if a screen needs to
+react itself (e.g. disable a submit button).
 
-`ConnectivityBanner` wraps `MaterialApp.router`'s `builder`, so a "No internet
-connection" banner appears at the top of **every** screen automatically the
-moment `ConnectivityCubit` reports offline, and disappears on reconnect — no
-per-screen wiring needed. Don't add your own connectivity checks/banners in
-individual features; read `context.watch<ConnectivityCubit>().state` if a
-screen needs to react to connectivity itself (e.g. disable a submit button).
+---
+
+## 7c. Theme
+
+`themeModeProvider` (`core/theme/theme_provider.dart`, class `ThemeModeNotifier` — see
+§6 for why the provider isn't called `themeModeNotifierProvider`) is an
+`AsyncNotifier<bool>`. `build()` loads the persisted value on first watch — no separate
+"load on startup" call needed, unlike the Bloc sibling's `..add(const LoadTheme())`.
+`MyApp` reads `ref.watch(themeModeProvider).value ?? false` since the value is briefly
+loading on cold start.
 
 ---
 
 ## 8. ROUTING (go_router)
 
+`appRouterProvider` (`routes/routes.dart`) is `GoRouter` itself as a
+`@Riverpod(keepAlive: true)` provider — built once, reused for the app's lifetime.
+`MyApp` does `final router = ref.watch(appRouterProvider);` and passes it to
+`MaterialApp.router(routerConfig: router)`.
+
+The `redirect` guard reads `ref.read(sessionControllerProvider).isLoggedIn` — `ref.read`,
+not `ref.watch`, deliberately: go_router already re-invokes `redirect` on every
+navigation attempt, so it only needs the *current* value at that moment, not a reactive
+rebuild trigger. This matches the Bloc sibling's originally non-reactive
+`sl<SessionController>().isLoggedIn` read exactly.
+
 ```dart
-// Navigate (push onto stack)
 context.push(RoutePaths.product);
-context.push(RoutePaths.product, extra: {'id': id});
-
-// Replace current route
 context.go(RoutePaths.home);
-
-// Pop
 context.pop();
-context.pop(result);  // with return value
-
-// Named navigation
 context.goNamed(RouteNames.product);
-context.pushNamed(RouteNames.product, queryParameters: {'id': id});
-
-// Read extra in builder
-final args = state.extra as Map<String, dynamic>;
 ```
-
-`AppRoutes.router` has a `redirect` guard — checks `sl<SessionController>().isLoggedIn` and redirects unauthenticated users to `RoutePaths.signin`. Add new protected routes inside `routes` list; add public ones to `_publicRoutes`.
 
 Never use `Navigator.push()`.
 
@@ -497,39 +390,15 @@ Never use `Navigator.push()`.
 
 ## 9. NETWORK LAYER
 
-### `DioHelper` — low-level verbs
-> **Parameter names are `url:` and `requestBody:`.**
-
-```dart
-_dio.getApi(url: ..., queryParameters: {...})
-_dio.postApi(url: ..., requestBody: body)
-_dio.putApi(url: ..., requestBody: body)
-_dio.patchApi(url: ..., requestBody: body)
-_dio.deleteApi(url: ...)
-```
-
-Pass `useAppToken: true` for public endpoints that need the static API key instead of the user Bearer token.
-
-### `BaseRemoteDatasource` — preferred in datasources
-```dart
-// Single object
-await get(url: ..., parser: (data) => Model.fromJson(data))
-await post(url: ..., body: {...}, parser: (data) => Model.fromJson(data))
-await put / patch / delete(...)
-
-// List
-await getList(url: ..., parser: (json) => Model.fromJson(json))
-
-// File upload
-await uploadFile(url: ..., fieldName: 'avatar', filePath: '/path/file.jpg')
-await uploadMultipleFiles(url: ..., fieldName: 'files', filePaths: [...])
-```
-
-`AuthInterceptor` (`lib/core/networks/interceptors/auth_interceptor.dart`) only implements `onRequest` — it auto-attaches the `Bearer` token on every request (unless `useAppToken: true`, which injects a static app token instead). **It does not implement `onError`** — there is no automatic session-clear/logout on a 401 response anywhere in this codebase today. Don't assume 401 handling exists; if you need it, it has to be added.
+Unchanged from `clean_bloc` — `DioHelper`, `BaseRemoteDatasource`, `AppException`
+hierarchy, `AuthInterceptor` (only implements `onRequest`, no automatic 401 handling),
+`pretty_dio_logger`, `dio_cache_interceptor`. The only difference: `Dio`/`DioHelper` are
+now built inside `dioProvider`/`dioHelperProvider`
+(`core/providers/network_providers.dart`) instead of `register_network.dart`, and
+`AuthInterceptor` reads `ref.watch(sessionControllerProvider)` instead of `sl()`.
 
 Base URL and the static app token come from `Env.baseUrl`/`Env.appToken`
-(`lib/core/constants/api_endpoints.dart`), sourced from `.env` — see SECRETS.txt.
-Don't hardcode a URL directly in `ApiEndPoints`; set it in `.env` instead.
+(`lib/core/constants/api_endpoints.dart`), sourced from `.env` — see `SECRETS.txt`.
 
 ---
 
@@ -538,273 +407,51 @@ Don't hardcode a URL directly in `ApiEndPoints`; set it in `.env` instead.
 ```
 DioException → AppException  (in DioHelper._handleDioError)
     → BaseRepository.execute() catches AppException → Left(Failure)
-    → UsecaseExecuterMixin folds Either → emits ApiStatus.FAILURE with error message
-    → BlocConsumer listener shows toast / dialog based on AppFailureMapper
+    → executeUsecase() folds Either into AsyncValue<T> (error case carries the Failure)
+    → ref.listen in the view pattern-matches on `error is Failure`, maps via AppFailureMapper
+    → toast / dialog per AppFailureMapper's ErrorDisplay
 ```
 
-**Failure types** (`core/shared/domain/failures/failure.dart`):
-`AuthFailure`, `NetworkFailure`, `ServerFailure`, `ValidationFailure`,
-`NotFoundFailure`, `RateLimitFailure`, `UnexpectedFailure`
-
-**`AppFailureMapper`** (`core/utils/failure_mapper.dart`) maps a `Failure` to `UserFacingError`:
-```dart
-final error = AppFailureMapper.map(failure);
-// error.message — localised user-facing string
-// error.display — ErrorDisplay.toast / .inline / .fullScreen / .dialog
-```
-Use this in `BlocConsumer` listeners to decide *how* to surface errors.
+**Failure types** (`core/shared/domain/failures/failure.dart`) and **`AppFailureMapper`**
+(`core/utils/failure_mapper.dart`) are byte-for-byte unchanged from `clean_bloc`.
 
 ---
 
 ## 11. THEME
 
-**ThemeBloc** (global, provided in `main.dart`):
-```dart
-context.read<ThemeBloc>().add(const ToggleTheme());
-context.read<ThemeBloc>().add(SetTheme(isDark: true));
-context.read<ThemeBloc>().add(const LoadTheme());   // called on startup
-```
-
-**Context color extensions** (`theme_utils.dart`):
-```dart
-context.primary / context.secondary / context.tertiary
-context.success / context.error / context.warning / context.info
-context.background / context.surface / context.surfaceElevated
-context.textPrimary / context.textSecondary / context.textDisabled
-context.border / context.divider / context.overlay
-context.isDark  // bool
-```
-
-**Context text style extensions** — full M3 scale:
-`context.displayLarge/Medium/Small`, `context.headlineLarge/Medium/Small`,
-`context.titleLarge/Medium/Small`, `context.bodyLarge/Medium/Small`, `context.labelLarge/Medium/Small`
-
-Colors: `AppColors.*`. Never hardcode `Colors.*` or raw font sizes.
+See §7c. Context color/text-style extensions (`context.primary`, `context.bodyMedium`,
+etc.) are unchanged from `clean_bloc` — `theme_utils.dart` doesn't touch state
+management.
 
 ---
 
 ## 12. LOCAL STORAGE
 
-```dart
-await storage.setValues(StorageKeys.token, accessToken);
-final token = await storage.readValues(StorageKeys.token);  // String?
-await storage.clearValues(StorageKeys.token);
-await storage.clearAll();
-```
+Unchanged from `clean_bloc`:
 
-`StorageKeys`: `loggedIn`, `token`, `refreshToken`, `userId`, `userDetails`, `isDarkMode`
+```dart
+final localStorage = ref.read(localStorageProvider);
+await localStorage.setValues(StorageKeys.token, accessToken);
+final token = await localStorage.readValues(StorageKeys.token);
+```
 
 ---
 
 ## 13. UTILITIES
 
-### Spacing helpers (`extensions.dart`)
-```dart
-heightBox(16)   // SizedBox(height: 16)
-widthBox(8)     // SizedBox(width: 8)
-```
-
-### Widget extensions (`widget_utils.dart`) — chainable on any `Widget`
-`.center()`, `.expanded(flex?)`, `.flexible(flex?, fit?)`, `.withPadding(EdgeInsets)`,
-`.withMargin(EdgeInsets)`, `.onTap(fn)`, `.onLongPress(fn)`, `.onDoubleTap(fn)`,
-`.showIf(bool)`, `.visible(bool, replacement?)`, `.withSize(width?, height?)`,
-`.withBorder(color, width, borderRadius?)`, `.withBackground(color, borderRadius?)`,
-`.withHero(tag:)`, `.withRoundedCorners(radius)`, `.withOpacity(opacity)`,
-`.withShadow(...)`, `.scrollable()`, `.safeArea(...)`, `.absorbPointer()`,
-`.ignorePointer()`, `.fitted(fit?)`, `.clipOval()`, `.asCard(...)`,
-`.align(alignment)`, `.container(...)`, `.color(color)`, `.withAspectRatio(ratio)`,
-`.constrained(...)`, `.intrinsicHeight()`, `.intrinsicWidth()`,
-`.withFadeAnimation(controller)`, `.withScaleAnimation(scale)`,
-`.withSlideAnimation(position)`, `.withRotation(angle)`,
-`.positioned(top?, bottom?, left?, right?)`
-
-### Toasts — **require `BuildContext`**
-```dart
-AppToastsUtils.showSuccessTop(context, message);
-AppToastsUtils.showErrorTop(context, message);
-AppToastsUtils.showWarningTop(context, message);
-AppToastsUtils.showInfoTop(context, message);
-AppToastsUtils.show(context, message: '...', type: ToastType.warning, position: ToastPosition.bottom);
-AppToastsUtils.showLoading(context, 'Processing...');
-AppToastsUtils.showWithAction(context, message: '...', actionText: 'Undo', onActionPressed: fn);
-AppToastsUtils.dismissCurrent();
-```
-
-### Validators
-```dart
-Validator.email(value) / Validator.password(value) / Validator.phone(value)
-Validator.required(value) / Validator.minLength(value, 6)
-```
-
-### Logging (debug-only, uses `logger` package)
-```dart
-appLogger.d('debug message');   // from core/networks/network_manager/app_logger.dart
-```
-
-### Date/time (`date_utils.dart`) — extensions on `DateTime`, `Duration`, `int`, `String`
-```dart
-// DateTime checks & formatting
-date.isToday() / date.isYesterday() / date.isPast() / date.isFuture()
-date.isSameDay(other) / date.isWeekend() / date.isThisWeek()
-date.formatted          // "Jan 15, 2024"
-date.formattedLong      // "January 15, 2024"
-date.timeAgo            // "2 hours ago"
-date.timeAgoShort       // "2h ago"
-date.timeUntil          // "in 3 days"
-date.time12Hour         // "10:30 AM"
-date.timeOnly           // "14:30"
-date.fullFormat         // "15 Jan 2024, 10:30 AM"
-date.format('dd/MM/yyyy') // custom pattern
-date.dayName / date.shortDayName   // "Monday" / "Mon"
-date.monthName / date.shortMonthName  // "January" / "Jan"
-date.startOfDay() / date.endOfDay()
-date.startOfWeek() / date.startOfMonth() / date.startOfQuarter()
-date.addDays(7) / date.subtractDays(3)
-date.addMonths(1) / date.addYears(1)
-date.addBusinessDays(5) / date.nextBusinessDay
-date.getAge()            // years since date
-date.differenceInDays(other) / date.differenceInMonths(other)
-date.daysInMonth / date.weekOfYear / date.quarter
-date.isLeapYear
-date.copyWith(year: 2025, month: 1)
-
-// Nullable DateTime
-date?.orNow              // DateTime (now if null)
-date?.timeAgoOrEmpty     // "" if null
-date?.isNullOrPast       // bool
-date?.isNullOrFuture     // bool
-date?.formatOrEmpty('dd/MM/yyyy')
-
-// Duration formatting
-duration.formatted       // "01:30:00"
-duration.formattedShort  // "1h 30m"
-duration.readable        // "1 hour"
-
-// int → Duration
-5.days / 2.hours / 30.minutes / 10.seconds / 500.milliseconds
-
-// num → duration string
-90.asMinutesSeconds      // "01:30"
-3661.asDuration          // "1h 1m 1s"
-
-// String parsing
-'2024-01-15'.toDateTime        // DateTime?
-'15/01/2024'.parseCommonDate   // tries 6 common formats
-'2024-01-15'.isValidDate       // bool
-'2024-01-15'.parseDate('yyyy-MM-dd')
-```
-
-### Currency & numbers (`currency_utils.dart`, `math_utils.dart`) — extensions on `num`/`String`
-```dart
-// Currency formatting
-1000.withCommas             // "1,000"
-1000.asCurrency             // "$1,000.00"
-1000.asPrice                // "1,000"  (no decimals if whole number)
-1500.asCompact              // "1.5K"
-1500.asCompactCurrency      // "$1.5K"
-1500.asSocialCount          // "1.5k"  (lowercase, social style)
-1000.asPKR                  // "₨1,000"
-1000.asEUR                  // "€1,000.00"
-1000.asGBP                  // "£1,000.00"
-1000.formatCurrency(symbol: '₹', decimalDigits: 0)
-1000.formatPrice(symbol: '₹')
-
-// Percentage & decimals
-0.75.asPercentage           // "75%"
-0.05.asPercentageWithSign   // "+5%"
-0.756.toPercentage(decimals: 1)  // "75.6%"
-10.99.to2Decimals           // "10.99"
-10.99.to0Decimals           // "11"
-10.50.withoutTrailingZeros  // "10.5"
-10.6.rounded / 10.1.roundedUp / 10.9.roundedDown
-
-// File size
-1048576.asFileSize          // "1.00 MB"
-1073741824.toFileSize(decimals: 1)  // "1.0 GB"
-
-// Ordinal
-3.asPosition                // "3rd"  (1st, 2nd, 3rd, 4th…)
-
-// Validation
-n.isBetween(0, 100)
-n.isPositive / n.isNegative / n.isZero / n.isEven / n.isOdd
-n.clampValue(0, 255)
-
-// Nullable num
-num?.orZero                 // 0 if null
-num?.orDefault(99)
-num?.asCurrencyOrEmpty      // "" if null
-num?.withCommasOrEmpty      // "" if null
-num?.isNullOrZero           // bool
-
-// String → number
-'1,000'.parseNumber         // 1000  (int?, strips commas)
-'$1,000.50'.parseCurrency   // 1000.5  (double?, strips symbols)
-'42'.toIntOrNull            // int?
-'3.14'.toDoubleOrNull       // double?
-'42'.toIntOr(0)
-'bad'.toDoubleOr(0.0)
-```
-
-### Safe type conversion (`type_conversion.dart`) — top-level functions
-```dart
-safeToInt(dynamic)                    // null / wrong type → 0
-safeToDouble(dynamic)                 // → 0.0
-safeToString(dynamic, defaultValue: '') 
-safeToBool(dynamic)                   // handles "true" / "1" / "yes"
-safeToNum(dynamic)                    // → 0
-safeToList<T>(dynamic)                // → []
-safeToMap<K, V>(dynamic)              // → {}
-safeToDateTime(dynamic)               // String ISO or int epoch → DateTime?
-safeToColor(dynamic)                  // int ARGB or "#RRGGBB" → Color?
-safeToDuration(dynamic)               // int ms or Duration → Duration?
-safeToEnum<T>(dynamic, MyEnum.values) // string or index → enum value
-safeAs<T>(dynamic)                    // safe cast → T?
-safeJsonDecode(dynamic)               // JSON string → dynamic (null on error)
-safeJsonEncode(dynamic)               // object → JSON String?
-safeGetNested<T>(map, ['user', 'address', 'city'])  // deep map access
-safeToUri(dynamic)                    // String → Uri?
-```
+**Unchanged from `clean_bloc`** — same `heightBox`/`widthBox`, widget extensions
+(`.center()`, `.expanded()`, `.withPadding()`, ...), `AppToastsUtils`, `Validator`,
+date/currency/math/type-conversion utils. None of it touches state management. Check
+`core/utils/utils_exports.dart` before writing a new helper — it's still the barrel to
+import from.
 
 ---
 
 ## 13a. LOCALIZATION (intl / ARB)
 
-User-facing copy lives in ARB files, not `AppConstants`. `AppConstants` is
-still correct for non-translatable values (storage keys, timeouts, default
-exception messages that get overridden by `AppFailureMapper` anyway).
-
-```
-lib/l10n/
-├── app_en.arb          # template-arb-file — source of truth for keys
-├── app_es.arb           # add one ARB file per locale, same keys
-└── generated/           # committed, regenerated by `flutter pub get`
-    ├── app_localizations.dart
-    ├── app_localizations_en.dart
-    └── app_localizations_es.dart
-```
-
-Config lives in `l10n.yaml` at the repo root. `generate: true` under
-`flutter:` in `pubspec.yaml` means **`flutter pub get` regenerates
-`lib/l10n/generated/` automatically** — no manual `flutter gen-l10n` step,
-no synthetic package. The generated files are committed (same convention as
-this repo's committed `.freezed.dart`/`.g.dart` files) so a fresh clone
-builds without running codegen first.
-
-```dart
-// Add a string: add the key to lib/l10n/app_en.arb (and every other
-// app_<locale>.arb), then `flutter pub get` to regenerate.
-
-// Use it in a widget:
-Text(context.l10n.signIn)
-```
-
-`context.l10n` (from `core/utils/localization_utils.dart`, exported via
-`utils_exports.dart`) is a `BuildContext` extension shorthand for
-`AppLocalizations.of(context)`. `MyApp` in `main.dart` already wires
-`AppLocalizations.localizationsDelegates` / `.supportedLocales` into
-`MaterialApp.router` — new locales only need a new ARB file, nothing else
-in `main.dart` changes.
+Unchanged from `clean_bloc` — `lib/l10n/app_en.arb`/`app_es.arb`, `l10n.yaml`,
+`generate: true` in `pubspec.yaml`, `context.l10n.signIn` via the `context.l10n`
+extension. None of it is state-management-specific.
 
 ---
 
@@ -818,65 +465,42 @@ CustomButton.text(label: 'Skip', onPressed: fn, textColor: color)
 
 // Inputs
 CustomTextFormField(label: 'Email', hintText: '...', controller: ctrl, validator: Validator.email)
-CustomTextFormField(  // async validation (e.g. availability check) + server-side error
+CustomTextFormField(  // async validation + server-side error — see custom_textfield.dart
   label: 'Username',
-  controller: ctrl,
-  asyncValidator: (value) => checkUsernameAvailableUsecase(value),
-  errorText: state.usernameServerError,  // e.g. from a FAILURE state
-  onChanged: (v) => bloc.add(UsernameChanged(v)),  // clear the server error in your event handler
+  asyncValidator: (value) => ref.read(checkUsernameUsecaseProvider)(value),
+  errorText: state.usernameServerError,
 )
 SearchableDropdown(items: [...], controller: ctrl, onChanged: fn, label: 'Category')
 CustomSearchField(onChanged: fn)
-```
-
-`CustomTextFormField` already has a built-in password-visibility toggle
-whenever `obscureText: true` is passed — don't build a second one.
-`asyncValidator` debounces (500ms default, override via
-`asyncValidatorDebounce`) and merges with `validator` (`validator` wins if
-both return an error); `errorText` is an always-shown external override for
-server-side errors — the widget does not clear it itself, so clear the
-corresponding state field in your own `onChanged`/event handler.
-
-```dart
 
 // App chrome
 CustomAppBar(title: 'Screen')
 AppLogo()
 
 // Loading / state
-LoadingIndicator()    // inline spinner
-LoadingPopup()        // blocking overlay popup
+LoadingIndicator()
+LoadingPopup()
 EmptyStateWidget(title: 'No results', subtitle: '...', icon: Iconsax.box, action: retryBtn)
 ErrorStateWidget(message: '...', onRetry: fn)
-ApiStatusBuilder<T>(     // collapses loading/empty/error/success branching — see below
-  status: state.apiStatus,
-  data: state.item,
-  failure: state.failure,
+AsyncValueWidget<T>(       // collapses loading/empty/error/data branching — see §7
+  value: ref.watch(someProvider),
   onRetry: fn,
-  builder: (context, item) => Text(item.name),
+  builder: (context, data) => Text(data.toString()),
 )
 
 // Lists / connectivity — see §7a and §7b
-PaginatedListView<T>(cubit: cubit, itemBuilder: (context, item) => ...)
+PaginatedListView<T>(provider: someProvider, itemBuilder: (context, item) => ...)
 ConnectivityBanner(child: ...)   // wraps MaterialApp.router's builder in main.dart
 ```
 
-`ApiStatusBuilder<T>` (`core/widgets/api_status_builder.dart`) is the
-standard way to render a `BlocBuilder`'s `ApiStatus` — don't hand-roll the
-`if (state.apiStatus == ApiStatus.LOADING) ...` branching per screen.
-`LOADING`/`INITIAL` → `LoadingIndicator` (override via `loadingWidget`);
-`FAILURE` → `ErrorStateWidget` with the message run through
-`AppFailureMapper` (override via `onRetry`); `SUCCESS` with null/empty
-data (see `isEmpty`) → `EmptyStateWidget` (override via `emptyWidget`);
-otherwise your `builder` renders the real content. `PaginatedListView`
-(§7a) already uses `EmptyStateWidget`/`ErrorStateWidget` internally for
-the same reason — reuse these three instead of writing another inline
-`Column` per feature.
+`CustomTextFormField` already has a built-in password-visibility toggle whenever
+`obscureText: true` is passed. `AsyncValueWidget<T>` (`core/widgets/async_value_widget.dart`)
+is the Riverpod equivalent of the Bloc sibling's `ApiStatusBuilder<T>` — don't hand-roll
+`.when(loading:, error:, data:)` branching per screen when this covers it.
 
 > **Note:** `ShimmerLoading`, `CardWrapper`, `PullToRefreshWrapper`, `LoadingOverlay`,
-> `DividerWithText`, and similar widgets mentioned in older docs are **not yet
-> implemented**. Build them inline or add them to `core/widgets/` following the
-> existing patterns.
+> `DividerWithText` are **not yet implemented**. Build them inline or add them to
+> `core/widgets/` following the existing patterns.
 
 ---
 
@@ -886,7 +510,7 @@ the same reason — reuse these three instead of writing another inline
 |---|---|
 | `ElevatedButton` | `CustomButton` |
 | `TextField` / `TextFormField` | `CustomTextFormField` |
-| `AppBar` | `CustomAppBar` (or `AppBar` if no custom needed) |
+| `AppBar` | `CustomAppBar` |
 | `CircularProgressIndicator` | `LoadingIndicator()` |
 | `SizedBox(height: x)` | `heightBox(x)` |
 | `SizedBox(width: x)` | `widthBox(x)` |
@@ -896,8 +520,10 @@ the same reason — reuse these three instead of writing another inline
 | `Expanded(child: x)` | `x.expanded()` |
 | `Theme.of(context).colorScheme.primary` | `context.primary` |
 | `MediaQuery.of(context).size.width` | `context.screenWidth` |
+| `StatefulWidget` + `setState` for provider-derived state | `ConsumerWidget`/`ConsumerStatefulWidget` + `ref.watch` |
 
-Use `BlocBuilder` with `buildWhen` to scope rebuilds — wrap only the subtree that reads that state field, not the entire screen.
+Use `.select(...)` to scope rebuilds to one field — the Riverpod equivalent of
+`BlocBuilder`'s `buildWhen`.
 
 ---
 
@@ -905,13 +531,13 @@ Use `BlocBuilder` with `buildWhen` to scope rebuilds — wrap only the subtree t
 
 | Type | Convention | Example |
 |---|---|---|
-| Files | `snake_case.dart` | `product_bloc.dart` |
-| Classes | `PascalCase` | `ProductBloc` |
+| Files | `snake_case.dart` | `product_provider.dart` |
+| Classes | `PascalCase` | `ProductController` |
 | Variables/methods | `camelCase` | `fetchProductById` |
 | Barrel files | `<feature>_exports.dart` | `auth_exports.dart` |
-| BLoC event | `<action>Event` | `FetchProductEvent` |
-| BLoC state | `<Feature>State` | `ProductState` |
-| Cubit | `<Feature>Cubit` | `SplashCubit` |
+| Screen state | `<Screen>ScreenState`/`<Screen>FormState` | `SignInFormState` |
+| Screen controller | `<Screen>Controller` | `SigninController` |
+| Provider file | `<screen>_provider.dart` | `signin_provider.dart` |
 
 ---
 
@@ -919,20 +545,30 @@ Use `BlocBuilder` with `buildWhen` to scope rebuilds — wrap only the subtree t
 
 ```
 test/
-├── unit/features/<feature>/
-│   ├── domain/       # Usecase tests — mock repository with Mockito
-│   ├── data/         # Repository impl tests — mock datasource
-│   └── presentation/ # Bloc tests — mock usecase; use bloc_test package
-└── widget/features/<feature>/
+├── unit/
+│   ├── features/<feature>/           # usecase/repository tests — mock repository/datasource
+│   └── core/                          # e.g. pagination_notifier_test.dart
+└── widget/
 ```
 
+Test a controller with `ProviderContainer` + `overrideWith`/`overrideWithValue`, not a
+widget pump, when you only need to verify state transitions:
+
 ```dart
-setUp(() {
-  mockRepo = MockIProductRepository();
-  bloc = ProductBloc(getProductUsecase: GetProductUsecase(repository: mockRepo));
-});
-tearDown(() => bloc.close());
+final container = ProviderContainer(
+  overrides: [someRepositoryProvider.overrideWithValue(fakeRepository)],
+);
+addTearDown(container.dispose);
+
+final statuses = <SomeStatus>[];
+container.listen(someControllerProvider, (prev, next) => statuses.add(next.status));
+
+await container.read(someControllerProvider.notifier).doSomething();
+
+expect(statuses, [SomeStatus.loading, SomeStatus.success]);
 ```
+
+See `test/unit/core/pagination_notifier_test.dart` for a full worked example.
 
 ---
 
@@ -940,26 +576,47 @@ tearDown(() => bloc.close());
 
 **Architecture**
 - [ ] No Data layer imports in Presentation
-- [ ] Domain layer: zero Flutter/Dio/GetIt/BLoC imports
+- [ ] Domain layer: zero Flutter/Dio/Riverpod imports
 - [ ] All repository methods return `Future<Either<Failure, T>>`
 - [ ] Datasources extend `BaseRemoteDatasource`; repositories extend `BaseRepository`
-- [ ] BLoCs registered as `sl.registerFactory` (not `registerLazySingleton`)
+- [ ] No `get_it`/`sl<T>()` anywhere — every dependency flows through a provider
+- [ ] Screen controllers are `autoDispose` (the `@riverpod` default); Data/Repository/Usecase
+      providers are `@Riverpod(keepAlive: true)`
 
 **UI**
 - [ ] No raw `ElevatedButton`, `TextField`, `AppBar`, `CircularProgressIndicator` in feature views
 - [ ] No `SizedBox(height/width: x)` — use `heightBox`/`widthBox`
 - [ ] Colors from `context.*` or `AppColors.*`, never `Colors.*`
 - [ ] Text styles from `context.bodyMedium` etc., never hardcoded sizes
-- [ ] `BlocBuilder` uses `buildWhen` where possible
-- [ ] Loading: `ApiStatus.LOADING` → `LoadingIndicator()`; failure: `ApiStatus.FAILURE` → toast/dialog via `AppFailureMapper`
+- [ ] `.select(...)` used to scope rebuilds where possible
+- [ ] Loading/empty/error states go through `AsyncValueWidget`/`EmptyStateWidget`/`ErrorStateWidget`
 
 **Code quality**
 - [ ] No `print()` — use `appLogger.d/e/w`
 - [ ] No `Navigator.push()` — use `context.go()` / `context.push()`
 - [ ] No business logic inside view widgets
 - [ ] No commented-out code committed
-- [ ] No secrets/API keys/tokens as literals — add them via `.env` + `Env`, see SECRETS.txt
+- [ ] No secrets/API keys/tokens as literals — add them via `.env` + `Env`, see `SECRETS.txt`
 
 ---
 
-*Last updated: 2026-08-28 — added pagination pattern, offline banner, localization scaffold, and envied-based secrets management (see SECRETS.txt).*
+## 19. KNOWN GAP — Mason bricks not yet ported
+
+`bricks/create_feature`, `bricks/add_screen`, `bricks/remove_screen`, and
+`bricks/flutter_architecture` still generate Bloc+GetIt-shaped code (event/state/bloc
+files, `register_<feature>.dart`, `sl.registerLazySingleton`/`registerFactory`) —
+they were not ported when this branch was created from `clean_bloc`. Running them today
+produces code inconsistent with the rest of this branch. `bricks/asset_generator`,
+`bricks/export_generator`, and `bricks/add_constant` are stack-agnostic and safe to use
+as-is.
+
+Porting them means rewriting each hook's string-templated output (provider file instead
+of bloc/event/state trio, no `register_<feature>.dart` — a `@riverpod` provider needs no
+separate registration step) and verifying the generated code actually compiles end to
+end. Until that's done, scaffold new features by hand following §5's pattern, or by
+copying `features/auth/` and adapting it.
+
+---
+
+*Branched from `clean_bloc` on 2026-08-28 — ported state management/DI from
+flutter_bloc + GetIt to flutter_riverpod (codegen). See §19 for what's not yet ported.*

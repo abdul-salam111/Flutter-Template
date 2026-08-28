@@ -1,21 +1,23 @@
-# Flutter Template — Clean Architecture + BLoC
+# Flutter Template — Clean Architecture + Riverpod
 
-A production-ready Flutter template with Clean Architecture, BLoC state management, GoRouter navigation, and Mason code generation. Clone this once, ship apps forever.
+A production-ready Flutter template with Clean Architecture, Riverpod state management
+and DI, GoRouter navigation, and Mason code generation. Clone this once, ship apps
+forever. Sibling branches exist for other stacks: `clean_bloc` (flutter_bloc + GetIt),
+`clean_mvvm_provider` (Provider + GetIt), `clean_mvvm_getx` (GetX).
 
 ---
 
 ## Features
 
 - **Clean Architecture** — Domain / Data / Presentation layers with strict dependency rules
-- **BLoC / Cubit** — Explicit, testable state management
-- **GoRouter** — Declarative routing with deep link and named-route support
+- **Riverpod (codegen)** — `AsyncNotifier`/`Notifier` controllers, `AsyncValue` for loading/error/data, no separate DI container
+- **GoRouter** — Declarative routing with deep link and named-route support, itself a Riverpod provider
 - **Dio** — HTTP client with interceptors, file upload, and auto error mapping
-- **GetIt** — Lightweight service locator (no widget-tree coupling)
 - **Freezed + json_serializable** — Immutable models with JSON and copyWith
-- **fpdart** — `Either<Failure, Success>` for explicit error handling
+- **fpdart** — `Either<Failure, Success>` at the domain layer, folded into `AsyncValue` at the presentation layer
 - **flutter_secure_storage** — Encrypted token storage (Keychain on iOS, Keystore on Android)
-- **Light / Dark theme** — ThemeBloc with persistence
-- **Mason CLI bricks** — Scaffold features, screens, and barrel exports in seconds
+- **Light / Dark theme** — persisted `AsyncNotifier<bool>` provider
+- **Mason CLI bricks** — Scaffold features, screens, and barrel exports in seconds (note: `create_feature`/`add_screen`/`remove_screen`/`flutter_architecture` still generate Bloc/GetIt-shaped code — see [CLAUDE.md](CLAUDE.md) §19)
 - **70+ utilities** — Date, currency, validators, extensions, type converters
 
 ---
@@ -168,12 +170,12 @@ lib/
 ├── main.dart                    # Entry point
 ├── core/                        # Shared infrastructure
 │   ├── constants/               # API endpoints, enums, icon/image paths
-│   ├── di/                      # GetIt dependency injection setup
+│   ├── providers/                # Riverpod providers for Dio/DioHelper/LocalStorage/etc — replaces di/
 │   ├── local_storage/           # Secure storage wrapper
 │   ├── networks/                # Dio HTTP client + exception hierarchy
 │   ├── services/                # Session, splash services
 │   ├── shared/                  # Base classes: DataSource, Repository, Usecase, Failure
-│   ├── theme/                   # Colors, ThemeData, ThemeBloc
+│   ├── theme/                   # Colors, ThemeData, ThemeModeNotifier provider
 │   ├── utils/                   # Extensions, validators, formatters, toasts
 │   └── widgets/                 # Reusable UI components
 ├── features/                    # Feature modules
@@ -241,20 +243,18 @@ context.titleLarge     // TextStyle
 | `LoadingIndicator()` | `CircularProgressIndicator` |
 | `EmptyStateWidget(title:, icon:)` | inline Column |
 | `ErrorStateWidget(message:, onRetry:)` | inline Column |
-| `ApiStatusBuilder<T>(status:, data:, builder:)` | hand-rolled `if (state.apiStatus == ...)` branching |
+| `AsyncValueWidget<T>(value:, builder:)` | hand-rolled `.when(loading:, error:, data:)` branching |
 
 Not yet implemented — build inline or add to `core/widgets/` if you need
 them: `ShimmerLoading`, `CardWrapper`, `LoadingOverlay`,
 `PullToRefreshWrapper`, `DividerWithText`.
 
-### ApiStatus in views — `ApiStatusBuilder` handles all states for you
+### AsyncValue in views — `AsyncValueWidget` handles all states for you
 ```dart
-BlocBuilder<ProductBloc, ProductState>(
-  builder: (context, state) => ApiStatusBuilder<ProductEntity>(
-    status: state.apiStatus,
-    data: state.product,
-    failure: state.failure,
-    onRetry: () => context.read<ProductBloc>().add(FetchProductEvent('id')),
+Consumer(
+  builder: (context, ref, _) => AsyncValueWidget<ProductEntity>(
+    value: ref.watch(productControllerProvider.select((s) => s.product)),
+    onRetry: () => ref.read(productControllerProvider.notifier).fetch('id'),
     builder: (context, product) => Text(product.name),
   ),
 )
@@ -349,7 +349,7 @@ flutter build windows --release
 flutter test
 
 # Run a specific test file
-flutter test test/unit/features/auth/signin_bloc_test.dart
+flutter test test/unit/core/pagination_notifier_test.dart
 
 # Run with coverage
 flutter test --coverage
@@ -425,7 +425,7 @@ Read in Dart: `const env = String.fromEnvironment('ENV', defaultValue: 'dev');`
 ## Architecture Overview
 
 ```
-Presentation (BLoC / GoRouter / Views)
+Presentation (Riverpod Controllers / GoRouter / Views)
         |
         | calls usecases
         v
@@ -434,14 +434,14 @@ Domain (Entities / Repositories (abstract) / Usecases)
         | implements
         v
 Data (Datasources / Freezed Models / Repo Implementations / Dio)
-        
-Core (GetIt DI / Theme / Utils / Widgets) -- shared by all layers
+
+Core (Riverpod providers / Theme / Utils / Widgets) -- shared by all layers
 ```
 
 Error flow:
 ```
 DioException -> AppException -> Failure (Either.left)
-    -> BLoC state (ApiStatus.failure) -> Toast / UI error
+    -> executeUsecase() folds into AsyncValue<T> -> Toast / UI error via ref.listen
 ```
 
 ---
@@ -450,16 +450,16 @@ DioException -> AppException -> Failure (Either.left)
 
 | Package | Purpose |
 |---------|---------|
-| `flutter_bloc` | BLoC state management |
+| `flutter_riverpod` + `riverpod_annotation`/`riverpod_generator` | State management + DI (codegen) |
 | `go_router` | Declarative navigation |
 | `dio` | HTTP client |
-| `get_it` | Service locator / DI |
 | `freezed` | Immutable models + unions |
 | `fpdart` | Either / functional patterns |
 | `flutter_secure_storage` | Encrypted token storage |
 | `google_fonts` | Typography |
 | `cached_network_image` | Image caching |
-| `equatable` | Value equality for BLoC events/states |
+| `equatable` | Value equality for controller state classes |
+| `envied` | Compile-time secrets from `.env`, obfuscated |
 | `mason` | Code generation bricks |
 | `envied` | Compile-time secrets from `.env`, obfuscated |
 
