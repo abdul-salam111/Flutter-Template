@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:iconsax/iconsax.dart';
@@ -16,6 +17,19 @@ class CustomTextFormField extends StatefulWidget {
   final TextAlign textAlign;
   final TextCapitalization textCapitalization;
   final String? Function(String?)? validator;
+
+  /// Runs after [asyncValidatorDebounce] of no typing, e.g. an
+  /// availability check against an API ("is this username taken?").
+  /// Its result is merged with [validator] — [validator] wins if both
+  /// return a non-null error.
+  final Future<String?> Function(String?)? asyncValidator;
+  final Duration asyncValidatorDebounce;
+
+  /// External error to display regardless of [validator]/[asyncValidator]
+  /// — e.g. a server-side error surfaced from a Bloc's `FAILURE` state
+  /// after submit ("Email already registered"). Clears on next edit.
+  final String? errorText;
+
   final void Function(String)? onChanged;
   final void Function(String)? onFieldSubmitted;
   final void Function()? onTap;
@@ -46,6 +60,9 @@ class CustomTextFormField extends StatefulWidget {
     this.textAlign = TextAlign.start,
     this.textCapitalization = TextCapitalization.sentences,
     this.validator,
+    this.asyncValidator,
+    this.asyncValidatorDebounce = const Duration(milliseconds: 500),
+    this.errorText,
     this.labelFontSize = 16,
     this.onChanged,
     this.onFieldSubmitted,
@@ -60,6 +77,10 @@ class CustomTextFormField extends StatefulWidget {
 
 class _CustomTextFormFieldState extends State<CustomTextFormField> {
   late bool isObscure;
+  final _fieldKey = GlobalKey<FormFieldState<String>>();
+  Timer? _debounce;
+  String? _asyncError;
+  bool _isValidating = false;
 
   @override
   void initState() {
@@ -68,12 +89,56 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
   }
 
   @override
+  void didUpdateWidget(covariant CustomTextFormField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.errorText != oldWidget.errorText) {
+      _fieldKey.currentState?.validate();
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _handleChanged(String value) {
+    widget.onChanged?.call(value);
+    if (widget.asyncValidator == null) return;
+
+    _debounce?.cancel();
+    if (_asyncError != null || _isValidating) {
+      setState(() {
+        _asyncError = null;
+        _isValidating = false;
+      });
+    }
+    _debounce = Timer(widget.asyncValidatorDebounce, () => _runAsyncValidator(value));
+  }
+
+  Future<void> _runAsyncValidator(String value) async {
+    setState(() => _isValidating = true);
+    final error = await widget.asyncValidator!(value);
+    if (!mounted) return;
+    setState(() {
+      _isValidating = false;
+      _asyncError = error;
+    });
+    _fieldKey.currentState?.validate();
+  }
+
+  String? _validate(String? value) {
+    if (widget.errorText != null) return widget.errorText;
+    return widget.validator?.call(value) ?? _asyncError;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final defaultFillColor = widget.fillColor ?? context.surface;
     final defaultBorderColor = widget.borderColor ?? context.border;
     final defaultLabelColor = widget.labelColor ?? context.textSecondary;
 
-    // Password toggle takes priority; custom suffixIcon is used otherwise
+    // Priority: password toggle > validating spinner > custom suffixIcon.
     Widget? effectiveSuffix;
     if (widget.obscureText) {
       effectiveSuffix = IconButton(
@@ -83,6 +148,15 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
           size: 20,
         ),
         onPressed: () => setState(() => isObscure = !isObscure),
+      );
+    } else if (_isValidating) {
+      effectiveSuffix = const Padding(
+        padding: EdgeInsets.all(14),
+        child: SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
       );
     } else {
       effectiveSuffix = widget.suffixIcon;
@@ -118,6 +192,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
         if (widget.label != null) heightBox(5),
 
         TextFormField(
+          key: _fieldKey,
           autofocus: false,
           textCapitalization: widget.textCapitalization,
           textAlign: widget.textAlign,
@@ -163,8 +238,8 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               borderSide: BorderSide(color: context.error, width: 2),
             ),
           ),
-          validator: widget.validator,
-          onChanged: widget.onChanged,
+          validator: _validate,
+          onChanged: _handleChanged,
           onFieldSubmitted: widget.onFieldSubmitted,
           onTap: widget.onTap,
         ),

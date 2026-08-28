@@ -236,7 +236,7 @@ context.titleLarge     // TextStyle
 | Use | Instead of |
 |-----|-----------|
 | `CustomButton(text:, onPressed:, isLoading:)` | `ElevatedButton` |
-| `CustomTextFormField(label:, controller:, validator:)` | `TextFormField` |
+| `CustomTextFormField(label:, controller:, validator:, asyncValidator:, errorText:)` | `TextFormField` |
 | `CustomAppBar(title:)` | `AppBar` |
 | `LoadingIndicator()` | `CircularProgressIndicator` |
 | `EmptyStateWidget(title:, icon:)` | inline Column |

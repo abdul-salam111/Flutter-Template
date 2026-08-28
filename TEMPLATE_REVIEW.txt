@@ -24,12 +24,6 @@ manually.
 GAPS - TIER 2, HIGH LEVERAGE ITEMS THAT SAVE TIME ON EVERY FEATURE AFTER
 AUTH
 
-There is no reusable widget for the common loading, empty and error
-states. CLAUDE.md itself notes that an EmptyStateWidget and similar
-widgets are not implemented yet, so every feature currently hand rolls
-its own branching logic inside a BlocBuilder, which is exactly the kind
-of repeated work a template should remove.
-
 
 GAPS - TIER 3, PROFESSIONAL POLISH TO DO ONCE TIER 1 AND 2 ARE DONE
 

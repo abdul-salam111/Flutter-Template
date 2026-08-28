@@ -818,8 +818,26 @@ CustomButton.text(label: 'Skip', onPressed: fn, textColor: color)
 
 // Inputs
 CustomTextFormField(label: 'Email', hintText: '...', controller: ctrl, validator: Validator.email)
+CustomTextFormField(  // async validation (e.g. availability check) + server-side error
+  label: 'Username',
+  controller: ctrl,
+  asyncValidator: (value) => checkUsernameAvailableUsecase(value),
+  errorText: state.usernameServerError,  // e.g. from a FAILURE state
+  onChanged: (v) => bloc.add(UsernameChanged(v)),  // clear the server error in your event handler
+)
 SearchableDropdown(items: [...], controller: ctrl, onChanged: fn, label: 'Category')
 CustomSearchField(onChanged: fn)
+```
+
+`CustomTextFormField` already has a built-in password-visibility toggle
+whenever `obscureText: true` is passed — don't build a second one.
+`asyncValidator` debounces (500ms default, override via
+`asyncValidatorDebounce`) and merges with `validator` (`validator` wins if
+both return an error); `errorText` is an always-shown external override for
+server-side errors — the widget does not clear it itself, so clear the
+corresponding state field in your own `onChanged`/event handler.
+
+```dart
 
 // App chrome
 CustomAppBar(title: 'Screen')
