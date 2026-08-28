@@ -48,14 +48,17 @@ rm -rf .git
 # 3. Install dependencies
 flutter pub get
 
-# 4. Install Mason bricks
+# 4. Set up your local secrets (never committed — see "Secrets" below)
+cp .env.example .env
+
+# 5. Install Mason bricks
 dart pub global activate mason_cli   # skip if already installed
 mason get
 
-# 5. Run code generation (Freezed / json_serializable)
+# 6. Run code generation (Freezed / json_serializable / envied)
 dart run build_runner build --delete-conflicting-outputs
 
-# 6. Run the app
+# 7. Run the app
 flutter run
 ```
 
@@ -72,14 +75,17 @@ Remove-Item -Recurse -Force .git
 # 3. Install dependencies
 flutter pub get
 
-# 4. Install Mason bricks
+# 4. Set up your local secrets (never committed — see "Secrets" below)
+Copy-Item .env.example .env
+
+# 5. Install Mason bricks
 dart pub global activate mason_cli   # skip if already installed
 mason get
 
-# 5. Run code generation (Freezed / json_serializable)
+# 6. Run code generation (Freezed / json_serializable / envied)
 dart run build_runner build --delete-conflicting-outputs
 
-# 6. Run the app
+# 7. Run the app
 flutter run
 ```
 
@@ -111,11 +117,19 @@ flutter pub global run change_app_package_name:main com.yourcompany.myapp
 
 ### Step 2 — Set Your API Base URL
 
-Open `lib/core/constants/api_endpoints.dart` and replace the placeholder:
+The base URL and app token are secrets, not literals in source — set them in
+`.env` (copied from `.env.example` in the Quick Start steps above), not in
+`lib/core/constants/api_endpoints.dart`:
 
-```dart
-static const String baseUrl = 'https://api.yourapp.com/v1';
 ```
+# .env
+BASE_URL=https://api.yourapp.com/v1/
+APP_TOKEN=your-static-app-token
+```
+
+Then regenerate: `dart run build_runner build --delete-conflicting-outputs`.
+See [CLAUDE.md §2a](CLAUDE.md) for the full secrets-management pattern
+(adding new keys, CI setup, why the generated `env.g.dart` isn't committed).
 
 ### Step 3 — Scaffold the Architecture
 
@@ -365,29 +379,45 @@ dart fix --apply
 
 ---
 
-## Environment Configuration
+## Secrets & Environment Variables
 
-For multi-environment builds, pass values with `--dart-define`:
+Secrets (API base URL, static app token, and any future key) live in a
+gitignored `.env` file, never as literals in source. `envied_generator`
+compiles them into an obfuscated `Env` class at build time.
+
+```bash
+cp .env.example .env          # macOS/Linux — one-time, per machine
+Copy-Item .env.example .env   # Windows PowerShell
+# fill in real values, then:
+dart run build_runner build --delete-conflicting-outputs
+```
+
+- `.env.example` is committed (the template of keys a clone needs).
+- `.env` and `lib/core/constants/env.g.dart` are both gitignored — `env.g.dart`
+  is the one generated file this template does *not* commit, since it embeds
+  your local `.env` values.
+- If `build_runner` fails with `Environment variable not found for field
+  'baseUrl'`, you skipped the `cp .env.example .env` step above.
+- If you just created `.env` and it still fails the same way, run
+  `dart run build_runner clean` once — the incremental build cache is stale.
+
+Full pattern (adding a new secret, CI setup) is documented in
+[CLAUDE.md §2a](CLAUDE.md).
+
+For a build-time flag that isn't a secret (e.g. which named environment
+you're targeting), `--dart-define` is still the right tool:
 
 **macOS / Linux:**
 ```bash
-flutter run \
-  --dart-define=ENV=staging \
-  --dart-define=BASE_URL=https://staging.api.yourapp.com
+flutter run --dart-define=ENV=staging
 ```
 
 **Windows (PowerShell):**
 ```powershell
-flutter run `
-  --dart-define=ENV=staging `
-  --dart-define=BASE_URL=https://staging.api.yourapp.com
+flutter run --dart-define=ENV=staging
 ```
 
-Read in Dart:
-```dart
-const env = String.fromEnvironment('ENV', defaultValue: 'dev');
-const baseUrl = String.fromEnvironment('BASE_URL', defaultValue: 'http://localhost:3000');
-```
+Read in Dart: `const env = String.fromEnvironment('ENV', defaultValue: 'dev');`
 
 ---
 
@@ -430,6 +460,7 @@ DioException -> AppException -> Failure (Either.left)
 | `cached_network_image` | Image caching |
 | `equatable` | Value equality for BLoC events/states |
 | `mason` | Code generation bricks |
+| `envied` | Compile-time secrets from `.env`, obfuscated |
 
 ---
 
@@ -444,6 +475,15 @@ DioException -> AppException -> Failure (Either.left)
 dart run build_runner clean
 dart run build_runner build --delete-conflicting-outputs
 ```
+
+### `Environment variable not found for field 'baseUrl'`
+You haven't created `.env` yet — copy the template and fill in real values:
+```bash
+cp .env.example .env          # macOS/Linux
+Copy-Item .env.example .env   # Windows PowerShell
+```
+If `.env` already exists and this still happens, the build cache is stale —
+run `dart run build_runner clean` first, then rebuild.
 
 ### Mason bricks not found
 ```bash
@@ -471,7 +511,7 @@ Use `start <path>` in PowerShell or Command Prompt.
 
 After cloning and renaming:
 
-- [ ] Set API base URL in `lib/core/constants/api_endpoints.dart`
+- [ ] Copy `.env.example` to `.env` and set your real API base URL/app token
 - [ ] Replace `assets/icons/logo.png` with your app logo
 - [ ] Update brand colors in `lib/core/theme/colors.dart`
 - [ ] Add features with `mason make create_feature` or screens with `mason make add_screen`

@@ -20,6 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Storage | `flutter_secure_storage` via `LocalStorage` singleton |
 | Toasts | `another_flushbar` via `AppToastsUtils` |
 | Caching | `dio_cache_interceptor` (in-memory, 7-day stale) |
+| Secrets | `envied` — `.env` → obfuscated `Env` class, see §2a |
 | Localization | `flutter_localizations` + ARB files, see §13a |
 | Scaffold | Mason CLI bricks |
 
@@ -82,10 +83,74 @@ bricks — they were never in git, just leftover `mason new` scaffolding
 with no `brick.yaml` or hook source.
 
 ### Multi-environment builds
+For a build-time flag that isn't a secret (e.g. which named environment you're
+targeting), `--dart-define` is still fine:
 ```bash
-flutter run --dart-define=ENV=staging --dart-define=BASE_URL=https://staging.api.yourapp.com
+flutter run --dart-define=ENV=staging
 ```
-Read in Dart: `const baseUrl = String.fromEnvironment('BASE_URL', defaultValue: 'http://localhost');`
+Read in Dart: `const env = String.fromEnvironment('ENV', defaultValue: 'dev');`
+
+For the actual API base URL and any tokens/keys, use the `.env` + `Env` class
+described in §2a instead — those values are secrets, not just flavor switches,
+and `--dart-define` values are visible in plaintext in build logs/CI config.
+
+---
+
+## 2a. SECRETS / ENVIRONMENT VARIABLES (`envied`)
+
+Secrets (API base URL, static app token, any future key) are never typed as
+literals in source. They live in a gitignored `.env` file and get compiled
+into an obfuscated `Env` class by `envied_generator`.
+
+```
+.env.example        # committed — the template of keys a fresh clone needs
+.env                 # gitignored — your real local values, never committed
+lib/core/constants/
+├── env.dart         # @Envied class — committed, defines the field names
+└── env.g.dart        # generated, gitignored (see below), obfuscated at build time
+```
+
+**First-time setup after cloning:**
+```bash
+cp .env.example .env        # macOS/Linux
+Copy-Item .env.example .env # Windows PowerShell
+# fill in real values in .env, then:
+dart run build_runner build --delete-conflicting-outputs
+```
+
+**Adding a new secret:**
+1. Add the key to `.env.example` (placeholder value) and to your own `.env` (real value).
+2. Add a matching field to `lib/core/constants/env.dart`:
+   ```dart
+   @EnviedField(varName: 'NEW_KEY')
+   static final String newKey = _Env.newKey;
+   ```
+3. Regenerate: `dart run build_runner build --delete-conflicting-outputs`.
+4. Read it via `Env.newKey` — e.g. from `ApiEndPoints`, the way `baseUrl`/`appToken` already do.
+
+**Why `env.g.dart` is the one generated file this template does *not* commit**
+(everything else generated — `.freezed.dart`, `.g.dart`, `lib/l10n/generated/`
+— *is* committed, per this repo's usual convention): `env.g.dart` embeds
+*your* `.env` values, obfuscated with a per-build XOR key, not shared secrets
+every clone should reuse. Committing it would either leak real secrets (if you
+filled in real values) or silently ship empty ones (if you didn't) — neither
+is what the next developer who clones this wants baked into their build.
+
+**If `.env` is missing entirely**, `build_runner` fails loudly and specifically:
+```
+E envied_generator:envied on lib/core/constants/env.dart:
+  Environment variable not found for field `baseUrl`.
+```
+That is the expected/intended failure — it means you skipped the `cp
+.env.example .env` step above, not that something is broken.
+
+**If you just created `.env` and `build_runner` still fails the same way**,
+the incremental build cache is stale from the earlier failed run — run
+`dart run build_runner clean` once, then rebuild.
+
+**CI/CD**: write `.env` from your CI secret store as a build step before
+`build_runner`, e.g. `echo "$ENV_FILE_CONTENTS" > .env` in GitHub Actions —
+never commit a real `.env` to get around this.
 
 ---
 
@@ -96,6 +161,8 @@ lib/
 ├── main.dart                         # Entry: setupLocator() → Bloc.observer → BlocProvider<ThemeBloc>
 ├── core/
 │   ├── constants/                    # API endpoints, app constants, enums (ApiStatus), icons/images
+│   │   ├── env.dart                  # @Envied secrets class — committed, see §2a
+│   │   └── env.g.dart                # generated, gitignored (embeds local .env values)
 │   ├── di/
 │   │   ├── app_dependencies.dart     # setupLocator() orchestrator + global `sl` GetIt instance
 │   │   ├── register_network.dart     # Dio + DioHelper (with DioCacheInterceptor)
@@ -511,7 +578,9 @@ await uploadMultipleFiles(url: ..., fieldName: 'files', filePaths: [...])
 
 `AuthInterceptor` (`lib/core/networks/interceptors/auth_interceptor.dart`) only implements `onRequest` — it auto-attaches the `Bearer` token on every request (unless `useAppToken: true`, which injects a static app token instead). **It does not implement `onError`** — there is no automatic session-clear/logout on a 401 response anywhere in this codebase today. Don't assume 401 handling exists; if you need it, it has to be added.
 
-Set base URL in `lib/core/constants/api_endpoints.dart` → `static const baseUrl = '...'`.
+Base URL and the static app token come from `Env.baseUrl`/`Env.appToken`
+(`lib/core/constants/api_endpoints.dart`), sourced from `.env` — see §2a.
+Don't hardcode a URL directly in `ApiEndPoints`; set it in `.env` instead.
 
 ---
 
@@ -898,7 +967,8 @@ tearDown(() => bloc.close());
 - [ ] No `Navigator.push()` — use `context.go()` / `context.push()`
 - [ ] No business logic inside view widgets
 - [ ] No commented-out code committed
+- [ ] No secrets/API keys/tokens as literals — add them via `.env` + `Env`, see §2a
 
 ---
 
-*Last updated: 2026-05-25 — added date/currency/math/type-conversion utils; corrected widget inventory; added CustomButton variants; added format/fix/dart-define commands.*
+*Last updated: 2026-08-28 — added pagination pattern, offline banner, localization scaffold, and envied-based secrets management (§2a).*

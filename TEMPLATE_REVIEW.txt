@@ -24,11 +24,6 @@ manually.
 GAPS - TIER 2, HIGH LEVERAGE ITEMS THAT SAVE TIME ON EVERY FEATURE AFTER
 AUTH
 
-There is no localization scaffold. The intl package is a dependency but
-there is no l10n config or arb files, every string currently lives as a
-raw constant, which is fine for a single market app but wrong for a
-template meant to be reused.
-
 Secrets are typed directly into the source code rather than generated.
 The app token and similar values should come from dart-define flags plus
 a generated config class, using something like the envied package,
