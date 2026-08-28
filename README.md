@@ -128,7 +128,7 @@ APP_TOKEN=your-static-app-token
 ```
 
 Then regenerate: `dart run build_runner build --delete-conflicting-outputs`.
-See [SECRETS.md](SECRETS.md) for the full secrets-management pattern
+See [SECRETS.txt](SECRETS.txt) for the full secrets-management pattern
 (adding new keys, CI setup, why the generated `env.g.dart` isn't committed).
 
 ### Step 3 — Scaffold the Architecture
@@ -402,7 +402,7 @@ dart run build_runner build --delete-conflicting-outputs
   `dart run build_runner clean` once — the incremental build cache is stale.
 
 Full pattern (adding a new secret, CI setup) is documented in
-[SECRETS.md](SECRETS.md).
+[SECRETS.txt](SECRETS.txt).
 
 For a build-time flag that isn't a secret (e.g. which named environment
 you're targeting), `--dart-define` is still the right tool:

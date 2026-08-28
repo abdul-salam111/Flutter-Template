@@ -20,7 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Storage | `flutter_secure_storage` via `LocalStorage` singleton |
 | Toasts | `another_flushbar` via `AppToastsUtils` |
 | Caching | `dio_cache_interceptor` (in-memory, 7-day stale) |
-| Secrets | `envied` — `.env` → obfuscated `Env` class, see SECRETS.md |
+| Secrets | `envied` — `.env` → obfuscated `Env` class, see SECRETS.txt |
 | Localization | `flutter_localizations` + ARB files, see §13a |
 | Scaffold | Mason CLI bricks |
 
@@ -84,7 +84,7 @@ with no `brick.yaml` or hook source.
 
 ### Multi-environment builds & secrets
 Full pattern — `.env` setup, the `Env` class, adding a new secret, CI, and
-`--dart-define` for non-secret flavor flags — lives in **[SECRETS.md](SECRETS.md)**.
+`--dart-define` for non-secret flavor flags — lives in **[SECRETS.txt](SECRETS.txt)**.
 Short version: `cp .env.example .env`, fill in real values, then
 `dart run build_runner build --delete-conflicting-outputs`.
 
@@ -97,7 +97,7 @@ lib/
 ├── main.dart                         # Entry: setupLocator() → Bloc.observer → BlocProvider<ThemeBloc>
 ├── core/
 │   ├── constants/                    # API endpoints, app constants, enums (ApiStatus), icons/images
-│   │   ├── env.dart                  # @Envied secrets class — committed, see SECRETS.md
+│   │   ├── env.dart                  # @Envied secrets class — committed, see SECRETS.txt
 │   │   └── env.g.dart                # generated, gitignored (embeds local .env values)
 │   ├── di/
 │   │   ├── app_dependencies.dart     # setupLocator() orchestrator + global `sl` GetIt instance
@@ -515,7 +515,7 @@ await uploadMultipleFiles(url: ..., fieldName: 'files', filePaths: [...])
 `AuthInterceptor` (`lib/core/networks/interceptors/auth_interceptor.dart`) only implements `onRequest` — it auto-attaches the `Bearer` token on every request (unless `useAppToken: true`, which injects a static app token instead). **It does not implement `onError`** — there is no automatic session-clear/logout on a 401 response anywhere in this codebase today. Don't assume 401 handling exists; if you need it, it has to be added.
 
 Base URL and the static app token come from `Env.baseUrl`/`Env.appToken`
-(`lib/core/constants/api_endpoints.dart`), sourced from `.env` — see SECRETS.md.
+(`lib/core/constants/api_endpoints.dart`), sourced from `.env` — see SECRETS.txt.
 Don't hardcode a URL directly in `ApiEndPoints`; set it in `.env` instead.
 
 ---
@@ -903,8 +903,8 @@ tearDown(() => bloc.close());
 - [ ] No `Navigator.push()` — use `context.go()` / `context.push()`
 - [ ] No business logic inside view widgets
 - [ ] No commented-out code committed
-- [ ] No secrets/API keys/tokens as literals — add them via `.env` + `Env`, see SECRETS.md
+- [ ] No secrets/API keys/tokens as literals — add them via `.env` + `Env`, see SECRETS.txt
 
 ---
 
-*Last updated: 2026-08-28 — added pagination pattern, offline banner, localization scaffold, and envied-based secrets management (see SECRETS.md).*
+*Last updated: 2026-08-28 — added pagination pattern, offline banner, localization scaffold, and envied-based secrets management (see SECRETS.txt).*

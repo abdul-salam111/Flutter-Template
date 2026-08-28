@@ -24,11 +24,6 @@ manually.
 GAPS - TIER 2, HIGH LEVERAGE ITEMS THAT SAVE TIME ON EVERY FEATURE AFTER
 AUTH
 
-Secrets are typed directly into the source code rather than generated.
-The app token and similar values should come from dart-define flags plus
-a generated config class, using something like the envied package,
-instead of being literals sitting in a constants file.
-
 There is no reusable widget for the common loading, empty and error
 states. CLAUDE.md itself notes that an EmptyStateWidget and similar
 widgets are not implemented yet, so every feature currently hand rolls
